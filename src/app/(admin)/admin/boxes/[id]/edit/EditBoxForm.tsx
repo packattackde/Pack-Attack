@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { Trash2, Save, Upload, X } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
+import { DEFAULT_CARD_BACK_FILENAME, resolveCardBackSrc } from '@/lib/card-back';
 
 type Box = {
   id: string;
@@ -215,9 +216,7 @@ export function EditBoxForm({ box, onSave }: { box: Box; onSave?: () => void }) 
     }
   };
 
-  const selectedPreviewSrc = formData.cardBackUrl
-    ? `/assets/card-backs/${formData.cardBackUrl}`
-    : '/assets/card-backs/pullforge_card_back.jpg';
+  const selectedPreviewSrc = resolveCardBackSrc(formData.cardBackUrl);
 
   return (
     <Card className="border-[rgba(255,255,255,0.06)] bg-[#12123a]">
@@ -287,7 +286,7 @@ export function EditBoxForm({ box, onSave }: { box: Box; onSave?: () => void }) 
                   onChange={(e) => setFormData({ ...formData, cardBackUrl: e.target.value })}
                   className="w-full px-4 py-2 rounded-lg bg-[#12123a] border border-[rgba(255,255,255,0.06)] text-white focus:border-primary focus:outline-none"
                 >
-                  <option value="">Default (pullforge_card_back.jpg)</option>
+                  <option value="">Default ({DEFAULT_CARD_BACK_FILENAME})</option>
                   {availableImages.map(f => (
                     <option key={f} value={f}>{f}</option>
                   ))}

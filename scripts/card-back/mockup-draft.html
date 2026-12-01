@@ -1,0 +1,44 @@
+﻿<!doctype html>
+<!-- Live vs. draft card back, shown the way the pack opening flow renders it (5:7, rounded, bordered). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body {
+    width: 1200px; height: 440px; overflow: hidden; color: #eeecf7; font: 600 15px system-ui, sans-serif;
+    background: radial-gradient(ellipse 55% 38% at 50% -5%, rgba(255,46,166,.2), transparent), linear-gradient(180deg, #05040c, #0c0a1c);
+  }
+  .row { display: flex; justify-content: center; align-items: flex-start; gap: 70px; padding-top: 36px; }
+  .col { text-align: center; }
+  .label { margin-bottom: 14px; letter-spacing: 3px; text-transform: uppercase; font-size: 13px; color: #9a94b8; }
+  .back {
+    width: 240px; aspect-ratio: 5 / 7; border-radius: 12px; overflow: hidden; border: 2px solid rgba(255,255,255,.2);
+    background: linear-gradient(145deg, #1a1a3e, #0d0d2b);
+  }
+  .back img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fan { position: relative; width: 520px; height: 300px; margin-top: 40px; }
+  .fan .back { position: absolute; left: 50%; top: 30px; width: 150px; margin-left: -75px; transform-origin: 50% 130%; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+  <div class="row">
+    <div class="col"><div class="label">Live now</div><div class="back"><img src="../../public/assets/card-backs/pullforge_card_back_v2.jpg"></div></div>
+    <div class="col"><div class="label">New draft</div><div class="back"><img src="preview/draft.png"></div></div>
+    <div class="col">
+      <div class="label">New draft · while opening (5 cards)</div>
+      <div class="fan" id="fan"></div>
+    </div>
+  </div>
+  <script>
+    const fan = document.getElementById('fan');
+    [-24, -12, 0, 12, 24].forEach((deg) => {
+      const d = document.createElement('div');
+      d.className = 'back';
+      d.style.transform = `rotate(${deg}deg)`;
+      d.innerHTML = '<img src="preview/draft.png">';
+      fan.appendChild(d);
+    });
+  </script>
+</body>
+</html>
