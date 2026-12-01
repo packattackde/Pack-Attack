@@ -661,15 +661,22 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                       <Coins className="h-3 w-3 text-amber-400" />
                       <span className="text-[10px] font-bold text-amber-400">{card.coinValue.toFixed(2)}</span>
                     </div>
-                    <div className="absolute top-1.5 right-1.5 bg-black/70 backdrop-blur-sm rounded-lg px-1.5 py-0.5">
-                      <span className="text-[10px] font-bold text-white">{card.pullRate.toFixed(3)}%</span>
-                    </div>
                     <div className={`absolute bottom-1.5 left-1.5 rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase backdrop-blur-sm ${cardRarityGlow.bg} ${cardRarityGlow.text}`}>
                       {card.rarity || 'Common'}
                     </div>
                   </div>
-                  <div className="mt-1.5 px-1 text-center h-8 flex items-center justify-center">
-                    <p className={`text-xs font-semibold truncate w-full ${cardRarityGlow.text}`}>{card.name}</p>
+                  <div className="mt-2 px-0.5 flex flex-col items-center gap-1.5 flex-1 pb-0.5">
+                    <p className={`text-xs font-semibold truncate w-full text-center leading-tight ${cardRarityGlow.text}`}>
+                      {card.name}
+                    </p>
+                    <div
+                      className="inline-flex items-center justify-center min-w-[4.5rem] rounded-full border border-[#23e6ff]/25 bg-[#0a0a2e]/90 px-2.5 py-1 shadow-[0_0_12px_rgba(35,230,255,0.12)]"
+                      title={`${card.pullRate.toFixed(3)}%`}
+                    >
+                      <span className="text-[11px] font-bold tabular-nums tracking-wide text-[#dffcff]">
+                        {card.pullRate.toFixed(3)}%
+                      </span>
+                    </div>
                   </div>
                 </div>
               );
