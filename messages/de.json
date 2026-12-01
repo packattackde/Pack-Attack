@@ -649,6 +649,8 @@
     "pullforge": "PullForge",
     "cards": "Karten",
     "swipeTearLine": "Entlang der Risslinie wischen →",
+    "clickOrSwipeTearLine": "Tippe die Risslinie oder ziehe entlang",
+    "startRip": "Pack öffnen",
     "cardBack": "Kartenrückseite",
     "cardOf": "Karte {current} von {total}",
     "tapToContinue": "Tippe irgendwo, um fortzufahren",

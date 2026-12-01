@@ -11,6 +11,22 @@ import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 const PACK_OPENING_WIDTH = 'min(280px, calc(100vw - 1.5rem))';
 const EMERGING_CARD_WIDTH = 'min(180px, 38vw)';
 
+/** Native img so the back is not lazy-loaded by next/image during the flip animation. */
+function CardBackImage({ src, alt }: { src: string; alt: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      className="h-full w-full object-cover"
+      loading="eager"
+      decoding="sync"
+      fetchPriority="high"
+      draggable={false}
+    />
+  );
+}
+
 // ─── Types ──────────────────────────────────────────────────────────
 
 interface PackOpeningFlowProps {
@@ -32,6 +48,8 @@ interface PackOpeningFlowProps {
   bestPullId: string | null;
   onComplete: () => void;
   onSkip: () => void;
+  /** Mockup / accessibility: one click on tear line runs full rip (no drag). */
+  oneClickRip?: boolean;
 }
 
 type Phase = 'booster' | 'emerging' | 'revealing' | 'bestPull';
@@ -40,8 +58,8 @@ type RarityTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
 // ─── Rarity helpers ─────────────────────────────────────────────────
 
-function getRarityTier(rarity: string): RarityTier {
-  const r = rarity.toLowerCase().trim();
+function getRarityTier(rarity?: string | null): RarityTier {
+  const r = (rarity ?? '').toLowerCase().trim();
   if (r.includes('secret') || r.includes('legendary') || r.includes('mythic') || r.includes('alt art') || r.includes('gold') || r.includes('hyper')) return 'legendary';
   if (r.includes('ultra') || r.includes('super') || r.includes('epic') || r.includes('illustration') || r.includes('full art') || r.includes('vmax') || r.includes('vstar')) return 'epic';
   if (r.includes('rare') || r.includes('holo') || r.includes('promo')) return 'rare';
@@ -79,9 +97,17 @@ export function PackOpeningFlow({
   bestPullId,
   onComplete,
   onSkip,
+  oneClickRip = false,
 }: PackOpeningFlowProps) {
   const t = useTranslations('packFlow');
   const isCoarsePointer = useCoarsePointer();
+
+  useEffect(() => {
+    if (!cardBackUrl) return;
+    const img = new window.Image();
+    img.src = cardBackUrl;
+  }, [cardBackUrl]);
+
   // ── Main phase ──
   const [phase, setPhase] = useState<Phase>('booster');
 
@@ -124,7 +150,9 @@ export function PackOpeningFlow({
   const specularTop = useTransform(mouseY, [-0.5, 0.5], ['8%', '42%']);
 
   // ── Derived values ──
-  const bestPullTier = bestPullId ? getRarityTier(pulls.find(p => p.id === bestPullId)?.card.rarity ?? '') : 'common';
+  const bestPullTier = bestPullId
+    ? getRarityTier(pulls.find((p) => p.id === bestPullId)?.card?.rarity)
+    : 'common';
   const showBestPull = bestPullId && bestPullTier !== 'common';
 
   // ─── Pointer handlers for tilt + cursor ───────────────────────────
@@ -168,6 +196,20 @@ export function PackOpeningFlow({
     mouseX.set(0);
     mouseY.set(0);
   }, [phase, boosterPhase, mouseX, mouseY]);
+
+  const completeTear = useCallback(() => {
+    if (phase !== 'booster') return;
+    if (boosterPhase === 'torn' || boosterPhase === 'glow') return;
+    isTearing.current = false;
+    setTearProgress(100);
+    if ('vibrate' in navigator) navigator.vibrate([50, 30, 100]);
+    if (oneClickRip) {
+      setBoosterPhase('glow');
+      setPhase('emerging');
+      return;
+    }
+    setBoosterPhase('torn');
+  }, [phase, boosterPhase, oneClickRip]);
 
   const moveTear = useCallback((e: React.TouchEvent | React.MouseEvent) => {
     if (!isTearing.current || boosterPhase !== 'tearing' || !tearZoneRef.current) return;
@@ -225,31 +267,48 @@ export function PackOpeningFlow({
     // Complete tear
     if (pct >= 95) {
       isTearing.current = false;
-      setBoosterPhase('torn');
-      if ('vibrate' in navigator) navigator.vibrate([50, 30, 100]);
-      const t1 = setTimeout(() => setBoosterPhase('glow'), 800);
-      const t2 = setTimeout(() => {
-        setPhase('emerging');
-      }, 1200);
-      tearTimeoutsRef.current.push(t1, t2);
+      completeTear();
     }
-  }, [boosterPhase, tearProgress, bestPullTier]);
+  }, [boosterPhase, tearProgress, bestPullTier, completeTear]);
 
   const endTear = useCallback(() => {
     isTearing.current = false;
     setCursorPressed(false);
   }, []);
 
+  const assistRipClick = useCallback(() => {
+    if (!oneClickRip || phase !== 'booster') return;
+    if (boosterPhase !== 'tilt' && boosterPhase !== 'tearing') return;
+    isTearing.current = false;
+    setTearProgress(100);
+    if ('vibrate' in navigator) navigator.vibrate([50, 30, 100]);
+    setBoosterPhase('glow');
+    setPhase('emerging');
+  }, [oneClickRip, phase, boosterPhase]);
+
+  // Manual tear: torn → glow → emerging (timeouts in effect — safe under React Strict Mode)
+  useEffect(() => {
+    if (oneClickRip || phase !== 'booster') return;
+    if (boosterPhase === 'torn') {
+      const t = setTimeout(() => setBoosterPhase('glow'), 800);
+      return () => clearTimeout(t);
+    }
+    if (boosterPhase === 'glow') {
+      const t = setTimeout(() => setPhase('emerging'), 400);
+      return () => clearTimeout(t);
+    }
+  }, [oneClickRip, phase, boosterPhase]);
+
   // ─── Emerging → revealing transition ──────────────────────────────
 
   useEffect(() => {
     if (phase !== 'emerging') return;
-    const totalDelay = pulls.length * 120 + 600;
+    const totalDelay = oneClickRip ? 350 : pulls.length * 120 + 600;
     const timer = setTimeout(() => {
       setPhase('revealing');
     }, totalDelay);
     return () => clearTimeout(timer);
-  }, [phase, pulls.length]);
+  }, [phase, pulls.length, oneClickRip]);
 
   // ─── Rarity buildup + auto-flip on reveal ─────────────────────────
 
@@ -265,7 +324,7 @@ export function PackOpeningFlow({
     const currentPull = pulls[currentCardIndex];
     if (!currentPull) return;
 
-    const tier = getRarityTier(currentPull.card.rarity);
+    const tier = getRarityTier(currentPull.card?.rarity);
     const buildupMs = RARITY_BUILDUP_MS[tier];
 
     // Start buildup
@@ -304,6 +363,12 @@ export function PackOpeningFlow({
       onComplete();
     }
   }, [phase, infoVisible, currentCardIndex, pulls.length, showBestPull, onComplete]);
+
+  useEffect(() => {
+    if (!oneClickRip || phase !== 'revealing' || !infoVisible) return;
+    const t = setTimeout(() => advanceCard(), 450);
+    return () => clearTimeout(t);
+  }, [oneClickRip, phase, infoVisible, currentCardIndex, advanceCard]);
 
   // ── Best pull ready guard (Bug #4) ──
   const [bestPullReady, setBestPullReady] = useState(false);
@@ -355,11 +420,13 @@ export function PackOpeningFlow({
   // ─── Current card data ────────────────────────────────────────────
 
   const currentPull = pulls[currentCardIndex];
-  const currentTier = currentPull ? getRarityTier(currentPull.card.rarity) : 'common';
+  const currentTier = currentPull ? getRarityTier(currentPull.card?.rarity) : 'common';
   const currentColors = RARITY_COLORS[currentTier];
 
   const bestPull = bestPullId ? pulls.find(p => p.id === bestPullId) : null;
-  const bestColors = bestPull ? RARITY_COLORS[getRarityTier(bestPull.card.rarity)] : RARITY_COLORS.common;
+  const bestColors = bestPull
+    ? RARITY_COLORS[getRarityTier(bestPull.card?.rarity)]
+    : RARITY_COLORS.common;
 
   // ── Pre-computed random particle data (Bug #2) ──
   const buildupParticleData = useMemo(() =>
@@ -387,7 +454,7 @@ export function PackOpeningFlow({
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden select-none bg-[#06061a] overscroll-none [&_*]:select-none supports-[height:100dvh]:min-h-[100dvh] supports-[height:100dvh]:max-h-[100dvh]"
+      className="fixed inset-0 z-[10050] flex items-center justify-center overflow-hidden select-none bg-[#06061a] overscroll-none [&_*]:select-none supports-[height:100dvh]:min-h-[100dvh] supports-[height:100dvh]:max-h-[100dvh]"
       style={{
         cursor: isCoarsePointer ? 'auto' : 'none',
         paddingTop: 'env(safe-area-inset-top, 0px)',
@@ -479,6 +546,7 @@ export function PackOpeningFlow({
                 onTouchMove={moveTear}
                 onTouchEnd={endTear}
                 onTouchCancel={endTear}
+                onClick={oneClickRip ? assistRipClick : undefined}
               >
                 {boosterPhase === 'tilt' && tearProgress < 5 && (
                   <>
@@ -616,13 +684,24 @@ export function PackOpeningFlow({
 
       {/* Hint text */}
       {phase === 'booster' && boosterPhase === 'tilt' && (
-        <motion.p
-          className="absolute left-0 right-0 top-[12%] z-[100] px-4 text-center text-xs font-bold uppercase tracking-widest text-[#23e6ff] pointer-events-none drop-shadow-[0_0_12px_rgba(35,230,255,0.9)] sm:top-[14%] sm:text-sm"
-          animate={{ opacity: [0.55, 1, 0.55] }}
-          transition={{ duration: 1.6, repeat: Infinity }}
-        >
-          {t('swipeTearLine')} &rarr;
-        </motion.p>
+        <>
+          <motion.p
+            className="absolute left-0 right-0 top-[12%] z-[100] px-4 text-center text-xs font-bold uppercase tracking-widest text-[#23e6ff] pointer-events-none drop-shadow-[0_0_12px_rgba(35,230,255,0.9)] sm:top-[14%] sm:text-sm"
+            animate={{ opacity: [0.55, 1, 0.55] }}
+            transition={{ duration: 1.6, repeat: Infinity }}
+          >
+            {oneClickRip ? t('clickOrSwipeTearLine') : t('swipeTearLine')} &rarr;
+          </motion.p>
+          {oneClickRip && (
+            <button
+              type="button"
+              onClick={assistRipClick}
+              className="absolute bottom-[max(5rem,env(safe-area-inset-bottom))] left-1/2 z-[110] min-h-[52px] -translate-x-1/2 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] px-10 text-sm font-black uppercase tracking-wider text-white shadow-[0_8px_32px_rgba(255,46,166,0.45)]"
+            >
+              {t('startRip')}
+            </button>
+          )}
+        </>
       )}
 
       {/* ═══ EMERGING CARDS (face-down, fanned) ═══ */}
@@ -676,13 +755,7 @@ export function PackOpeningFlow({
                   >
                     {cardBackUrl ? (
                       <div className="relative w-full h-full">
-                        <Image
-                          src={cardBackUrl}
-                          alt={t('cardBack')}
-                          fill
-                          unoptimized
-                          className="object-cover"
-                        />
+                        <CardBackImage src={cardBackUrl} alt={t('cardBack')} />
                       </div>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
@@ -791,19 +864,14 @@ export function PackOpeningFlow({
                   className="absolute inset-0 rounded-xl overflow-hidden border-2 border-white/20"
                   style={{
                     backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
                     background: 'linear-gradient(145deg, #1a1a3e, #0d0d2b)',
                   }}
                 >
                   {cardBackUrl ? (
                     <div className="relative w-full h-full">
-                      <Image
-                      src={cardBackUrl}
-                      alt={t('cardBack')}
-                      fill
-                      unoptimized
-                      className="object-cover"
-                    />
-                  </div>
+                      <CardBackImage src={cardBackUrl} alt={t('cardBack')} />
+                    </div>
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <div className="w-20 h-20 rounded-full border-2 border-white/10 flex items-center justify-center">
@@ -831,6 +899,7 @@ export function PackOpeningFlow({
                   className="absolute inset-0 rounded-xl overflow-hidden"
                   style={{
                     backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
                     transform: 'rotateY(180deg)',
                   }}
                 >

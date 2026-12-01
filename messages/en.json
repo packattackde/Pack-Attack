@@ -649,6 +649,8 @@
     "pullforge": "PullForge",
     "cards": "Cards",
     "swipeTearLine": "Swipe along the tear line →",
+    "clickOrSwipeTearLine": "Tap the tear line or swipe along it",
+    "startRip": "Rip pack",
     "cardBack": "Card back",
     "cardOf": "Card {current} of {total}",
     "tapToContinue": "Tap anywhere to continue",
