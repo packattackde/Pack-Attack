@@ -13,6 +13,7 @@ import { PackOpeningFlow } from '@/components/PackOpeningFlow';
 import { pickChaseCardImageUrl } from '@/components/NeonForgeBoosterPack';
 import { CardFaceImage } from '@/components/CardFaceImage';
 import type { OpenBoxData } from '@/lib/get-box-for-open';
+import { resolveCardBackSrc } from '@/lib/card-back';
 
 const POOL_IMAGE_EAGER_COUNT = 14;
 
@@ -192,7 +193,7 @@ type OpenBoxClientProps = {
 
 function CardBack({ url }: { url?: string | null }) {
   const [useFallback, setUseFallback] = useState(false);
-  const src = url ? `/assets/card-backs/${url}` : '/assets/card-backs/pa_card_back.png';
+  const src = resolveCardBackSrc(url);
 
   if (!useFallback) {
     return (
@@ -260,6 +261,13 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   const router = useRouter();
   const { addToast } = useToast();
   const [box, setBox] = useState<Box>(initialBox);
+  // The DB holds a filename (or null for the default back) — the opening flow needs a real src.
+  const cardBackSrc = resolveCardBackSrc(box?.cardBackUrl);
+  useEffect(() => {
+    // Warm the cache so the back is already there when the face-down cards emerge.
+    const img = new window.Image();
+    img.src = cardBackSrc;
+  }, [cardBackSrc]);
   const [opening, setOpening] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [pulls, setPulls] = useState<any[]>([]);
@@ -1047,7 +1055,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
               null
             );
           })()}
-          cardBackUrl={box.cardBackUrl}
+          cardBackUrl={cardBackSrc}
           bestPullId={featuredPullId}
           onComplete={() => {
             setPulls(pendingPullsRef.current);
