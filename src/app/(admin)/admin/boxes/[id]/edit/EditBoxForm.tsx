@@ -217,7 +217,7 @@ export function EditBoxForm({ box, onSave }: { box: Box; onSave?: () => void }) 
 
   const selectedPreviewSrc = formData.cardBackUrl
     ? `/assets/card-backs/${formData.cardBackUrl}`
-    : '/assets/card-backs/pa_card_back.png';
+    : '/assets/card-backs/pullforge_card_back.jpg';
 
   return (
     <Card className="border-[rgba(255,255,255,0.06)] bg-[#12123a]">
@@ -287,7 +287,7 @@ export function EditBoxForm({ box, onSave }: { box: Box; onSave?: () => void }) 
                   onChange={(e) => setFormData({ ...formData, cardBackUrl: e.target.value })}
                   className="w-full px-4 py-2 rounded-lg bg-[#12123a] border border-[rgba(255,255,255,0.06)] text-white focus:border-primary focus:outline-none"
                 >
-                  <option value="">Default (pa_card_back.png)</option>
+                  <option value="">Default (pullforge_card_back.jpg)</option>
                   {availableImages.map(f => (
                     <option key={f} value={f}>{f}</option>
                   ))}

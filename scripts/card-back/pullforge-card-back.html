@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- Source for the default Pullforge card back. Render with: node scripts/card-back/render.mjs -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+JP:wght@700;900&display=block" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1000px; height: 1400px; background: #05040c; overflow: hidden; }
+  .card {
+    position: relative; width: 1000px; height: 1400px; overflow: hidden;
+    background:
+      radial-gradient(ellipse 75% 40% at 50% -4%, rgba(255,46,166,.46), transparent 70%),
+      radial-gradient(ellipse 75% 40% at 50% 104%, rgba(35,230,255,.36), transparent 70%),
+      radial-gradient(ellipse 62% 38% at 50% 50%, rgba(139,92,246,.34), transparent 72%),
+      linear-gradient(180deg, #0b0619 0%, #130c29 50%, #07050f 100%);
+  }
+  .layer { position: absolute; inset: 0; }
+  /* Neon district grid, fading out towards the centre */
+  .grid {
+    background:
+      repeating-linear-gradient(0deg, rgba(35,230,255,.20) 0 2px, transparent 2px 50px),
+      repeating-linear-gradient(90deg, rgba(255,46,166,.20) 0 2px, transparent 2px 50px);
+    -webkit-mask-image: radial-gradient(ellipse 60% 52% at 50% 50%, transparent 46%, #000 100%);
+            mask-image: radial-gradient(ellipse 60% 52% at 50% 50%, transparent 46%, #000 100%);
+  }
+  .scan { background: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 2px, transparent 2px 6px); }
+  .vignette { background: radial-gradient(ellipse 80% 70% at 50% 50%, transparent 55%, rgba(3,2,8,.75) 100%); }
+
+  .stamp {
+    position: absolute; left: 50%; top: 250px; width: 190px; height: 190px; margin-left: -95px;
+    display: flex; align-items: center; justify-content: center; border-radius: 34px;
+    background: linear-gradient(135deg, #ff2ea6, #b01c72);
+    box-shadow: 0 0 0 4px rgba(255,255,255,.22) inset, 0 0 60px rgba(255,46,166,.95), 0 0 150px rgba(255,46,166,.55);
+    font: 900 132px/1 'Noto Sans JP', sans-serif; color: #fff; text-shadow: 0 4px 0 rgba(90,10,60,.55);
+  }
+  .word {
+    position: absolute; left: 0; right: 0; text-align: center;
+    font: 900 172px/1 'Orbitron', sans-serif; letter-spacing: 8px; padding-left: 8px;
+  }
+  .pull {
+    top: 534px; color: #f4f2ff;
+    text-shadow: 0 0 18px rgba(35,230,255,.9), 0 0 60px rgba(35,230,255,.55), 0 6px 0 rgba(10,8,30,.9);
+  }
+  .forge {
+    top: 714px;
+    background: linear-gradient(180deg, #ffd0ea 0%, #ff2ea6 46%, #ff9e2c 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 16px rgba(255,46,166,.95)) drop-shadow(0 0 54px rgba(255,46,166,.55)) drop-shadow(0 6px 0 rgba(40,4,30,.9));
+  }
+  .jp {
+    position: absolute; left: 0; right: 0; top: 944px; text-align: center; padding-left: 26px;
+    font: 700 46px/1 'Noto Sans JP', sans-serif; letter-spacing: 26px;
+    color: #23e6ff; text-shadow: 0 0 16px rgba(35,230,255,.9), 0 0 44px rgba(35,230,255,.5);
+  }
+  .tag {
+    position: absolute; left: 0; right: 0; bottom: 176px; text-align: center; padding-left: 14px;
+    font: 700 28px/1 'Orbitron', sans-serif; letter-spacing: 14px; color: #b9b3d6;
+    text-shadow: 0 0 12px rgba(139,92,246,.9);
+  }
+  .spark { position: absolute; border-radius: 50%; }
+  svg { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="layer grid"></div>
+  <svg width="1000" height="1400" viewBox="0 0 1000 1400" fill="none">
+    <defs>
+      <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1400" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ff2ea6"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#23e6ff"/>
+      </linearGradient>
+      <linearGradient id="ring" x1="170" y1="370" x2="830" y2="1030" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#23e6ff"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff2ea6"/>
+      </linearGradient>
+      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="9" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- Reactor rings behind the wordmark -->
+    <g filter="url(#glow)">
+      <circle cx="500" cy="700" r="372" stroke="url(#ring)" stroke-width="5"/>
+      <circle cx="500" cy="700" r="398" stroke="#23e6ff" stroke-opacity=".7" stroke-width="2" stroke-dasharray="4 18"/>
+      <circle cx="500" cy="700" r="344" stroke="#ff2ea6" stroke-opacity=".75" stroke-width="3" stroke-dasharray="150 46"/>
+    </g>
+
+    <!-- Chamfered neon frame -->
+    <g filter="url(#glow)">
+      <path d="M104 40H896L960 104V1296L896 1360H104L40 1296V104Z" stroke="url(#frame)" stroke-width="7"/>
+    </g>
+    <path d="M120 66H880L934 120V1280L880 1334H120L66 1280V120Z" stroke="#ffffff" stroke-opacity=".28" stroke-width="2"/>
+
+    <!-- Corner plates -->
+    <g fill="url(#frame)" filter="url(#glow)">
+      <path d="M40 104L104 40H190L40 190Z" fill-opacity=".85"/>
+      <path d="M960 104L896 40H810L960 190Z" fill-opacity=".85"/>
+      <path d="M40 1296L104 1360H190L40 1210Z" fill-opacity=".85"/>
+      <path d="M960 1296L896 1360H810L960 1210Z" fill-opacity=".85"/>
+    </g>
+
+    <!-- Top / bottom forge notches -->
+    <g filter="url(#glow)" stroke-width="4">
+      <path d="M380 40L420 84H580L620 40" stroke="#ff2ea6"/>
+      <path d="M470 108L500 138L530 108L500 78Z" fill="#ff2ea6" stroke="#ffd0ea"/>
+      <path d="M380 1360L420 1316H580L620 1360" stroke="#23e6ff"/>
+      <path d="M470 1292L500 1322L530 1292L500 1262Z" fill="#23e6ff" stroke="#d6fbff"/>
+    </g>
+
+    <!-- Side tick marks -->
+    <g stroke="#8b5cf6" stroke-opacity=".8" stroke-width="3">
+      <path d="M66 560H84M66 600H96M66 640H84M66 760H84M66 800H96M66 840H84"/>
+      <path d="M934 560H916M934 600H904M934 640H916M934 760H916M934 800H904M934 840H916"/>
+    </g>
+  </svg>
+
+  <div id="sparks" class="layer"></div>
+
+  <div class="stamp">引</div>
+  <div class="word pull">PULL</div>
+  <div class="word forge">FORGE</div>
+  <div class="jp">プルフォージ</div>
+  <div class="tag">FORGED IN NEON</div>
+
+  <div class="layer scan"></div>
+  <div class="layer vignette"></div>
+</div>
+<script>
+  // Deterministic forge sparks (same image on every render).
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const colors = ['#ff2ea6', '#23e6ff', '#ffd0ea', '#ff9e2c', '#8b5cf6'];
+  const host = document.getElementById('sparks');
+  for (let i = 0; i < 90; i++) {
+    const s = document.createElement('div');
+    const size = 2 + rnd() * 6;
+    const c = colors[Math.floor(rnd() * colors.length)];
+    s.className = 'spark';
+    s.style.cssText = `left:${90 + rnd() * 820}px;top:${110 + rnd() * 1180}px;width:${size}px;height:${size}px;` +
+      `background:${c};box-shadow:0 0 ${8 + size * 2}px ${c};opacity:${0.35 + rnd() * 0.6}`;
+    host.appendChild(s);
+  }
+</script>
+</body>
+</html>

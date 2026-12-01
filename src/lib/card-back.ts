@@ -1,4 +1,5 @@
-export const DEFAULT_CARD_BACK_SRC = '/assets/card-backs/pa_card_back.png';
+/** Rendered from `scripts/card-back/pullforge-card-back.html`. */
+export const DEFAULT_CARD_BACK_SRC = '/assets/card-backs/pullforge_card_back.jpg';
 
 /**
  * `Box.cardBackUrl` stores only a filename inside `/public/assets/card-backs`
