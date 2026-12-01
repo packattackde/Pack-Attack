@@ -19,11 +19,14 @@ import {
   Package,
   RefreshCw,
   Coins,
+  Download,
 } from 'lucide-react';
 import type { KpiPayload, KpiRangeDays } from '@/lib/kpi/types';
 import { COIN_PACKAGE_EUR_TIERS } from '@/lib/kpi/types';
 import { COIN_EUR_RATE } from '@/lib/kpi/coin-eur';
 import { buildKpiMockData } from '@/lib/kpi/kpi-mock-data';
+import { buildKpiReportCsv, kpiReportFilename } from '@/lib/kpi/daily-report';
+import KpiDailyOverview from './KpiDailyOverview';
 
 /** Tailwind `h-32` — used so bar heights are px, not % (fixes collapsed charts under flex items-end). */
 const CHART_HEIGHT_PX = 128;
@@ -42,8 +45,19 @@ function formatEur(n: number): string {
   return `€${n.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 }
 
-function formatDateShort(iso: string): string {
-  return new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { month: 'short', day: 'numeric' });
+const fmtInt = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 0 });
+const fmtDec = (n: number) =>
+  n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtEurExact = (n: number) => `${fmtDec(n)} €`;
+const fmtCoins = (n: number) => `${fmtDec(n)} Coins`;
+
+function formatDateLong(iso: string): string {
+  return new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
 }
 
 function maxOf(values: number[]): number {
@@ -51,39 +65,100 @@ function maxOf(values: number[]): number {
   return m > 0 ? m : 1;
 }
 
+/**
+ * Tracks which bar the pointer is over, derived from the pointer's x position in the chart.
+ * State-driven (not CSS `group-hover`) so the tooltip does not depend on the `(hover: hover)`
+ * media query, has no dead zones in the gaps between bars, and also opens on tap.
+ */
+function useBarHover(count: number) {
+  const [active, setActive] = useState<number | null>(null);
+  const track = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (count === 0 || rect.width <= 0) return;
+    const index = Math.floor(((e.clientX - rect.left) / rect.width) * count);
+    setActive(Math.min(count - 1, Math.max(0, index)));
+  };
+  return {
+    active: active !== null && active < count ? active : null,
+    handlers: {
+      onPointerMove: track,
+      onPointerDown: track,
+      // Touch fires pointerleave on finger lift — keep the tapped value visible there.
+      onPointerLeave: (e: React.PointerEvent<HTMLDivElement>) => {
+        if (e.pointerType === 'mouse') setActive(null);
+      },
+    },
+  };
+}
+
+/** Sits above the chart; slides from left- to right-aligned across the range so it never leaves the card. */
+function ChartTooltip({
+  index,
+  count,
+  date,
+  children,
+}: {
+  index: number;
+  count: number;
+  date: string;
+  children: React.ReactNode;
+}) {
+  const pct = ((index + 0.5) / count) * 100;
+  return (
+    <div
+      role="tooltip"
+      className="pointer-events-none absolute bottom-full z-20 mb-2 rounded-lg border border-white/20 bg-[#0b0b24] px-3 py-2 text-xs text-white shadow-xl whitespace-nowrap"
+      style={{ left: `${pct}%`, transform: `translateX(-${pct}%)` }}
+    >
+      <div className="text-[10px] text-[#8888aa] mb-0.5">{formatDateLong(date)}</div>
+      {children}
+    </div>
+  );
+}
+
 function BarChart({
   series,
   max,
   className = 'bg-[#ff2ea6]/60 hover:bg-[#ff2ea6]/80',
+  format = fmtInt,
 }: {
   series: Array<{ date: string; value: number }>;
   max: number;
   className?: string;
+  /** How the hovered value is shown in the tooltip. */
+  format?: (value: number) => string;
 }) {
+  const { active, handlers } = useBarHover(series.length);
   if (series.length === 0) {
     return <p className="text-xs text-gray-600 py-8 text-center">Keine Daten im Zeitraum.</p>;
   }
   return (
-    <div className="flex items-end gap-[2px] h-32">
-      {series.map((entry) => {
+    <div className="relative flex items-end gap-[2px] h-32" {...handlers}>
+      {series.map((entry, i) => {
         const barPx =
           max > 0 ? (entry.value / max) * CHART_HEIGHT_PX : 0;
         const heightPx = Math.max(barPx, entry.value > 0 ? 3 : 1);
         return (
           <div
             key={entry.date}
-            className="flex-1 group relative min-w-0 h-full flex flex-col justify-end"
+            className={`flex-1 min-w-0 h-full flex flex-col justify-end rounded-t ${
+              i === active ? 'bg-white/10' : ''
+            }`}
           >
             <div
-              className={`w-full rounded-t transition-colors cursor-default shrink-0 ${className}`}
+              className={`w-full rounded-t transition-colors cursor-default shrink-0 ${className} ${
+                i === active ? 'brightness-150' : ''
+              }`}
               style={{ height: `${heightPx}px` }}
             />
-            <div className="hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 rounded bg-[#12123a] text-[10px] text-white whitespace-nowrap z-10 border border-white/10">
-              {formatDateShort(entry.date)}: {entry.value}
-            </div>
           </div>
         );
       })}
+      {active !== null && (
+        <ChartTooltip index={active} count={series.length} date={series[active].date}>
+          <div className="text-sm font-semibold tabular-nums">{format(series[active].value)}</div>
+        </ChartTooltip>
+      )}
     </div>
   );
 }
@@ -92,23 +167,35 @@ function MultiBarChart({
   rows,
   keys,
   colors,
+  formatKey = (k) => k,
 }: {
   rows: Array<{ date: string; values: Record<string, number> }>;
   keys: string[];
   colors: Record<string, string>;
+  /** Label for a stack segment in the tooltip. */
+  formatKey?: (key: string) => string;
 }) {
+  const { active, handlers } = useBarHover(rows.length);
   const max = maxOf(rows.map((r) => keys.reduce((s, k) => s + (r.values[k] ?? 0), 0)));
   if (rows.length === 0) return null;
+  const activeRow = active !== null ? rows[active] : null;
   return (
-    <div className="flex items-end gap-[2px] h-32">
-      {rows.map((row) => {
+    <div className="relative flex items-end gap-[2px] h-32" {...handlers}>
+      {rows.map((row, i) => {
         const total = keys.reduce((s, k) => s + (row.values[k] ?? 0), 0);
         const stackPx = max > 0 ? (total / max) * CHART_HEIGHT_PX : 0;
         const heightPx = Math.max(stackPx, total > 0 ? 3 : 1);
         return (
-          <div key={row.date} className="flex-1 group relative min-w-0 h-full flex flex-col justify-end">
+          <div
+            key={row.date}
+            className={`flex-1 min-w-0 h-full flex flex-col justify-end rounded-t ${
+              i === active ? 'bg-white/10' : ''
+            }`}
+          >
             <div
-              className="w-full flex flex-col-reverse rounded-t overflow-hidden shrink-0"
+              className={`w-full flex flex-col-reverse rounded-t overflow-hidden shrink-0 ${
+                i === active ? 'brightness-125' : ''
+              }`}
               style={{ height: `${heightPx}px` }}
             >
               {keys.map((k) => {
@@ -124,12 +211,26 @@ function MultiBarChart({
                 );
               })}
             </div>
-            <div className="hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 rounded bg-[#12123a] text-[10px] text-white whitespace-nowrap z-10 border border-white/10">
-              {formatDateShort(row.date)}: {total}
-            </div>
           </div>
         );
       })}
+      {active !== null && activeRow && (
+        <ChartTooltip index={active} count={rows.length} date={activeRow.date}>
+          {keys
+            .filter((k) => (activeRow.values[k] ?? 0) > 0)
+            .map((k) => (
+              <div key={k} className="flex items-center gap-2 tabular-nums">
+                <span className={`w-2 h-2 rounded-full ${colors[k] ?? 'bg-gray-500'}`} />
+                <span className="text-[#c8c8e0]">{formatKey(k)}</span>
+                <span className="ml-auto pl-3 font-semibold">{fmtInt(activeRow.values[k] ?? 0)}×</span>
+              </div>
+            ))}
+          <div className="mt-1 flex justify-between gap-3 border-t border-white/10 pt-1 font-semibold tabular-nums">
+            <span>Gesamt</span>
+            <span>{fmtInt(keys.reduce((s, k) => s + (activeRow.values[k] ?? 0), 0))}</span>
+          </div>
+        </ChartTooltip>
+      )}
     </div>
   );
 }
@@ -246,6 +347,23 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
     router.push(`/admin/kpi?${q.toString()}`);
   };
 
+  /** Downloads the currently displayed range as a CSV report (same data as the daily overview). */
+  const exportReport = () => {
+    if (!data) return;
+    // BOM so Excel detects UTF-8 (umlauts, €).
+    const blob = new Blob(['\uFEFF' + buildKpiReportCsv(data, new Date())], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = kpiReportFilename(data);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const pnlSeries = useMemo(() => {
     if (!data) return { revenue: [], cost: [], profit: [] };
     return {
@@ -353,6 +471,15 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
                 Aktualisieren
               </button>
             )}
+            <button
+              type="button"
+              onClick={exportReport}
+              title="Tageswerte des gewählten Zeitraums als CSV (Excel) herunterladen"
+              className="px-3 py-1.5 rounded-lg text-sm font-medium border border-[#E879F9]/40 text-[#E879F9] hover:bg-[#E879F9]/10 inline-flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Bericht exportieren
+            </button>
             {!previewMode && (
               <button
                 type="button"
@@ -409,21 +536,39 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
           </p>
         </div>
 
+        <KpiDailyOverview data={data} />
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
           <ChartCard title="Erlöse pro Tag" icon={Euro}>
-            <BarChart series={pnlSeries.revenue} max={maxPnl} className="bg-[#E879F9]/70 hover:bg-[#E879F9]" />
+            <BarChart
+              series={pnlSeries.revenue}
+              max={maxPnl}
+              format={fmtEurExact}
+              className="bg-[#E879F9]/70 hover:bg-[#E879F9]"
+            />
           </ChartCard>
           <ChartCard title="Kosten pro Tag" icon={TrendingUp}>
-            <BarChart series={pnlSeries.cost} max={maxPnl} className="bg-orange-500/60 hover:bg-orange-500/80" />
+            <BarChart
+              series={pnlSeries.cost}
+              max={maxPnl}
+              format={fmtEurExact}
+              className="bg-orange-500/60 hover:bg-orange-500/80"
+            />
           </ChartCard>
           <ChartCard title="Gewinn pro Tag" icon={BarChart3}>
-            <BarChart series={pnlSeries.profit} max={maxPnl} className="bg-cyan-500/60 hover:bg-cyan-500/80" />
+            <BarChart
+              series={pnlSeries.profit}
+              max={maxPnl}
+              format={fmtEurExact}
+              className="bg-cyan-500/60 hover:bg-cyan-500/80"
+            />
           </ChartCard>
           <ChartCard title="Coin-Pakete (5/10/25/50/100/250 €)" icon={BadgeDollarSign}>
             <MultiBarChart
               rows={packageStack}
               keys={COIN_PACKAGE_EUR_TIERS.map(String)}
               colors={PACKAGE_COLORS}
+              formatKey={(k) => `${k} €`}
             />
             <div className="flex flex-wrap gap-3 mt-4">
               {COIN_PACKAGE_EUR_TIERS.map((tier) => (
@@ -462,6 +607,7 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
             <BarChart
               series={data.packCoinsSpentByDay.map((d) => ({ date: d.date, value: d.count }))}
               max={maxOf(data.packCoinsSpentByDay.map((d) => d.count))}
+              format={fmtCoins}
               className="bg-amber-500/60 hover:bg-amber-500/80"
             />
           </ChartCard>
@@ -501,6 +647,7 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
               <BarChart
                 series={data.evPerCardByDay.map((d) => ({ date: d.date, value: d.avgEv }))}
                 max={maxOf(data.evPerCardByDay.map((d) => d.avgEv))}
+                format={fmtDec}
                 className="bg-[#ff2ea6]/60 hover:bg-[#ff2ea6]/80"
               />
             </div>
