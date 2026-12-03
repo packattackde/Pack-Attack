@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import type { KpiPayload, KpiRangeDays } from '@/lib/kpi/types';
 import { COIN_PACKAGE_EUR_TIERS } from '@/lib/kpi/types';
-import { COIN_EUR_RATE } from '@/lib/kpi/coin-eur';
 import { buildKpiReportCsv, kpiReportFilename } from '@/lib/kpi/daily-report';
 import KpiDailyOverview from './KpiDailyOverview';
 
@@ -468,7 +467,7 @@ export default function KpiDashboardClient() {
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
           <StatCard icon={Euro} label="Erlöse (Zeitraum)" value={formatEur(summary.revenueEur)} accent="text-[#E879F9]" />
-          <StatCard icon={TrendingUp} label="Kosten (Zeitraum)" value={formatEur(summary.costEur)} accent="text-orange-400" />
+          <StatCard icon={TrendingUp} label="Lieferkosten (Zeitraum)" value={formatEur(summary.costEur)} accent="text-orange-400" />
           <StatCard icon={BarChart3} label="Gewinn (Zeitraum)" value={formatEur(summary.profitEur)} accent="text-cyan-400" />
           <StatCard icon={Eye} label="HP Hits heute" value={String(summary.hpHitsToday)} accent="text-blue-400" />
           <StatCard icon={AlertTriangle} label="Rekl. offen" value={String(summary.openComplaints)} accent="text-amber-400" />
@@ -487,10 +486,11 @@ export default function KpiDashboardClient() {
         <div className="rounded-xl border border-white/[0.06] bg-[#1e1e55]/80 p-4 mb-8 flex gap-2 text-xs text-[#8888aa]">
           <Info className="w-4 h-4 shrink-0 text-[#E879F9]" />
           <p>
-            Gewinn = Erlöse (Coin-Käufe) minus Kosten (Kartenverkäufe + Versand + Pack-Öffnungen in Coins ×{' '}
-            {COIN_EUR_RATE} €/Coin). Pack-Öffnungen = Anzahl geöffneter Booster (nicht Einzelkarten); Coins für
-            Packs = Coin-Abzug via Pack-Öffnung (ohne Battle-Pulls). Erlöse nur Coin-Käufe (Stripe/PayPal), nicht
-            Shop-EUR. HP-Hits ohne Dedupe. Auto-Refresh 60s.
+            1 Coin = 1 EUR in der KPI-Bilanz. Erlöse = abgeschlossene Coin-Käufe (Stripe/PayPal), nicht Shop-EUR.
+            Verbrauchte Coins (Packs, Battles usw.) mindern den Gewinn nicht — solange Karten virtuell bleiben,
+            zählen Ausgaben als euer Gewinn. Abgezogen werden nur Lieferaufträge: Summe der Karten-Coin-Werte plus
+            Versandkosten am Bestelldatum (ohne stornierte Aufträge, ohne Bots). Pack-Öffnungen = Booster-Anzahl;
+            Coins für Packs ohne Battle-Pulls. HP-Hits ohne Dedupe. Auto-Refresh 60s.
           </p>
         </div>
 
@@ -505,7 +505,7 @@ export default function KpiDashboardClient() {
               className="bg-[#E879F9]/70 hover:bg-[#E879F9]"
             />
           </ChartCard>
-          <ChartCard title="Kosten pro Tag" icon={TrendingUp}>
+          <ChartCard title="Lieferkosten pro Tag" icon={TrendingUp}>
             <BarChart
               series={pnlSeries.cost}
               max={maxPnl}

@@ -58,9 +58,8 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
 
   const [
     revenueRows,
-    saleCostRows,
-    shippingCostRows,
-    packCostRows,
+    deliveryCardValueRows,
+    deliveryShippingCostRows,
     packageRows,
     hpHitRows,
     openComplaintsCount,
@@ -86,38 +85,26 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
       rangeDays,
     ),
     prisma.$queryRawUnsafe<Array<{ day: Date; coins: number }>>(
-      `SELECT ${dayBerlin('s."timestamp"')} as day,
-              SUM(s."coinsReceived")::float as coins
-       FROM "SaleHistory" s
-       INNER JOIN "User" u ON u.id = s."userId"
-       WHERE s."timestamp" >= ${sinceSql}
-         AND u."isBot" = false
-       GROUP BY 1
-       ORDER BY 1`,
-      rangeDays,
-    ),
-    prisma.$queryRawUnsafe<Array<{ day: Date; coins: number }>>(
       `SELECT ${dayBerlin('o."createdAt"')} as day,
-              SUM(o."shippingCost")::float as coins
+              SUM(oi."coinValue")::float as coins
        FROM "Order" o
        INNER JOIN "User" u ON u.id = o."userId"
-       WHERE o."shippingMethod" = 'COINS'
+       INNER JOIN "OrderItem" oi ON oi."orderId" = o.id
+       WHERE o."createdAt" >= ${sinceSql}
          AND o.status <> 'CANCELLED'
-         AND o."createdAt" >= ${sinceSql}
          AND u."isBot" = false
        GROUP BY 1
        ORDER BY 1`,
       rangeDays,
     ),
-    prisma.$queryRawUnsafe<Array<{ day: Date; coins: number }>>(
-      `SELECT ${dayBerlin('p."timestamp"')} as day,
-              ${packCoinSpendSql} as coins
-       FROM "Pull" p
-       INNER JOIN "Box" b ON b.id = p."boxId"
-       INNER JOIN "User" u ON u.id = p."userId"
-       WHERE p."timestamp" >= ${sinceSql}
+    prisma.$queryRawUnsafe<Array<{ day: Date; amount: number }>>(
+      `SELECT ${dayBerlin('o."createdAt"')} as day,
+              SUM(o."shippingCost")::float as amount
+       FROM "Order" o
+       INNER JOIN "User" u ON u.id = o."userId"
+       WHERE o."createdAt" >= ${sinceSql}
+         AND o.status <> 'CANCELLED'
          AND u."isBot" = false
-         ${packPullOnlySql}
        GROUP BY 1
        ORDER BY 1`,
       rangeDays,
@@ -255,18 +242,15 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     revenueByDay.set(dateKeyFromDb(r.day), Number(r.revenue));
   }
 
+  /** Only physical fulfillment reduces profit (card value + shipping on Lieferauftrag). */
   const costByDay = new Map<string, number>();
-  for (const r of saleCostRows) {
+  for (const r of deliveryCardValueRows) {
     const key = dateKeyFromDb(r.day);
     costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.coins)));
   }
-  for (const r of shippingCostRows) {
+  for (const r of deliveryShippingCostRows) {
     const key = dateKeyFromDb(r.day);
-    costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.coins)));
-  }
-  for (const r of packCostRows) {
-    const key = dateKeyFromDb(r.day);
-    costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.coins)));
+    costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.amount)));
   }
 
   const pnlByDay: DailyPnl[] = dayKeys.map((date) => {
