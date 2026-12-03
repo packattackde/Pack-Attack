@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { coinsToEur } from './coin-eur';
+import { KPI_PORTO_EUR_PER_ORDER } from './porto-cost';
 import {
   buildDayKeys,
   dateKeyFromDb,
@@ -59,8 +60,8 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
   const [
     revenueRows,
     deliveryCardValueRows,
-    deliveryShippingCostRows,
-    shopBoxShippingCostRows,
+    deliveryShopCardValueRows,
+    shopBoxOrderCountRows,
     packageRows,
     hpHitRows,
     openComplaintsCount,
@@ -100,21 +101,21 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
        ORDER BY 1`,
       rangeDays,
     ),
-    prisma.$queryRawUnsafe<Array<{ day: Date; amount: number }>>(
-      `SELECT ${dayBerlin('o."createdAt"')} as day,
-              SUM(o."shippingCost")::float as amount
-       FROM "Order" o
-       INNER JOIN "User" u ON u.id = o."userId"
-       WHERE o."createdAt" >= ${sinceSql}
-         AND o.status <> 'CANCELLED'
+    prisma.$queryRawUnsafe<Array<{ day: Date; coins: number }>>(
+      `SELECT ${dayBerlin('sbo."createdAt"')} as day,
+              SUM(sbo."cardValue")::float as coins
+       FROM "ShopBoxOrder" sbo
+       INNER JOIN "User" u ON u.id = sbo."userId"
+       WHERE sbo."createdAt" >= ${sinceSql}
+         AND sbo.status <> 'CANCELLED'
          AND u."isBot" = false
        GROUP BY 1
        ORDER BY 1`,
       rangeDays,
     ),
-    prisma.$queryRawUnsafe<Array<{ day: Date; amount: number }>>(
+    prisma.$queryRawUnsafe<Array<{ day: Date; count: number }>>(
       `SELECT ${dayBerlin('sbo."createdAt"')} as day,
-              SUM(sbo."shippingCost")::float as amount
+              COUNT(*)::int as count
        FROM "ShopBoxOrder" sbo
        INNER JOIN "User" u ON u.id = sbo."userId"
        WHERE sbo."createdAt" >= ${sinceSql}
@@ -289,15 +290,21 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     const key = dateKeyFromDb(r.day);
     costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.coins)));
   }
-
-  const shippingByDay = new Map<string, number>();
-  for (const r of deliveryShippingCostRows) {
+  for (const r of deliveryShopCardValueRows) {
     const key = dateKeyFromDb(r.day);
-    shippingByDay.set(key, (shippingByDay.get(key) ?? 0) + coinsToEur(Number(r.amount)));
+    costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.coins)));
   }
-  for (const r of shopBoxShippingCostRows) {
-    const key = dateKeyFromDb(r.day);
-    shippingByDay.set(key, (shippingByDay.get(key) ?? 0) + coinsToEur(Number(r.amount)));
+
+  const ordersMap = new Map(deliveryOrderRows.map((r) => [dateKeyFromDb(r.day), Number(r.count)]));
+
+  /** Porto = fixed estimate per shipment (not Order.shippingCost / card value). */
+  const shopOrdersMap = new Map(shopBoxOrderCountRows.map((r) => [dateKeyFromDb(r.day), Number(r.count)]));
+  const shippingByDay = new Map<string, number>();
+  for (const date of dayKeys) {
+    const shipments = (ordersMap.get(date) ?? 0) + (shopOrdersMap.get(date) ?? 0);
+    if (shipments > 0) {
+      shippingByDay.set(date, shipments * KPI_PORTO_EUR_PER_ORDER);
+    }
   }
 
   const coinsSpentByDay = new Map<string, number>();
@@ -366,7 +373,6 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     count: Math.round((packCoinsMap.get(date) ?? 0) * 100) / 100,
   }));
 
-  const ordersMap = new Map(deliveryOrderRows.map((r) => [dateKeyFromDb(r.day), Number(r.count)]));
   const cardsMap = new Map(deliveryCardRows.map((r) => [dateKeyFromDb(r.day), Number(r.count)]));
   const deliveryByDay: DailyDelivery[] = dayKeys.map((date) => ({
     date,
@@ -405,6 +411,7 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
   const summary: KpiSummary = {
     revenueEur: Math.round(pnlByDay.reduce((s, d) => s + d.revenueEur, 0) * 100) / 100,
     costEur: Math.round(pnlByDay.reduce((s, d) => s + d.costEur, 0) * 100) / 100,
+    deliveryDeductionToday: todayPnl?.costEur ?? 0,
     shippingCostEur: Math.round(pnlByDay.reduce((s, d) => s + d.shippingCostEur, 0) * 100) / 100,
     shippingCostToday: todayPnl?.shippingCostEur ?? 0,
     profitEur: Math.round(pnlByDay.reduce((s, d) => s + d.profitEur, 0) * 100) / 100,

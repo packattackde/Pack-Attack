@@ -26,7 +26,7 @@ const COLUMNS = [
   'Erlöse',
   'Coins verbr.',
   'Lieferabzug',
-  'Lieferkosten',
+  'Porto',
   'Gewinn',
   'Coin-Pakete',
   'HP Hits',

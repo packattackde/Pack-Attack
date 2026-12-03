@@ -185,7 +185,7 @@ export function buildKpiReportCsv(data: KpiPayload, generatedAt: Date): string {
       'Erlöse (EUR)',
       'Coins verbraucht (EUR)',
       'Lieferabzug Karten (EUR)',
-      'Lieferkosten Porto (EUR)',
+      'Porto geschätzt (EUR)',
       'Gewinn (EUR)',
       ...tiers.map((t) => `Coin-Pakete ${t} EUR`),
       'Coin-Pakete gesamt',

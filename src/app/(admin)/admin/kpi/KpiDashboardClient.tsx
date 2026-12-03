@@ -24,6 +24,7 @@ import {
 import type { KpiPayload, KpiRangeDays } from '@/lib/kpi/types';
 import { COIN_PACKAGE_EUR_TIERS } from '@/lib/kpi/types';
 import { buildKpiReportCsv, kpiReportFilename } from '@/lib/kpi/daily-report';
+import { KPI_PORTO_EUR_PER_ORDER } from '@/lib/kpi/porto-cost';
 import KpiDailyOverview from './KpiDailyOverview';
 
 /** Tailwind `h-32` — used so bar heights are px, not % (fixes collapsed charts under flex items-end). */
@@ -481,8 +482,11 @@ export default function KpiDashboardClient() {
           <MiniStat label="Coins verbraucht (heute)" value={summary.coinsSpentToday.toFixed(2)} />
           <MiniStat label="Pack-Öffnungen (heute)" value={summary.packsOpenedToday} />
           <MiniStat label="Karten verkauft (heute)" value={summary.cardsSoldToday} />
-          <MiniStat label="Lieferkosten (heute)" value={formatEur(summary.shippingCostToday)} />
-          <MiniStat label="Lieferkosten (Zeitraum)" value={formatEur(summary.shippingCostEur)} />
+          <MiniStat label="Lieferabzug (heute)" value={formatEur(summary.deliveryDeductionToday)} />
+          <MiniStat
+            label={`Porto (~${KPI_PORTO_EUR_PER_ORDER}€/Auftrag, heute)`}
+            value={formatEur(summary.shippingCostToday)}
+          />
           <MiniStat label="Lieferaufträge (heute)" value={summary.deliveryOrdersToday} />
           <MiniStat label="Battles / Runden (heute)" value={`${summary.battlesToday} / ${summary.roundsToday}`} />
         </div>
@@ -491,9 +495,9 @@ export default function KpiDashboardClient() {
           <Info className="w-4 h-4 shrink-0 text-[#E879F9]" />
           <p>
             1 Coin = 1 EUR. Erlöse = Geldeingang durch Coin-Käufe (Stripe/PayPal), getrennt vom Gewinn.
-            Gewinn = verbrauchte Coins minus Lieferabzug. Beim Zuschicken einer Karte zählt nur deren Coin-Wert
-            (1 Coin = 1 €, z. B. 10 € Karte → −10 € Gewinn). Lieferkosten (Porto) seht ihr separat — trägt ihr,
-            mindert den Gewinn aber nicht. Abzug am Bestelldatum, ohne Storno, ohne Bots.
+            Gewinn = verbrauchte Coins minus Lieferabzug (Summe Karten-Coin-Werte pro Auftrag, 1:1 €).
+            Porto/Lieferkosten = geschätzt {`${KPI_PORTO_EUR_PER_ORDER} €`} pro Lieferauftrag — nur zur Transparenz,
+            mindert den Gewinn nicht (nicht der Kartenwert). Abzug am Bestelldatum, ohne Storno, ohne Bots.
             Pack-Öffnungen = Booster-Anzahl; „Coins für Packs“ ist Teil der verbrauchten Coins. HP-Hits ohne Dedupe.
             Auto-Refresh 60s.
           </p>
@@ -518,7 +522,7 @@ export default function KpiDashboardClient() {
               className="bg-orange-500/60 hover:bg-orange-500/80"
             />
           </ChartCard>
-          <ChartCard title="Lieferkosten (Porto) pro Tag" icon={Truck}>
+          <ChartCard title={`Porto (~${KPI_PORTO_EUR_PER_ORDER}€/Auftrag) pro Tag`} icon={Truck}>
             <BarChart
               series={pnlSeries.shipping}
               max={maxPnl}

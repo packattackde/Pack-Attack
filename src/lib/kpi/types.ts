@@ -14,7 +14,7 @@ export type DailyPnl = {
   coinsSpentEur: number;
   /** Kartenwert bei Lieferauftrag — mindert Gewinn (1:1). */
   costEur: number;
-  /** Porto / Versand — nur Anzeige, trägt ihr, mindert Gewinn nicht. */
+  /** Geschätztes Porto (8 €/Auftrag) — nur Anzeige, mindert Gewinn nicht. */
   shippingCostEur: number;
   profitEur: number;
 };
@@ -41,6 +41,8 @@ export type DailyBattles = {
 export type KpiSummary = {
   revenueEur: number;
   costEur: number;
+  /** Kartenwert Lieferungen heute (mindert Gewinn). */
+  deliveryDeductionToday: number;
   shippingCostEur: number;
   shippingCostToday: number;
   profitEur: number;
