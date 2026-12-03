@@ -110,6 +110,14 @@ export const getBoxForOpen = cache(async (boxId: string): Promise<OpenBoxData | 
   return result;
 });
 
+/** Highest coin-value card in the pool (chase / pack teaser art). */
+export function getChaseCardFromPool(cards: OpenBoxCard[]): OpenBoxCard | null {
+  if (!cards.length) return null;
+  return cards.reduce((best, card) =>
+    card.coinValue > best.coinValue ? card : best,
+  cards[0]);
+}
+
 export function getCardImagePreloadUrls(cards: OpenBoxCard[], max = 16): string[] {
   const urls: string[] = [];
   const seen = new Set<string>();

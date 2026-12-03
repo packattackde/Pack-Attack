@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/use-toast';
 import { useTranslations } from 'next-intl';
@@ -12,7 +12,7 @@ import { emitCoinBalanceUpdate } from '@/lib/coin-events';
 import { PackOpeningFlow } from '@/components/PackOpeningFlow';
 import { resolveBoosterHeroImage } from '@/components/NeonForgeBoosterPack';
 import { CardFaceImage } from '@/components/CardFaceImage';
-import type { OpenBoxData } from '@/lib/get-box-for-open';
+import { getChaseCardFromPool, type OpenBoxData } from '@/lib/get-box-for-open';
 import { resolveCardBackSrc } from '@/lib/card-back';
 
 const POOL_IMAGE_EAGER_COUNT = 14;
@@ -261,6 +261,11 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   const router = useRouter();
   const { addToast } = useToast();
   const [box, setBox] = useState<Box>(initialBox);
+  const chaseCard = useMemo(() => getChaseCardFromPool(box.cards), [box.cards]);
+  const sealedChaseImageUrl = useMemo(
+    () => resolveBoosterHeroImage(chaseCard, box.imageUrl),
+    [chaseCard, box.imageUrl],
+  );
   // The DB holds a filename (or null for the default back) — the opening flow needs a real src.
   const cardBackSrc = resolveCardBackSrc(box?.cardBackUrl);
   useEffect(() => {
@@ -287,6 +292,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   const [deckPhase, setDeckPhase] = useState<'idle'|'opening'|'summary'>('idle');
   const revealTimeoutsRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const pendingPullsRef = useRef<any[]>([]);
+  const [activeOpeningPulls, setActiveOpeningPulls] = useState<any[] | null>(null);
   const [zoomedCard, setZoomedCard] = useState<BoxCard | null>(null);
 
   const clearRevealTimeouts = () => {
@@ -345,9 +351,10 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
     setOpening(true);
     setOpenedCardIds(new Set());
     setPulls([]);
+    setActiveOpeningPulls(null);
+    pendingPullsRef.current = [];
     setFeaturedPullId(null);
     setFeaturedCardId(null);
-    setDeckPhase('opening');
 
     try {
       const res = await fetch('/api/packs/open', {
@@ -389,11 +396,12 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
         return;
       }
 
-      // PackOpeningFlow handles the full animation sequence.
-      // Pulls are stored in pendingPullsRef and passed to the component.
+      setDeckPhase('opening');
+      setActiveOpeningPulls(pullsData);
     } catch (error) {
       console.error('Error opening box:', error);
       clearRevealTimeouts();
+      setDeckPhase('idle');
       setOpening(false);
       addToast({ title: 'Error', description: t('failedToOpen'), variant: 'destructive' });
     }
@@ -483,10 +491,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
 
   const totalCost = box.price * quantity;
 
-  const chaseHeroUrl = resolveBoosterHeroImage(
-    box.cards[0] ?? null,
-    box.imageUrl,
-  );
+  const chaseHeroUrl = sealedChaseImageUrl;
 
   return (
     <div className="min-h-screen font-display">
@@ -1040,25 +1045,30 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
       )}
 
       {/* Pack Opening Flow — handles booster, card reveal, best pull */}
-      {deckPhase === 'opening' && box && pendingPullsRef.current.length > 0 && (
+      {deckPhase === 'opening' && activeOpeningPulls && activeOpeningPulls.length > 0 && (
         <PackOpeningFlow
-          pulls={pendingPullsRef.current}
+          key={activeOpeningPulls.map((p) => p.id).join('-')}
+          pulls={activeOpeningPulls}
           boxName={box.name}
           cardsPerPack={box.cardsPerPack}
-          heroImageUrl={resolveBoosterHeroImage(box.cards[0] ?? null, box.imageUrl)}
+          heroImageUrl={sealedChaseImageUrl}
+          chaseRarity={chaseCard?.rarity ?? null}
           cardBackUrl={cardBackSrc}
           bestPullId={featuredPullId}
           onComplete={() => {
-            setPulls(pendingPullsRef.current);
-            setOpenedCardIds(new Set(pendingPullsRef.current.map((p: any) => p.card?.id).filter(Boolean)));
+            setPulls(activeOpeningPulls);
+            setOpenedCardIds(new Set(activeOpeningPulls.map((p: any) => p.card?.id).filter(Boolean)));
             setOpening(false);
+            setActiveOpeningPulls(null);
+            pendingPullsRef.current = [];
             setDeckPhase('summary');
           }}
           onSkip={() => {
-            const allPulls = pendingPullsRef.current;
-            setPulls(allPulls);
-            setOpenedCardIds(new Set(allPulls.map((p: any) => p.card?.id).filter(Boolean)));
+            setPulls(activeOpeningPulls);
+            setOpenedCardIds(new Set(activeOpeningPulls.map((p: any) => p.card?.id).filter(Boolean)));
             setOpening(false);
+            setActiveOpeningPulls(null);
+            pendingPullsRef.current = [];
             setDeckPhase('summary');
           }}
         />

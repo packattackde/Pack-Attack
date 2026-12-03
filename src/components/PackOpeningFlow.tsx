@@ -43,6 +43,8 @@ interface PackOpeningFlowProps {
   boxName: string;
   cardsPerPack: number;
   heroImageUrl?: string | null;
+  /** Rarity of the box chase card — used for pre-reveal pack FX (never the rolled pull). */
+  chaseRarity?: string | null;
   game?: string;
   cardBackUrl?: string | null;
   bestPullId: string | null;
@@ -92,6 +94,7 @@ export function PackOpeningFlow({
   boxName,
   cardsPerPack,
   heroImageUrl,
+  chaseRarity,
   game,
   cardBackUrl,
   bestPullId,
@@ -107,6 +110,11 @@ export function PackOpeningFlow({
     const img = new window.Image();
     img.src = cardBackUrl;
   }, [cardBackUrl]);
+
+  // Lock chase art on the sealed pack for the whole opening (never swap to rolled pull).
+  const sealedHeroUrl = useRef<string | null>(heroImageUrl ?? null);
+
+  const preRevealGlowTier = getRarityTier(chaseRarity);
 
   // ── Main phase ──
   const [phase, setPhase] = useState<Phase>('booster');
@@ -154,6 +162,9 @@ export function PackOpeningFlow({
     ? getRarityTier(pulls.find((p) => p.id === bestPullId)?.card?.rarity)
     : 'common';
   const showBestPull = bestPullId && bestPullTier !== 'common';
+
+  const packFxTier =
+    phase === 'booster' || phase === 'emerging' ? preRevealGlowTier : bestPullTier;
 
   // ─── Pointer handlers for tilt + cursor ───────────────────────────
 
@@ -242,7 +253,7 @@ export function PackOpeningFlow({
     if (now - lastParticleTime.current > 30) {
       lastParticleTime.current = now;
       const count = pct > 70 ? 5 : pct > 40 ? 3 : 1;
-      const rarityColors = RARITY_COLORS[bestPullTier];
+      const rarityColors = RARITY_COLORS[packFxTier];
       const newParticles = Array.from({ length: count }, () => ({
         id: particleId.current++,
         x,
@@ -269,7 +280,7 @@ export function PackOpeningFlow({
       isTearing.current = false;
       completeTear();
     }
-  }, [boosterPhase, tearProgress, bestPullTier, completeTear]);
+  }, [boosterPhase, tearProgress, packFxTier, completeTear]);
 
   const endTear = useCallback(() => {
     isTearing.current = false;
@@ -498,7 +509,7 @@ export function PackOpeningFlow({
                   variant="opening"
                   boxName={boxName}
                   cardsPerPack={cardsPerPack}
-                  heroImageUrl={heroImageUrl}
+                  heroImageUrl={sealedHeroUrl.current}
                   game={game}
                   idSuffix="opening"
                   revealGlow={boosterPhase === 'glow'}
@@ -655,7 +666,7 @@ export function PackOpeningFlow({
                     top: '18%',
                     height: '25%',
                     zIndex: 5,
-                    background: `radial-gradient(ellipse, ${RARITY_COLORS[bestPullTier].glow}, transparent)`,
+                    background: `radial-gradient(ellipse, ${RARITY_COLORS[packFxTier].glow}, transparent)`,
                     filter: 'blur(12px)',
                   }}
                   initial={{ opacity: 0 }}
@@ -674,7 +685,7 @@ export function PackOpeningFlow({
         {phase === 'booster' && boosterPhase === 'glow' && (
           <motion.div
             className="fixed inset-0 pointer-events-none z-40"
-            style={{ background: `radial-gradient(circle, ${RARITY_COLORS[bestPullTier].glow}, transparent 70%)` }}
+            style={{ background: `radial-gradient(circle, ${RARITY_COLORS[packFxTier].glow}, transparent 70%)` }}
             initial={{ opacity: 0.8 }}
             animate={{ opacity: 0 }}
             transition={{ duration: 0.8 }}
@@ -904,13 +915,15 @@ export function PackOpeningFlow({
                   }}
                 >
                   <div className="relative w-full h-full">
-                    <Image
-                      src={currentPull.card.imageUrlGatherer}
-                      alt={currentPull.card.name}
-                      fill
-                      unoptimized
-                      className="object-contain bg-black rounded-xl"
-                    />
+                    {cardFlipped ? (
+                      <Image
+                        src={currentPull.card.imageUrlGatherer}
+                        alt={currentPull.card.name}
+                        fill
+                        unoptimized
+                        className="object-contain bg-black rounded-xl"
+                      />
+                    ) : null}
                   </div>
                   {/* Rarity glow border */}
                   <div
