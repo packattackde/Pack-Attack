@@ -14,6 +14,11 @@ import { resolveBoosterHeroImage } from '@/components/NeonForgeBoosterPack';
 import { CardFaceImage } from '@/components/CardFaceImage';
 import { getChaseCardFromPool, type OpenBoxData } from '@/lib/get-box-for-open';
 import { resolveCardBackSrc } from '@/lib/card-back';
+import {
+  normalizePullsForOpening,
+  pickBestPullId,
+  type OpeningPull,
+} from '@/lib/pack-opening-pulls';
 
 const POOL_IMAGE_EAGER_COUNT = 14;
 
@@ -292,7 +297,22 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   const [deckPhase, setDeckPhase] = useState<'idle'|'opening'|'summary'>('idle');
   const revealTimeoutsRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const pendingPullsRef = useRef<any[]>([]);
-  const [activeOpeningPulls, setActiveOpeningPulls] = useState<any[] | null>(null);
+  const [activeOpeningPulls, setActiveOpeningPulls] = useState<OpeningPull[] | null>(null);
+
+  const finishPackOpening = useCallback(() => {
+    const allPulls =
+      pendingPullsRef.current.length > 0
+        ? pendingPullsRef.current
+        : [];
+    setPulls(allPulls);
+    setOpenedCardIds(
+      new Set(allPulls.map((p) => p.card?.id).filter(Boolean) as string[]),
+    );
+    setOpening(false);
+    setActiveOpeningPulls(null);
+    pendingPullsRef.current = [];
+    setDeckPhase('summary');
+  }, []);
   const [zoomedCard, setZoomedCard] = useState<BoxCard | null>(null);
 
   const clearRevealTimeouts = () => {
@@ -378,14 +398,16 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
 
       const pullsData = data.pulls || [];
       pendingPullsRef.current = pullsData;
-      const featured = pullsData.reduce((best: any, pull: any) => {
-        const bestValue = best?.card?.coinValue ?? -Infinity;
-        const currentValue = pull.card?.coinValue ?? -Infinity;
-        return currentValue > bestValue ? pull : best;
-      }, null);
 
-      setFeaturedPullId(featured?.id ?? null);
-      setFeaturedCardId(featured?.card?.id ?? null);
+      const animatablePulls = normalizePullsForOpening(pullsData);
+      const bestId = pickBestPullId(animatablePulls);
+      const bestCardId =
+        bestId != null
+          ? animatablePulls.find((p) => p.id === bestId)?.card.id ?? null
+          : null;
+
+      setFeaturedPullId(bestId);
+      setFeaturedCardId(bestCardId);
       setUserCoins(data.remainingCoins);
       emitCoinBalanceUpdate({ balance: data.remainingCoins });
 
@@ -396,8 +418,17 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
         return;
       }
 
+      if (animatablePulls.length === 0) {
+        finishPackOpening();
+        addToast({
+          title: 'Success',
+          description: t('openedPacks', { count: quantity }),
+        });
+        return;
+      }
+
       setDeckPhase('opening');
-      setActiveOpeningPulls(pullsData);
+      setActiveOpeningPulls(animatablePulls);
     } catch (error) {
       console.error('Error opening box:', error);
       clearRevealTimeouts();
@@ -1055,22 +1086,8 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
           chaseRarity={chaseCard?.rarity ?? null}
           cardBackUrl={cardBackSrc}
           bestPullId={featuredPullId}
-          onComplete={() => {
-            setPulls(activeOpeningPulls);
-            setOpenedCardIds(new Set(activeOpeningPulls.map((p: any) => p.card?.id).filter(Boolean)));
-            setOpening(false);
-            setActiveOpeningPulls(null);
-            pendingPullsRef.current = [];
-            setDeckPhase('summary');
-          }}
-          onSkip={() => {
-            setPulls(activeOpeningPulls);
-            setOpenedCardIds(new Set(activeOpeningPulls.map((p: any) => p.card?.id).filter(Boolean)));
-            setOpening(false);
-            setActiveOpeningPulls(null);
-            pendingPullsRef.current = [];
-            setDeckPhase('summary');
-          }}
+          onComplete={finishPackOpening}
+          onSkip={finishPackOpening}
         />
       )}
 

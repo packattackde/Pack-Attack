@@ -7,6 +7,12 @@ import { useTranslations } from 'next-intl';
 import { Coins } from 'lucide-react';
 import { NeonForgeBoosterPack, PACK_TEAR_SEAM_TOP } from '@/components/NeonForgeBoosterPack';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
+import type { OpeningPull } from '@/lib/pack-opening-pulls';
+
+function formatCoinValue(value: number): string {
+  const n = Number(value);
+  return (Number.isFinite(n) ? n : 0).toFixed(2);
+}
 
 const PACK_OPENING_WIDTH = 'min(280px, calc(100vw - 1.5rem))';
 const EMERGING_CARD_WIDTH = 'min(180px, 38vw)';
@@ -30,16 +36,7 @@ function CardBackImage({ src, alt }: { src: string; alt: string }) {
 // ─── Types ──────────────────────────────────────────────────────────
 
 interface PackOpeningFlowProps {
-  pulls: Array<{
-    id: string;
-    card: {
-      id: string;
-      name: string;
-      imageUrlGatherer: string;
-      coinValue: number;
-      rarity: string;
-    };
-  }>;
+  pulls: OpeningPull[];
   boxName: string;
   cardsPerPack: number;
   heroImageUrl?: string | null;
@@ -111,6 +108,10 @@ export function PackOpeningFlow({
     img.src = cardBackUrl;
   }, [cardBackUrl]);
 
+  useEffect(() => {
+    if (pulls.length === 0) onComplete();
+  }, [pulls.length, onComplete]);
+
   // Lock chase art on the sealed pack for the whole opening (never swap to rolled pull).
   const sealedHeroUrl = useRef<string | null>(heroImageUrl ?? null);
 
@@ -158,10 +159,9 @@ export function PackOpeningFlow({
   const specularTop = useTransform(mouseY, [-0.5, 0.5], ['8%', '42%']);
 
   // ── Derived values ──
-  const bestPullTier = bestPullId
-    ? getRarityTier(pulls.find((p) => p.id === bestPullId)?.card?.rarity)
-    : 'common';
-  const showBestPull = bestPullId && bestPullTier !== 'common';
+  const bestPull = bestPullId ? pulls.find((p) => p.id === bestPullId) : null;
+  const bestPullTier = bestPull ? getRarityTier(bestPull.card.rarity) : 'common';
+  const showBestPull = Boolean(bestPull && bestPullTier !== 'common');
 
   const packFxTier =
     phase === 'booster' || phase === 'emerging' ? preRevealGlowTier : bestPullTier;
@@ -333,9 +333,9 @@ export function PackOpeningFlow({
     setInfoVisible(false);
 
     const currentPull = pulls[currentCardIndex];
-    if (!currentPull) return;
+    if (!currentPull?.card) return;
 
-    const tier = getRarityTier(currentPull.card?.rarity);
+    const tier = getRarityTier(currentPull.card.rarity);
     const buildupMs = RARITY_BUILDUP_MS[tier];
 
     // Start buildup
@@ -360,6 +360,21 @@ export function PackOpeningFlow({
       clearTimeout(infoTimer);
     };
   }, [phase, currentCardIndex, pulls]);
+
+  // Skip corrupt pull rows instead of mounting reveal UI with missing card data.
+  useEffect(() => {
+    if (phase !== 'revealing') return;
+    const pull = pulls[currentCardIndex];
+    if (pull?.card) return;
+
+    if (currentCardIndex < pulls.length - 1) {
+      setCurrentCardIndex((i) => i + 1);
+    } else if (showBestPull) {
+      setPhase('bestPull');
+    } else {
+      onComplete();
+    }
+  }, [phase, currentCardIndex, pulls, showBestPull, onComplete]);
 
   // ─── Advance to next card / bestPull / complete ───────────────────
 
@@ -393,6 +408,10 @@ export function PackOpeningFlow({
 
   useEffect(() => {
     if (phase !== 'bestPull') return;
+    if (!bestPull?.card) {
+      onComplete();
+      return;
+    }
     const readyTimer = setTimeout(() => setBestPullReady(true), 1500);
     const timer = setTimeout(() => {
       onComplete();
@@ -401,7 +420,7 @@ export function PackOpeningFlow({
       clearTimeout(readyTimer);
       clearTimeout(timer);
     };
-  }, [phase, onComplete]);
+  }, [phase, bestPull, onComplete]);
 
   // ─── Cleanup tear timeouts on unmount ──────────────────────────────
 
@@ -431,12 +450,12 @@ export function PackOpeningFlow({
   // ─── Current card data ────────────────────────────────────────────
 
   const currentPull = pulls[currentCardIndex];
-  const currentTier = currentPull ? getRarityTier(currentPull.card?.rarity) : 'common';
+  const currentCard = currentPull?.card;
+  const currentTier = currentCard ? getRarityTier(currentCard.rarity) : 'common';
   const currentColors = RARITY_COLORS[currentTier];
 
-  const bestPull = bestPullId ? pulls.find(p => p.id === bestPullId) : null;
   const bestColors = bestPull
-    ? RARITY_COLORS[getRarityTier(bestPull.card?.rarity)]
+    ? RARITY_COLORS[getRarityTier(bestPull.card.rarity)]
     : RARITY_COLORS.common;
 
   // ── Pre-computed random particle data (Bug #2) ──
@@ -785,7 +804,7 @@ export function PackOpeningFlow({
 
       {/* ═══ REVEALING — Current card in center ═══ */}
       <AnimatePresence mode="wait">
-        {phase === 'revealing' && currentPull && (
+        {phase === 'revealing' && currentPull && currentCard && (
           <motion.div
             key={`reveal-${currentCardIndex}`}
             className="absolute flex flex-col items-center"
@@ -917,8 +936,8 @@ export function PackOpeningFlow({
                   <div className="relative w-full h-full">
                     {cardFlipped ? (
                       <Image
-                        src={currentPull.card.imageUrlGatherer}
-                        alt={currentPull.card.name}
+                        src={currentCard.imageUrlGatherer}
+                        alt={currentCard.name}
                         fill
                         unoptimized
                         className="object-contain bg-black rounded-xl"
@@ -947,16 +966,16 @@ export function PackOpeningFlow({
                   transition={{ type: 'spring', stiffness: 200, damping: 25 }}
                 >
                   <span className="text-white font-bold text-lg text-center max-w-[260px] truncate">
-                    {currentPull.card.name}
+                    {currentCard.name}
                   </span>
                   <span
                     className={`text-xs font-semibold uppercase tracking-wider ${currentColors.text}`}
                   >
-                    {currentPull.card.rarity}
+                    {currentCard.rarity}
                   </span>
                   <span className="flex items-center gap-1 text-amber-400 text-sm font-medium mt-1">
                     <Coins className="w-4 h-4" />
-                    {currentPull.card.coinValue.toFixed(2)}
+                    {formatCoinValue(currentCard.coinValue)}
                   </span>
                 </motion.div>
               )}
@@ -983,7 +1002,7 @@ export function PackOpeningFlow({
 
       {/* ═══ BEST PULL SHOWCASE ═══ */}
       <AnimatePresence>
-        {phase === 'bestPull' && bestPull && (
+        {phase === 'bestPull' && bestPull?.card && (
           <motion.div
             className="absolute flex flex-col items-center"
             style={{ zIndex: 100 }}
@@ -1070,7 +1089,7 @@ export function PackOpeningFlow({
               <div className="relative w-full h-full">
                 <Image
                   src={bestPull.card.imageUrlGatherer}
-                  alt={bestPull.card.name}
+                  alt={bestPull.card.name || 'Best pull'}
                   fill
                   unoptimized
                   className="object-contain bg-black"
@@ -1093,7 +1112,7 @@ export function PackOpeningFlow({
               </span>
               <span className="flex items-center gap-1 text-amber-400 text-base font-medium mt-1">
                 <Coins className="w-5 h-5" />
-                {bestPull.card.coinValue.toFixed(2)}
+                {formatCoinValue(bestPull.card.coinValue)}
               </span>
             </motion.div>
           </motion.div>
