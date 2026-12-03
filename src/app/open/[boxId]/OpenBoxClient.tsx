@@ -10,7 +10,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { emitCoinBalanceUpdate } from '@/lib/coin-events';
 import { PackOpeningFlow } from '@/components/PackOpeningFlow';
-import { pickChaseCardImageUrl } from '@/components/NeonForgeBoosterPack';
+import { resolveBoosterHeroImage } from '@/components/NeonForgeBoosterPack';
 import { CardFaceImage } from '@/components/CardFaceImage';
 import type { OpenBoxData } from '@/lib/get-box-for-open';
 import { resolveCardBackSrc } from '@/lib/card-back';
@@ -483,12 +483,10 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
 
   const totalCost = box.price * quantity;
 
-  const chaseHeroUrl = (() => {
-    const topCard = box.cards.length
-      ? [...box.cards].sort((a, b) => b.coinValue - a.coinValue)[0]
-      : null;
-    return pickChaseCardImageUrl(topCard) || box.imageUrl || null;
-  })();
+  const chaseHeroUrl = resolveBoosterHeroImage(
+    box.cards[0] ?? null,
+    box.imageUrl,
+  );
 
   return (
     <div className="min-h-screen font-display">
@@ -1047,21 +1045,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
           pulls={pendingPullsRef.current}
           boxName={box.name}
           cardsPerPack={box.cardsPerPack}
-          heroImageUrl={(() => {
-            const topBoxCard = box.cards?.length
-              ? [...box.cards].sort((a, b) => b.coinValue - a.coinValue)[0]
-              : null;
-            const pulls = pendingPullsRef.current;
-            const topPull = pulls.length
-              ? pulls.reduce((a, b) => (b.card.coinValue > a.card.coinValue ? b : a))
-              : null;
-            return (
-              pickChaseCardImageUrl(topPull?.card) ||
-              pickChaseCardImageUrl(topBoxCard) ||
-              box.imageUrl ||
-              null
-            );
-          })()}
+          heroImageUrl={resolveBoosterHeroImage(box.cards[0] ?? null, box.imageUrl)}
           cardBackUrl={cardBackSrc}
           bestPullId={featuredPullId}
           onComplete={() => {
