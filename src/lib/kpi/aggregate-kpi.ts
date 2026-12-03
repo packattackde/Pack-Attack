@@ -102,6 +102,7 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
        FROM "Order" o
        INNER JOIN "User" u ON u.id = o."userId"
        WHERE o."shippingMethod" = 'COINS'
+         AND o.status <> 'CANCELLED'
          AND o."createdAt" >= ${sinceSql}
          AND u."isBot" = false
        GROUP BY 1
@@ -177,6 +178,7 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
        FROM "Order" o
        INNER JOIN "User" u ON u.id = o."userId"
        WHERE o."createdAt" >= ${sinceSql}
+         AND o.status <> 'CANCELLED'
          AND u."isBot" = false
        GROUP BY 1
        ORDER BY 1`,
@@ -189,6 +191,7 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
        INNER JOIN "User" u ON u.id = o."userId"
        INNER JOIN "OrderItem" oi ON oi."orderId" = o.id
        WHERE o."createdAt" >= ${sinceSql}
+         AND o.status <> 'CANCELLED'
          AND u."isBot" = false
        GROUP BY 1
        ORDER BY 1`,
@@ -366,7 +369,6 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
 
   return {
     rangeDays,
-    mock: false,
     timezone: KPI_TIMEZONE,
     summary,
     pnlByDay,

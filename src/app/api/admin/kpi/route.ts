@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { aggregateKpi } from '@/lib/kpi/aggregate-kpi';
-import { buildKpiMockData } from '@/lib/kpi/kpi-mock-data';
 import type { KpiRangeDays } from '@/lib/kpi/types';
 
 export const dynamic = 'force-dynamic';
@@ -22,9 +21,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const rangeDays = parseRange(searchParams.get('range'));
-    const mock = searchParams.get('mock') === '1';
-
-    const data = mock ? buildKpiMockData(rangeDays) : await aggregateKpi(rangeDays);
+    const data = await aggregateKpi(rangeDays);
 
     return NextResponse.json(
       { success: true, data },

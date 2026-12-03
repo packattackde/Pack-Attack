@@ -165,7 +165,7 @@ export function buildKpiReportCsv(data: KpiPayload, generatedAt: Date): string {
     ['Zeitraum', from && to ? `${formatDateDe(from)} bis ${formatDateDe(to)} (${rows.length} Tage)` : '–'],
     ['Zeitzone', data.timezone],
     ['Erstellt', generatedAt.toLocaleString('de-DE', { timeZone: data.timezone })],
-    ['Datenquelle', data.mock ? 'Beispieldaten (Mock)' : 'Live-Datenbank'],
+    ['Datenquelle', 'Live-Datenbank'],
     ['Offene Reklamationen (aktuell)', csvInt(data.summary.openComplaints)],
     [],
     [
@@ -196,5 +196,5 @@ export function buildKpiReportCsv(data: KpiPayload, generatedAt: Date): string {
 export function kpiReportFilename(data: KpiPayload): string {
   const from = data.pnlByDay[0]?.date ?? 'leer';
   const to = data.pnlByDay[data.pnlByDay.length - 1]?.date ?? 'leer';
-  return `pullforge-kpi-bericht_${from}_${to}${data.mock ? '_mock' : ''}.csv`;
+  return `pullforge-kpi-bericht_${from}_${to}.csv`;
 }

@@ -51,7 +51,6 @@ export type KpiSummary = {
 
 export type KpiPayload = {
   rangeDays: KpiRangeDays;
-  mock: boolean;
   timezone: string;
   summary: KpiSummary;
   pnlByDay: DailyPnl[];

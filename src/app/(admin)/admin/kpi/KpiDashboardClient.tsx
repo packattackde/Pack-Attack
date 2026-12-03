@@ -24,7 +24,6 @@ import {
 import type { KpiPayload, KpiRangeDays } from '@/lib/kpi/types';
 import { COIN_PACKAGE_EUR_TIERS } from '@/lib/kpi/types';
 import { COIN_EUR_RATE } from '@/lib/kpi/coin-eur';
-import { buildKpiMockData } from '@/lib/kpi/kpi-mock-data';
 import { buildKpiReportCsv, kpiReportFilename } from '@/lib/kpi/daily-report';
 import KpiDailyOverview from './KpiDailyOverview';
 
@@ -235,19 +234,11 @@ function MultiBarChart({
   );
 }
 
-type KpiDashboardClientProps = {
-  /** Public mockup route — no API, no admin session. */
-  previewMode?: boolean;
-};
-
-export default function KpiDashboardClient({ previewMode = false }: KpiDashboardClientProps) {
+export default function KpiDashboardClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const mockParam = previewMode || searchParams.get('mock') === '1';
   const rangeParam = Number(searchParams.get('range') ?? '30');
-  const urlRange: KpiRangeDays = rangeParam === 7 || rangeParam === 90 ? rangeParam : 30;
-  const [previewRange, setPreviewRange] = useState<KpiRangeDays>(30);
-  const rangeDays = previewMode ? previewRange : urlRange;
+  const rangeDays: KpiRangeDays = rangeParam === 7 || rangeParam === 90 ? rangeParam : 30;
 
   const [data, setData] = useState<KpiPayload | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -267,15 +258,7 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
         setRefreshing(true);
         setRefreshError(null);
       }
-      if (previewMode) {
-        setData(buildKpiMockData(rangeDays));
-        setLastUpdatedAt(new Date());
-        setInitialLoading(false);
-        setRefreshing(false);
-        return;
-      }
       const q = new URLSearchParams({ range: String(rangeDays) });
-      if (mockParam) q.set('mock', '1');
       const reqId = ++loadSeq.current;
       fetch(`/api/admin/kpi?${q}`, { cache: 'no-store' })
         .then((res) => res.json())
@@ -309,15 +292,22 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
           setRefreshing(false);
         });
     },
-    [rangeDays, mockParam, previewMode],
+    [rangeDays],
   );
+
+  useEffect(() => {
+    if (searchParams.get('mock') === '1') {
+      const q = new URLSearchParams(searchParams.toString());
+      q.delete('mock');
+      router.replace(`/admin/kpi?${q.toString()}`);
+    }
+  }, [searchParams, router]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
-    if (previewMode || mockParam) return;
     const id = window.setInterval(() => load({ background: true }), 60_000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') load({ background: true });
@@ -327,23 +317,12 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [load, previewMode, mockParam]);
+  }, [load]);
 
   const setRange = (r: KpiRangeDays) => {
-    if (previewMode) {
-      setPreviewRange(r);
-      return;
-    }
     const q = new URLSearchParams(searchParams.toString());
+    q.delete('mock');
     q.set('range', String(r));
-    router.push(`/admin/kpi?${q.toString()}`);
-  };
-
-  const toggleMock = () => {
-    if (previewMode) return;
-    const q = new URLSearchParams(searchParams.toString());
-    if (mockParam) q.delete('mock');
-    else q.set('mock', '1');
     router.push(`/admin/kpi?${q.toString()}`);
   };
 
@@ -414,11 +393,11 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
 
       <div className="relative container py-8 sm:py-12">
         <Link
-          href={previewMode ? '/' : '/admin'}
+          href="/admin"
           className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-[#f0f0f5] transition-colors font-medium mb-6"
         >
           <ArrowLeft className="w-4 h-4" />
-          {previewMode ? 'Zur Startseite' : 'Zurück zum Admin'}
+          Zurück zum Admin
         </Link>
 
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6">
@@ -430,7 +409,7 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
               Command Center
             </h1>
             <p className="text-[#8888aa] text-sm">
-              Zeitraum: {rangeDays} Tage · Zeitzone {data.timezone}
+              Zeitraum: {rangeDays} Tage · Zeitzone {data.timezone} · Live-Datenbank
               {lastUpdatedAt && (
                 <>
                   {' '}
@@ -460,17 +439,15 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
                 {r}d
               </button>
             ))}
-            {!previewMode && (
-              <button
-                type="button"
-                onClick={() => load({ background: true })}
-                disabled={refreshing}
-                className="px-3 py-1.5 rounded-lg text-sm font-medium border border-white/10 text-[#8888aa] hover:text-white hover:border-white/20 inline-flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                Aktualisieren
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => load({ background: true })}
+              disabled={refreshing}
+              className="px-3 py-1.5 rounded-lg text-sm font-medium border border-white/10 text-[#8888aa] hover:text-white hover:border-white/20 inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              Aktualisieren
+            </button>
             <button
               type="button"
               onClick={exportReport}
@@ -480,29 +457,10 @@ export default function KpiDashboardClient({ previewMode = false }: KpiDashboard
               <Download className="w-3.5 h-3.5" />
               Bericht exportieren
             </button>
-            {!previewMode && (
-              <button
-                type="button"
-                onClick={toggleMock}
-                className={`px-3 py-1.5 rounded-lg text-sm font-medium border ${
-                  mockParam || data.mock
-                    ? 'border-amber-500/50 text-amber-300 bg-amber-500/10'
-                    : 'border-white/10 text-[#8888aa] hover:text-white'
-                }`}
-              >
-                {mockParam || data.mock ? 'Mock ●' : 'Live-Daten'}
-              </button>
-            )}
           </div>
         </div>
 
-        {(mockParam || data.mock) && (
-          <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-            Vorschau mit Beispieldaten — Umschalter oben rechts für Live-Daten aus der Datenbank.
-          </div>
-        )}
-
-        {refreshError && !mockParam && !data.mock && (
+        {refreshError && (
           <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
             {refreshError} — angezeigte Werte sind vom letzten erfolgreichen Abruf.
           </div>
