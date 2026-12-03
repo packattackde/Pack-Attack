@@ -26,6 +26,7 @@ const COLUMNS = [
   'Erlöse',
   'Coins verbr.',
   'Lieferabzug',
+  'Lieferkosten',
   'Gewinn',
   'Coin-Pakete',
   'HP Hits',
@@ -102,6 +103,7 @@ export default function KpiDailyOverview({ data }: { data: KpiPayload }) {
                       fmtEur(r.revenueEur),
                       fmtEur(r.coinsSpentEur),
                       fmtEur(r.costEur),
+                      fmtEur(r.shippingCostEur),
                       fmtEur(r.profitEur),
                       fmtInt(r.coinPackagesTotal),
                       fmtInt(r.hpHits),
@@ -118,7 +120,7 @@ export default function KpiDailyOverview({ data }: { data: KpiPayload }) {
                       <td
                         key={COLUMNS[i]}
                         className={`${CELL} ${rowBg} border-t border-white/[0.06] ${
-                          i === 3 ? profitColor(r.profitEur) : ''
+                          i === 4 ? profitColor(r.profitEur) : ''
                         }`}
                       >
                         {value}
@@ -137,6 +139,7 @@ export default function KpiDailyOverview({ data }: { data: KpiPayload }) {
                   fmtEur(totals.revenueEur),
                   fmtEur(totals.coinsSpentEur),
                   fmtEur(totals.costEur),
+                  fmtEur(totals.shippingCostEur),
                   fmtEur(totals.profitEur),
                   fmtInt(totals.coinPackagesTotal),
                   fmtInt(totals.hpHits),
@@ -153,7 +156,7 @@ export default function KpiDailyOverview({ data }: { data: KpiPayload }) {
                   <td
                     key={COLUMNS[i]}
                     className={`${CELL} sticky bottom-0 z-10 bg-[#16163f] border-t border-white/20 ${
-                      i === 3 ? profitColor(totals.profitEur) : ''
+                      i === 4 ? profitColor(totals.profitEur) : ''
                     }`}
                   >
                     {value}

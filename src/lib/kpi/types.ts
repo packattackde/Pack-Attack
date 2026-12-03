@@ -12,7 +12,10 @@ export type DailyPnl = {
   revenueEur: number;
   /** Pack + battle coin spend at 1:1 EUR — counts as profit until delivery. */
   coinsSpentEur: number;
+  /** Kartenwert bei Lieferauftrag — mindert Gewinn (1:1). */
   costEur: number;
+  /** Porto / Versand — nur Anzeige, trägt ihr, mindert Gewinn nicht. */
+  shippingCostEur: number;
   profitEur: number;
 };
 
@@ -38,6 +41,8 @@ export type DailyBattles = {
 export type KpiSummary = {
   revenueEur: number;
   costEur: number;
+  shippingCostEur: number;
+  shippingCostToday: number;
   profitEur: number;
   /** Verbrauchte Coins − Lieferkosten (heute). */
   profitToday: number;

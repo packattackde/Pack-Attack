@@ -59,6 +59,8 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
   const [
     revenueRows,
     deliveryCardValueRows,
+    deliveryShippingCostRows,
+    shopBoxShippingCostRows,
     packageRows,
     hpHitRows,
     openComplaintsCount,
@@ -93,6 +95,30 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
        INNER JOIN "OrderItem" oi ON oi."orderId" = o.id
        WHERE o."createdAt" >= ${sinceSql}
          AND o.status <> 'CANCELLED'
+         AND u."isBot" = false
+       GROUP BY 1
+       ORDER BY 1`,
+      rangeDays,
+    ),
+    prisma.$queryRawUnsafe<Array<{ day: Date; amount: number }>>(
+      `SELECT ${dayBerlin('o."createdAt"')} as day,
+              SUM(o."shippingCost")::float as amount
+       FROM "Order" o
+       INNER JOIN "User" u ON u.id = o."userId"
+       WHERE o."createdAt" >= ${sinceSql}
+         AND o.status <> 'CANCELLED'
+         AND u."isBot" = false
+       GROUP BY 1
+       ORDER BY 1`,
+      rangeDays,
+    ),
+    prisma.$queryRawUnsafe<Array<{ day: Date; amount: number }>>(
+      `SELECT ${dayBerlin('sbo."createdAt"')} as day,
+              SUM(sbo."shippingCost")::float as amount
+       FROM "ShopBoxOrder" sbo
+       INNER JOIN "User" u ON u.id = sbo."userId"
+       WHERE sbo."createdAt" >= ${sinceSql}
+         AND sbo.status <> 'CANCELLED'
          AND u."isBot" = false
        GROUP BY 1
        ORDER BY 1`,
@@ -264,6 +290,16 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.coins)));
   }
 
+  const shippingByDay = new Map<string, number>();
+  for (const r of deliveryShippingCostRows) {
+    const key = dateKeyFromDb(r.day);
+    shippingByDay.set(key, (shippingByDay.get(key) ?? 0) + coinsToEur(Number(r.amount)));
+  }
+  for (const r of shopBoxShippingCostRows) {
+    const key = dateKeyFromDb(r.day);
+    shippingByDay.set(key, (shippingByDay.get(key) ?? 0) + coinsToEur(Number(r.amount)));
+  }
+
   const coinsSpentByDay = new Map<string, number>();
   for (const r of packCoinsByDayRows) {
     const key = dateKeyFromDb(r.day);
@@ -282,11 +318,13 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     const revenueEur = Math.round((revenueByDay.get(date) ?? 0) * 100) / 100;
     const coinsSpentEur = Math.round(coinsToEur(coinsSpentByDay.get(date) ?? 0) * 100) / 100;
     const costEur = Math.round((costByDay.get(date) ?? 0) * 100) / 100;
+    const shippingCostEur = Math.round((shippingByDay.get(date) ?? 0) * 100) / 100;
     return {
       date,
       revenueEur,
       coinsSpentEur,
       costEur,
+      shippingCostEur,
       profitEur: Math.round((coinsSpentEur - costEur) * 100) / 100,
     };
   });
@@ -367,6 +405,8 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
   const summary: KpiSummary = {
     revenueEur: Math.round(pnlByDay.reduce((s, d) => s + d.revenueEur, 0) * 100) / 100,
     costEur: Math.round(pnlByDay.reduce((s, d) => s + d.costEur, 0) * 100) / 100,
+    shippingCostEur: Math.round(pnlByDay.reduce((s, d) => s + d.shippingCostEur, 0) * 100) / 100,
+    shippingCostToday: todayPnl?.shippingCostEur ?? 0,
     profitEur: Math.round(pnlByDay.reduce((s, d) => s + d.profitEur, 0) * 100) / 100,
     profitToday: todayPnl?.profitEur ?? 0,
     hpHitsToday: todayHits?.count ?? 0,

@@ -7,6 +7,7 @@ export type KpiDailyRow = {
   revenueEur: number;
   coinsSpentEur: number;
   costEur: number;
+  shippingCostEur: number;
   profitEur: number;
   coinPackages: Record<string, number>;
   coinPackagesTotal: number;
@@ -57,6 +58,7 @@ export function buildKpiDailyRows(data: KpiPayload): KpiDailyRow[] {
       revenueEur: pnl.revenueEur,
       coinsSpentEur: pnl.coinsSpentEur,
       costEur: pnl.costEur,
+      shippingCostEur: pnl.shippingCostEur,
       profitEur: pnl.profitEur,
       coinPackages,
       coinPackagesTotal,
@@ -79,6 +81,7 @@ export function sumKpiDailyRows(rows: KpiDailyRow[]): KpiDailyTotals {
     revenueEur: 0,
     coinsSpentEur: 0,
     costEur: 0,
+    shippingCostEur: 0,
     profitEur: 0,
     coinPackages: Object.fromEntries(COIN_PACKAGE_EUR_TIERS.map((t) => [String(t), 0])),
     coinPackagesTotal: 0,
@@ -96,6 +99,7 @@ export function sumKpiDailyRows(rows: KpiDailyRow[]): KpiDailyTotals {
     totals.revenueEur += r.revenueEur;
     totals.coinsSpentEur += r.coinsSpentEur;
     totals.costEur += r.costEur;
+    totals.shippingCostEur += r.shippingCostEur;
     totals.profitEur += r.profitEur;
     for (const tier of COIN_PACKAGE_EUR_TIERS) {
       totals.coinPackages[String(tier)] += r.coinPackages[String(tier)] ?? 0;
@@ -114,6 +118,7 @@ export function sumKpiDailyRows(rows: KpiDailyRow[]): KpiDailyTotals {
   totals.revenueEur = round2(totals.revenueEur);
   totals.coinsSpentEur = round2(totals.coinsSpentEur);
   totals.costEur = round2(totals.costEur);
+  totals.shippingCostEur = round2(totals.shippingCostEur);
   totals.profitEur = round2(totals.profitEur);
   totals.packCoinsSpent = round2(totals.packCoinsSpent);
   return totals;
@@ -151,6 +156,7 @@ export function buildKpiReportCsv(data: KpiPayload, generatedAt: Date): string {
     csvDec(r.revenueEur),
     csvDec(r.coinsSpentEur),
     csvDec(r.costEur),
+    csvDec(r.shippingCostEur),
     csvDec(r.profitEur),
     ...tiers.map((t) => csvInt(r.coinPackages[t] ?? 0)),
     csvInt(r.coinPackagesTotal),
@@ -179,6 +185,7 @@ export function buildKpiReportCsv(data: KpiPayload, generatedAt: Date): string {
       'Erlöse (EUR)',
       'Coins verbraucht (EUR)',
       'Lieferabzug Karten (EUR)',
+      'Lieferkosten Porto (EUR)',
       'Gewinn (EUR)',
       ...tiers.map((t) => `Coin-Pakete ${t} EUR`),
       'Coin-Pakete gesamt',

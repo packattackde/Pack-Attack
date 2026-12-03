@@ -343,10 +343,11 @@ export default function KpiDashboardClient() {
   };
 
   const pnlSeries = useMemo(() => {
-    if (!data) return { revenue: [], cost: [], profit: [] };
+    if (!data) return { revenue: [], cost: [], shipping: [], profit: [] };
     return {
       revenue: data.pnlByDay.map((d) => ({ date: d.date, value: d.revenueEur })),
       cost: data.pnlByDay.map((d) => ({ date: d.date, value: d.costEur })),
+      shipping: data.pnlByDay.map((d) => ({ date: d.date, value: d.shippingCostEur })),
       profit: data.pnlByDay.map((d) => ({ date: d.date, value: d.profitEur })),
     };
   }, [data]);
@@ -382,6 +383,7 @@ export default function KpiDashboardClient() {
   const maxPnl = maxOf([
     ...pnlSeries.revenue.map((x) => x.value),
     ...pnlSeries.cost.map((x) => x.value),
+    ...pnlSeries.shipping.map((x) => x.value),
     ...pnlSeries.profit.map((x) => x.value),
   ]);
 
@@ -479,8 +481,9 @@ export default function KpiDashboardClient() {
           <MiniStat label="Coins verbraucht (heute)" value={summary.coinsSpentToday.toFixed(2)} />
           <MiniStat label="Pack-Öffnungen (heute)" value={summary.packsOpenedToday} />
           <MiniStat label="Karten verkauft (heute)" value={summary.cardsSoldToday} />
+          <MiniStat label="Lieferkosten (heute)" value={formatEur(summary.shippingCostToday)} />
+          <MiniStat label="Lieferkosten (Zeitraum)" value={formatEur(summary.shippingCostEur)} />
           <MiniStat label="Lieferaufträge (heute)" value={summary.deliveryOrdersToday} />
-          <MiniStat label="Liefer-Karten (heute)" value={summary.deliveryCardsToday} />
           <MiniStat label="Battles / Runden (heute)" value={`${summary.battlesToday} / ${summary.roundsToday}`} />
         </div>
 
@@ -489,8 +492,8 @@ export default function KpiDashboardClient() {
           <p>
             1 Coin = 1 EUR. Erlöse = Geldeingang durch Coin-Käufe (Stripe/PayPal), getrennt vom Gewinn.
             Gewinn = verbrauchte Coins minus Lieferabzug. Beim Zuschicken einer Karte zählt nur deren Coin-Wert
-            (1 Coin = 1 €, z. B. 10 € Karte → −10 € Gewinn). Versandkosten trägt ihr — werden in den KPI nicht
-            vom Gewinn abgezogen. Abzug am Bestelldatum, ohne Storno, ohne Bots.
+            (1 Coin = 1 €, z. B. 10 € Karte → −10 € Gewinn). Lieferkosten (Porto) seht ihr separat — trägt ihr,
+            mindert den Gewinn aber nicht. Abzug am Bestelldatum, ohne Storno, ohne Bots.
             Pack-Öffnungen = Booster-Anzahl; „Coins für Packs“ ist Teil der verbrauchten Coins. HP-Hits ohne Dedupe.
             Auto-Refresh 60s.
           </p>
@@ -513,6 +516,14 @@ export default function KpiDashboardClient() {
               max={maxPnl}
               format={fmtEurExact}
               className="bg-orange-500/60 hover:bg-orange-500/80"
+            />
+          </ChartCard>
+          <ChartCard title="Lieferkosten (Porto) pro Tag" icon={Truck}>
+            <BarChart
+              series={pnlSeries.shipping}
+              max={maxPnl}
+              format={fmtEurExact}
+              className="bg-rose-500/50 hover:bg-rose-500/70"
             />
           </ChartCard>
           <ChartCard title="Gewinn pro Tag (Coins verbr. − Kartenlieferung)" icon={BarChart3}>
