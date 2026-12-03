@@ -467,7 +467,7 @@ export default function KpiDashboardClient() {
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
           <StatCard icon={Euro} label="Erlöse (Zeitraum)" value={formatEur(summary.revenueEur)} accent="text-[#E879F9]" />
-          <StatCard icon={TrendingUp} label="Lieferkosten (Zeitraum)" value={formatEur(summary.costEur)} accent="text-orange-400" />
+          <StatCard icon={TrendingUp} label="Lieferabzug Karten (Zeitraum)" value={formatEur(summary.costEur)} accent="text-orange-400" />
           <StatCard icon={BarChart3} label="Gewinn (heute)" value={formatEur(summary.profitToday)} accent="text-cyan-400" />
           <StatCard icon={Eye} label="HP Hits heute" value={String(summary.hpHitsToday)} accent="text-blue-400" />
           <StatCard icon={AlertTriangle} label="Rekl. offen" value={String(summary.openComplaints)} accent="text-amber-400" />
@@ -488,8 +488,9 @@ export default function KpiDashboardClient() {
           <Info className="w-4 h-4 shrink-0 text-[#E879F9]" />
           <p>
             1 Coin = 1 EUR. Erlöse = Geldeingang durch Coin-Käufe (Stripe/PayPal), getrennt vom Gewinn.
-            Gewinn = verbrauchte Coins (Packs + Battle-Gebühren, ohne Bots) minus Lieferkosten (Kartenwerte +
-            Versand pro Lieferauftrag, ohne Storno). Ohne Lieferung heute entspricht Gewinn den verbrauchten Coins.
+            Gewinn = verbrauchte Coins minus Lieferabzug. Beim Zuschicken einer Karte zählt nur deren Coin-Wert
+            (1 Coin = 1 €, z. B. 10 € Karte → −10 € Gewinn). Versandkosten trägt ihr — werden in den KPI nicht
+            vom Gewinn abgezogen. Abzug am Bestelldatum, ohne Storno, ohne Bots.
             Pack-Öffnungen = Booster-Anzahl; „Coins für Packs“ ist Teil der verbrauchten Coins. HP-Hits ohne Dedupe.
             Auto-Refresh 60s.
           </p>
@@ -506,7 +507,7 @@ export default function KpiDashboardClient() {
               className="bg-[#E879F9]/70 hover:bg-[#E879F9]"
             />
           </ChartCard>
-          <ChartCard title="Lieferkosten pro Tag" icon={TrendingUp}>
+          <ChartCard title="Lieferabzug (Kartenwert) pro Tag" icon={TrendingUp}>
             <BarChart
               series={pnlSeries.cost}
               max={maxPnl}
@@ -514,7 +515,7 @@ export default function KpiDashboardClient() {
               className="bg-orange-500/60 hover:bg-orange-500/80"
             />
           </ChartCard>
-          <ChartCard title="Gewinn pro Tag (Coins verbr. − Lieferung)" icon={BarChart3}>
+          <ChartCard title="Gewinn pro Tag (Coins verbr. − Kartenlieferung)" icon={BarChart3}>
             <BarChart
               series={pnlSeries.profit}
               max={maxPnl}

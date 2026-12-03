@@ -59,7 +59,6 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
   const [
     revenueRows,
     deliveryCardValueRows,
-    deliveryShippingCostRows,
     packageRows,
     hpHitRows,
     openComplaintsCount,
@@ -92,18 +91,6 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
        FROM "Order" o
        INNER JOIN "User" u ON u.id = o."userId"
        INNER JOIN "OrderItem" oi ON oi."orderId" = o.id
-       WHERE o."createdAt" >= ${sinceSql}
-         AND o.status <> 'CANCELLED'
-         AND u."isBot" = false
-       GROUP BY 1
-       ORDER BY 1`,
-      rangeDays,
-    ),
-    prisma.$queryRawUnsafe<Array<{ day: Date; amount: number }>>(
-      `SELECT ${dayBerlin('o."createdAt"')} as day,
-              SUM(o."shippingCost")::float as amount
-       FROM "Order" o
-       INNER JOIN "User" u ON u.id = o."userId"
        WHERE o."createdAt" >= ${sinceSql}
          AND o.status <> 'CANCELLED'
          AND u."isBot" = false
@@ -270,15 +257,11 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     revenueByDay.set(dateKeyFromDb(r.day), Number(r.revenue));
   }
 
-  /** Only physical fulfillment reduces profit (card value + shipping on Lieferauftrag). */
+  /** Physical shipment: only card coin value reduces profit (1:1 EUR). Shipping is on us, not deducted here. */
   const costByDay = new Map<string, number>();
   for (const r of deliveryCardValueRows) {
     const key = dateKeyFromDb(r.day);
     costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.coins)));
-  }
-  for (const r of deliveryShippingCostRows) {
-    const key = dateKeyFromDb(r.day);
-    costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.amount)));
   }
 
   const coinsSpentByDay = new Map<string, number>();

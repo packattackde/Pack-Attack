@@ -25,7 +25,7 @@ const profitColor = (n: number) =>
 const COLUMNS = [
   'Erlöse',
   'Coins verbr.',
-  'Lieferkosten',
+  'Lieferabzug',
   'Gewinn',
   'Coin-Pakete',
   'HP Hits',
