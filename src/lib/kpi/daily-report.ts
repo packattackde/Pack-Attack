@@ -5,6 +5,7 @@ import { COIN_PACKAGE_EUR_TIERS } from './types';
 export type KpiDailyRow = {
   date: string;
   revenueEur: number;
+  coinsSpentEur: number;
   costEur: number;
   profitEur: number;
   coinPackages: Record<string, number>;
@@ -54,6 +55,7 @@ export function buildKpiDailyRows(data: KpiPayload): KpiDailyRow[] {
     return {
       date,
       revenueEur: pnl.revenueEur,
+      coinsSpentEur: pnl.coinsSpentEur,
       costEur: pnl.costEur,
       profitEur: pnl.profitEur,
       coinPackages,
@@ -75,6 +77,7 @@ export function buildKpiDailyRows(data: KpiPayload): KpiDailyRow[] {
 export function sumKpiDailyRows(rows: KpiDailyRow[]): KpiDailyTotals {
   const totals: KpiDailyTotals = {
     revenueEur: 0,
+    coinsSpentEur: 0,
     costEur: 0,
     profitEur: 0,
     coinPackages: Object.fromEntries(COIN_PACKAGE_EUR_TIERS.map((t) => [String(t), 0])),
@@ -91,6 +94,7 @@ export function sumKpiDailyRows(rows: KpiDailyRow[]): KpiDailyTotals {
   };
   for (const r of rows) {
     totals.revenueEur += r.revenueEur;
+    totals.coinsSpentEur += r.coinsSpentEur;
     totals.costEur += r.costEur;
     totals.profitEur += r.profitEur;
     for (const tier of COIN_PACKAGE_EUR_TIERS) {
@@ -108,6 +112,7 @@ export function sumKpiDailyRows(rows: KpiDailyRow[]): KpiDailyTotals {
     totals.rounds += r.rounds;
   }
   totals.revenueEur = round2(totals.revenueEur);
+  totals.coinsSpentEur = round2(totals.coinsSpentEur);
   totals.costEur = round2(totals.costEur);
   totals.profitEur = round2(totals.profitEur);
   totals.packCoinsSpent = round2(totals.packCoinsSpent);
@@ -144,6 +149,7 @@ export function buildKpiReportCsv(data: KpiPayload, generatedAt: Date): string {
 
   const dataCells = (r: KpiDailyRow | KpiDailyTotals, avgEv: string) => [
     csvDec(r.revenueEur),
+    csvDec(r.coinsSpentEur),
     csvDec(r.costEur),
     csvDec(r.profitEur),
     ...tiers.map((t) => csvInt(r.coinPackages[t] ?? 0)),
@@ -171,6 +177,7 @@ export function buildKpiReportCsv(data: KpiPayload, generatedAt: Date): string {
     [
       'Datum',
       'Erlöse (EUR)',
+      'Coins verbraucht (EUR)',
       'Lieferkosten (EUR)',
       'Gewinn (EUR)',
       ...tiers.map((t) => `Coin-Pakete ${t} EUR`),

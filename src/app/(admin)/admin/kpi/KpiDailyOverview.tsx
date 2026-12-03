@@ -24,6 +24,7 @@ const profitColor = (n: number) =>
 
 const COLUMNS = [
   'Erlöse',
+  'Coins verbr.',
   'Lieferkosten',
   'Gewinn',
   'Coin-Pakete',
@@ -99,6 +100,7 @@ export default function KpiDailyOverview({ data }: { data: KpiPayload }) {
                     </td>
                     {[
                       fmtEur(r.revenueEur),
+                      fmtEur(r.coinsSpentEur),
                       fmtEur(r.costEur),
                       fmtEur(r.profitEur),
                       fmtInt(r.coinPackagesTotal),
@@ -116,7 +118,7 @@ export default function KpiDailyOverview({ data }: { data: KpiPayload }) {
                       <td
                         key={COLUMNS[i]}
                         className={`${CELL} ${rowBg} border-t border-white/[0.06] ${
-                          i === 2 ? profitColor(r.profitEur) : ''
+                          i === 3 ? profitColor(r.profitEur) : ''
                         }`}
                       >
                         {value}
@@ -133,6 +135,7 @@ export default function KpiDailyOverview({ data }: { data: KpiPayload }) {
                 </td>
                 {[
                   fmtEur(totals.revenueEur),
+                  fmtEur(totals.coinsSpentEur),
                   fmtEur(totals.costEur),
                   fmtEur(totals.profitEur),
                   fmtInt(totals.coinPackagesTotal),
@@ -150,7 +153,7 @@ export default function KpiDailyOverview({ data }: { data: KpiPayload }) {
                   <td
                     key={COLUMNS[i]}
                     className={`${CELL} sticky bottom-0 z-10 bg-[#16163f] border-t border-white/20 ${
-                      i === 2 ? profitColor(totals.profitEur) : ''
+                      i === 3 ? profitColor(totals.profitEur) : ''
                     }`}
                   >
                     {value}

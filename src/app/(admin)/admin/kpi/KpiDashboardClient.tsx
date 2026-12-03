@@ -468,15 +468,16 @@ export default function KpiDashboardClient() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
           <StatCard icon={Euro} label="Erlöse (Zeitraum)" value={formatEur(summary.revenueEur)} accent="text-[#E879F9]" />
           <StatCard icon={TrendingUp} label="Lieferkosten (Zeitraum)" value={formatEur(summary.costEur)} accent="text-orange-400" />
-          <StatCard icon={BarChart3} label="Gewinn (Zeitraum)" value={formatEur(summary.profitEur)} accent="text-cyan-400" />
+          <StatCard icon={BarChart3} label="Gewinn (heute)" value={formatEur(summary.profitToday)} accent="text-cyan-400" />
           <StatCard icon={Eye} label="HP Hits heute" value={String(summary.hpHitsToday)} accent="text-blue-400" />
           <StatCard icon={AlertTriangle} label="Rekl. offen" value={String(summary.openComplaints)} accent="text-amber-400" />
           <StatCard icon={Sparkles} label="EV/Karte heute" value={summary.avgEvPerCardToday.toFixed(2)} accent="text-[#ff2ea6]" />
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
+          <MiniStat label="Gewinn (Zeitraum)" value={formatEur(summary.profitEur)} />
+          <MiniStat label="Coins verbraucht (heute)" value={summary.coinsSpentToday.toFixed(2)} />
           <MiniStat label="Pack-Öffnungen (heute)" value={summary.packsOpenedToday} />
-          <MiniStat label="Coins für Packs (heute)" value={summary.packCoinsSpentToday.toFixed(2)} />
           <MiniStat label="Karten verkauft (heute)" value={summary.cardsSoldToday} />
           <MiniStat label="Lieferaufträge (heute)" value={summary.deliveryOrdersToday} />
           <MiniStat label="Liefer-Karten (heute)" value={summary.deliveryCardsToday} />
@@ -486,11 +487,11 @@ export default function KpiDashboardClient() {
         <div className="rounded-xl border border-white/[0.06] bg-[#1e1e55]/80 p-4 mb-8 flex gap-2 text-xs text-[#8888aa]">
           <Info className="w-4 h-4 shrink-0 text-[#E879F9]" />
           <p>
-            1 Coin = 1 EUR in der KPI-Bilanz. Erlöse = abgeschlossene Coin-Käufe (Stripe/PayPal), nicht Shop-EUR.
-            Verbrauchte Coins (Packs, Battles usw.) mindern den Gewinn nicht — solange Karten virtuell bleiben,
-            zählen Ausgaben als euer Gewinn. Abgezogen werden nur Lieferaufträge: Summe der Karten-Coin-Werte plus
-            Versandkosten am Bestelldatum (ohne stornierte Aufträge, ohne Bots). Pack-Öffnungen = Booster-Anzahl;
-            Coins für Packs ohne Battle-Pulls. HP-Hits ohne Dedupe. Auto-Refresh 60s.
+            1 Coin = 1 EUR. Erlöse = Geldeingang durch Coin-Käufe (Stripe/PayPal), getrennt vom Gewinn.
+            Gewinn = verbrauchte Coins (Packs + Battle-Gebühren, ohne Bots) minus Lieferkosten (Kartenwerte +
+            Versand pro Lieferauftrag, ohne Storno). Ohne Lieferung heute entspricht Gewinn den verbrauchten Coins.
+            Pack-Öffnungen = Booster-Anzahl; „Coins für Packs“ ist Teil der verbrauchten Coins. HP-Hits ohne Dedupe.
+            Auto-Refresh 60s.
           </p>
         </div>
 
@@ -513,7 +514,7 @@ export default function KpiDashboardClient() {
               className="bg-orange-500/60 hover:bg-orange-500/80"
             />
           </ChartCard>
-          <ChartCard title="Gewinn pro Tag" icon={BarChart3}>
+          <ChartCard title="Gewinn pro Tag (Coins verbr. − Lieferung)" icon={BarChart3}>
             <BarChart
               series={pnlSeries.profit}
               max={maxPnl}

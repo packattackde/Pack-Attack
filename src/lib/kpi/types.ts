@@ -10,6 +10,8 @@ export type DailyCount = { date: string; count: number };
 export type DailyPnl = {
   date: string;
   revenueEur: number;
+  /** Pack + battle coin spend at 1:1 EUR — counts as profit until delivery. */
+  coinsSpentEur: number;
   costEur: number;
   profitEur: number;
 };
@@ -37,6 +39,8 @@ export type KpiSummary = {
   revenueEur: number;
   costEur: number;
   profitEur: number;
+  /** Verbrauchte Coins − Lieferkosten (heute). */
+  profitToday: number;
   hpHitsToday: number;
   openComplaints: number;
   avgEvPerCardToday: number;
@@ -47,6 +51,8 @@ export type KpiSummary = {
   roundsToday: number;
   packsOpenedToday: number;
   packCoinsSpentToday: number;
+  /** Pack + battle coins spent today (1 coin = 1 EUR). */
+  coinsSpentToday: number;
 };
 
 export type KpiPayload = {

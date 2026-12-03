@@ -71,6 +71,8 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     battleRows,
     pullsByDayRows,
     packCoinsByDayRows,
+    battleCreatorFeeRows,
+    battleJoinFeeRows,
   ] = await Promise.all([
     prisma.$queryRawUnsafe<Array<{ day: Date; revenue: number }>>(
       `SELECT ${dayBerlin('t."timestamp"')} as day,
@@ -235,6 +237,32 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
        ORDER BY 1`,
       rangeDays,
     ),
+    prisma.$queryRawUnsafe<Array<{ day: Date; coins: number }>>(
+      `SELECT ${dayBerlin('b."createdAt"')} as day,
+              SUM(b."entryFee")::float as coins
+       FROM "Battle" b
+       INNER JOIN "User" u ON u.id = b."creatorId"
+       WHERE b."createdAt" >= ${sinceSql}
+         AND u."isBot" = false
+         AND b."entryFee" > 0
+       GROUP BY 1
+       ORDER BY 1`,
+      rangeDays,
+    ),
+    prisma.$queryRawUnsafe<Array<{ day: Date; coins: number }>>(
+      `SELECT ${dayBerlin('bp."joinedAt"')} as day,
+              SUM(b."entryFee")::float as coins
+       FROM "BattleParticipant" bp
+       INNER JOIN "Battle" b ON b.id = bp."battleId"
+       INNER JOIN "User" u ON u.id = bp."userId"
+       WHERE bp."joinedAt" >= ${sinceSql}
+         AND u."isBot" = false
+         AND bp."userId" <> b."creatorId"
+         AND b."entryFee" > 0
+       GROUP BY 1
+       ORDER BY 1`,
+      rangeDays,
+    ),
   ]);
 
   const revenueByDay = new Map<string, number>();
@@ -253,14 +281,30 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     costByDay.set(key, (costByDay.get(key) ?? 0) + coinsToEur(Number(r.amount)));
   }
 
+  const coinsSpentByDay = new Map<string, number>();
+  for (const r of packCoinsByDayRows) {
+    const key = dateKeyFromDb(r.day);
+    coinsSpentByDay.set(key, (coinsSpentByDay.get(key) ?? 0) + Number(r.coins));
+  }
+  for (const r of battleCreatorFeeRows) {
+    const key = dateKeyFromDb(r.day);
+    coinsSpentByDay.set(key, (coinsSpentByDay.get(key) ?? 0) + Number(r.coins));
+  }
+  for (const r of battleJoinFeeRows) {
+    const key = dateKeyFromDb(r.day);
+    coinsSpentByDay.set(key, (coinsSpentByDay.get(key) ?? 0) + Number(r.coins));
+  }
+
   const pnlByDay: DailyPnl[] = dayKeys.map((date) => {
     const revenueEur = Math.round((revenueByDay.get(date) ?? 0) * 100) / 100;
+    const coinsSpentEur = Math.round(coinsToEur(coinsSpentByDay.get(date) ?? 0) * 100) / 100;
     const costEur = Math.round((costByDay.get(date) ?? 0) * 100) / 100;
     return {
       date,
       revenueEur,
+      coinsSpentEur,
       costEur,
-      profitEur: Math.round((revenueEur - costEur) * 100) / 100,
+      profitEur: Math.round((coinsSpentEur - costEur) * 100) / 100,
     };
   });
 
@@ -335,10 +379,13 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
   const todayEv = evPerCardByDay.find((d) => d.date === todayKey);
   const todayBattles = battlesByDay.find((d) => d.date === todayKey);
 
+  const todayPnl = pnlByDay.find((d) => d.date === todayKey);
+
   const summary: KpiSummary = {
     revenueEur: Math.round(pnlByDay.reduce((s, d) => s + d.revenueEur, 0) * 100) / 100,
     costEur: Math.round(pnlByDay.reduce((s, d) => s + d.costEur, 0) * 100) / 100,
     profitEur: Math.round(pnlByDay.reduce((s, d) => s + d.profitEur, 0) * 100) / 100,
+    profitToday: todayPnl?.profitEur ?? 0,
     hpHitsToday: todayHits?.count ?? 0,
     openComplaints: openComplaintsCount,
     avgEvPerCardToday: todayEv?.avgEv ?? 0,
@@ -349,6 +396,7 @@ export async function aggregateKpi(rangeDays: KpiRangeDays): Promise<KpiPayload>
     roundsToday: todayBattles?.rounds ?? 0,
     packsOpenedToday: todayPacks?.count ?? 0,
     packCoinsSpentToday: todayPackCoins?.count ?? 0,
+    coinsSpentToday: Math.round(coinsToEur(coinsSpentByDay.get(todayKey) ?? 0) * 100) / 100,
   };
 
   return {
