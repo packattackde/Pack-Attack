@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import Image from 'next/image';
+import { CardFaceImage } from '@/components/CardFaceImage';
+import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import { Coins, Package, ArrowLeft, Edit, Plus } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { EditBoxForm } from './EditBoxForm';
@@ -104,11 +105,10 @@ export function EditBoxClient({ box: initialBox }: { box: Box }) {
               <CardContent>
                 <div className="space-y-4">
                   <div className="relative aspect-[63/88] w-full rounded-lg overflow-hidden">
-                    <Image
-                      src={box.imageUrl}
+                    <CardFaceImage
+                      src={normalizeScryfallImageUrl(box.imageUrl)}
                       alt={box.name}
-                      fill
-                      className="object-cover"
+                      embedded
                     />
                   </div>
                   <div>
@@ -181,11 +181,10 @@ export function EditBoxClient({ box: initialBox }: { box: Box }) {
                       <div key={card.id} className="relative group">
                         <div className="relative aspect-[63/88] rounded-lg overflow-hidden border-2 border-[rgba(255,255,255,0.06)] hover:border-gray-600 transition-all">
                           {card.imageUrlGatherer ? (
-                            <Image
-                              src={card.imageUrlGatherer}
+                            <CardFaceImage
+                              src={normalizeScryfallImageUrl(card.imageUrlGatherer)}
                               alt={card.name}
-                              fill
-                              className="object-cover"
+                              embedded
                             />
                           ) : (
                             <div className="w-full h-full bg-[#12123a] flex items-center justify-center">

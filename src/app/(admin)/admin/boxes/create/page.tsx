@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import { Search, Plus, Trash2, X, Check, Loader2, FolderOpen, Save, Sparkles, Store } from 'lucide-react';
-import Image from 'next/image';
+import { CardFaceImage } from '@/components/CardFaceImage';
+import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import { PresetGallery } from '@/components/admin/PresetGallery';
 import { SavePresetModal } from '@/components/admin/SavePresetModal';
 import { useTranslations } from 'next-intl';
@@ -203,7 +204,9 @@ export default function CreateBoxPage() {
       setCode: card.setCode || card.set || card.set_code || '',
       collectorNumber: card.collectorNumber || card.collector_number || card.number || '',
       rarity: card.rarity || 'common',
-      imageUrl: card.imageUrl || card.image_url || card.image || '',
+      imageUrl: normalizeScryfallImageUrl(
+        card.imageUrl || card.image_url || card.image || '',
+      ),
       pullRate: 0,
       coinValue: 1,
       sourceGame: selectedGame,
@@ -577,11 +580,10 @@ export default function CreateBoxPage() {
                             }`}
                           >
                             {card.imageUrl && (
-                              <Image
-                                src={card.imageUrl}
+                              <CardFaceImage
+                                src={normalizeScryfallImageUrl(card.imageUrl)}
                                 alt={card.name}
-                                fill
-                                className="object-cover"
+                                embedded
                               />
                             )}
                             {isSelected ? (
@@ -648,11 +650,10 @@ export default function CreateBoxPage() {
                         <div key={index} className="flex items-center gap-4 p-4 rounded-lg bg-[#12123a] border border-[rgba(255,255,255,0.06)]">
                           <div className="relative w-16 h-24 rounded overflow-hidden flex-shrink-0">
                             {card.imageUrl && (
-                              <Image
-                                src={card.imageUrl}
+                              <CardFaceImage
+                                src={normalizeScryfallImageUrl(card.imageUrl)}
                                 alt={card.name}
-                                fill
-                                className="object-cover"
+                                embedded
                               />
                             )}
                           </div>
@@ -718,11 +719,10 @@ export default function CreateBoxPage() {
                         <p className="text-sm text-[#8888aa] mb-2">Box Display Image (Highest Coin Value Card):</p>
                         <div className="flex items-center gap-4">
                           <div className="relative w-24 h-36 rounded overflow-hidden">
-                            <Image
+                            <CardFaceImage
                               src={highestCard.imageUrl}
                               alt={highestCard.name}
-                              fill
-                              className="object-cover"
+                              embedded
                             />
                           </div>
                           <div>

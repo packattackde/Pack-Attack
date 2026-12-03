@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import { Search, Plus, Trash2, X, Edit2, Save, XCircle, Check, Store } from 'lucide-react';
-import Image from 'next/image';
+import { CardFaceImage } from '@/components/CardFaceImage';
+import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import { Coins } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -324,7 +325,9 @@ export function CardManager({ boxId, existingCards, onCardsChange }: CardManager
       setCode: setCode,
       collectorNumber: collectorNum,
       rarity: card.rarity || 'common',
-      imageUrl: card.imageUrl || card.image_url || card.image || '',
+      imageUrl: normalizeScryfallImageUrl(
+        card.imageUrl || card.image_url || card.image || '',
+      ),
       pullRate: 0,
       coinValue: 1,
       sourceGame: selectedGame,
@@ -815,11 +818,12 @@ export function CardManager({ boxId, existingCards, onCardsChange }: CardManager
                         onClick={() => !isInBox && addCardToBox(card)}
                       >
                         {card.imageUrl || card.image_url || card.image ? (
-                          <Image
-                            src={card.imageUrl || card.image_url || card.image}
+                          <CardFaceImage
+                            src={normalizeScryfallImageUrl(
+                              card.imageUrl || card.image_url || card.image,
+                            )}
                             alt={card.name}
-                            fill
-                            className="object-cover"
+                            embedded
                           />
                         ) : (
                           <div className="w-full h-full bg-[#12123a] flex items-center justify-center">
@@ -884,11 +888,10 @@ export function CardManager({ boxId, existingCards, onCardsChange }: CardManager
                   <div key={index} className="flex items-center gap-4 p-3 bg-[#12123a] rounded-lg">
                     <div className="relative w-16 h-24 rounded overflow-hidden flex-shrink-0">
                       {card.imageUrl ? (
-                        <Image
+                        <CardFaceImage
                           src={card.imageUrl}
                           alt={card.name}
-                          fill
-                          className="object-cover"
+                          embedded
                         />
                       ) : (
                         <div className="w-full h-full bg-[#12123a]" />
@@ -1056,7 +1059,11 @@ export function CardManager({ boxId, existingCards, onCardsChange }: CardManager
                   <div className="col-span-1">
                     <div className="relative w-10 h-14 rounded overflow-hidden">
                       {card.imageUrlGatherer ? (
-                        <Image src={card.imageUrlGatherer} alt={card.name} fill className="object-cover"  />
+                        <CardFaceImage
+                          src={normalizeScryfallImageUrl(card.imageUrlGatherer)}
+                          alt={card.name}
+                          embedded
+                        />
                       ) : (
                         <div className="w-full h-full bg-[#12123a]" />
                       )}
@@ -1130,11 +1137,10 @@ export function CardManager({ boxId, existingCards, onCardsChange }: CardManager
                 <div key={card.id} className="relative group">
                   <div className="relative aspect-[63/88] rounded-lg overflow-hidden border-2 border-[rgba(255,255,255,0.06)] hover:border-primary transition-all">
                     {card.imageUrlGatherer ? (
-                      <Image
-                        src={card.imageUrlGatherer}
+                      <CardFaceImage
+                        src={normalizeScryfallImageUrl(card.imageUrlGatherer)}
                         alt={card.name}
-                        fill
-                        className="object-cover"
+                        embedded
                       />
                     ) : (
                       <div className="w-full h-full bg-[#12123a] flex items-center justify-center">

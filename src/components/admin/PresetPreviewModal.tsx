@@ -1,6 +1,7 @@
 'use client';
 
-import Image from 'next/image';
+import { CardFaceImage } from '@/components/CardFaceImage';
+import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import { Button } from '@/components/ui/button';
 import { 
   X, 
@@ -165,11 +166,10 @@ export function PresetPreviewModal({ preset, onClose, onLoad }: PresetPreviewMod
                   {/* Card Image */}
                   <div className="relative aspect-[63/88]">
                     {card.imageUrl ? (
-                      <Image
-                        src={card.imageUrl}
+                      <CardFaceImage
+                        src={normalizeScryfallImageUrl(card.imageUrl)}
                         alt={card.name}
-                        fill
-                        className="object-cover"
+                        embedded
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center bg-gray-700">

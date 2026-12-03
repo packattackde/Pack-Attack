@@ -1,6 +1,8 @@
 // JustTCG API utility for searching cards across multiple TCGs
 // API Documentation: https://justtcg.com/docs
 
+import { scryfallCardImageUrl } from '@/lib/scryfall-image';
+
 const JUSTTCG_API_KEY = process.env.JUSTTCG_API_KEY || '';
 const JUSTTCG_API_URL = 'https://api.justtcg.com/v1/cards';
 
@@ -56,7 +58,7 @@ function resolveCardImage(
 
   switch (game) {
     case 'mtg':
-      if (scryfallId) return `https://api.scryfall.com/cards/${scryfallId}?format=image&version=normal`;
+      if (scryfallId) return scryfallCardImageUrl(scryfallId);
       break;
 
     case 'yugioh':

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
+import { CardFaceImage } from '@/components/CardFaceImage';
+import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { 
@@ -224,11 +225,10 @@ export function PresetGallery({ onSelectPreset, isOpen, onClose }: PresetGallery
                                   zIndex: 4 - idx,
                                 }}
                               >
-                                <Image
-                                  src={img}
+                                <CardFaceImage
+                                  src={normalizeScryfallImageUrl(img)}
                                   alt={`Preview ${idx + 1}`}
-                                  fill
-                                  className="object-cover"
+                                  embedded
                                 />
                               </div>
                             ))}

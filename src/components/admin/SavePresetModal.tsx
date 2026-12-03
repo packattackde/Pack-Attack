@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
+import { CardFaceImage } from '@/components/CardFaceImage';
+import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { 
@@ -164,11 +165,10 @@ export function SavePresetModal({ isOpen, onClose, boxData, boxCards, onSaved }:
                   }}
                 >
                   {card.imageUrl && (
-                    <Image
-                      src={card.imageUrl}
+                    <CardFaceImage
+                      src={normalizeScryfallImageUrl(card.imageUrl)}
                       alt={card.name}
-                      fill
-                      className="object-cover"
+                      embedded
                     />
                   )}
                 </div>

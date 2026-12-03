@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import { Search, Plus, Trash2, X, Check, Loader2, Store, Package, ArrowLeft, Sparkles } from 'lucide-react';
-import Image from 'next/image';
+import { CardFaceImage } from '@/components/CardFaceImage';
+import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
@@ -163,7 +164,9 @@ export default function CreateShopBoxPage() {
       setCode: card.setCode || card.set || card.set_code || '',
       collectorNumber: card.collectorNumber || card.collector_number || card.number || '',
       rarity: card.rarity || 'common',
-      imageUrl: card.imageUrl || card.image_url || card.image || '',
+      imageUrl: normalizeScryfallImageUrl(
+        card.imageUrl || card.image_url || card.image || '',
+      ),
       pullRate: 0,
       coinValue: 1,
       sourceGame: selectedGame,
@@ -522,11 +525,10 @@ export default function CreateShopBoxPage() {
                             }`}
                           >
                             {card.imageUrl && (
-                              <Image
-                                src={card.imageUrl}
+                              <CardFaceImage
+                                src={normalizeScryfallImageUrl(card.imageUrl)}
                                 alt={card.name}
-                                fill
-                                className="object-cover"
+                                embedded
                               />
                             )}
                             {isSelected ? (
@@ -579,11 +581,10 @@ export default function CreateShopBoxPage() {
                         <div key={index} className="flex items-center gap-4 p-4 rounded-xl bg-[#12123a] border border-[rgba(255,255,255,0.06)] hover:border-gray-600 transition-colors">
                           <div className="relative w-14 h-20 rounded-lg overflow-hidden flex-shrink-0 ring-1 ring-gray-700">
                             {card.imageUrl && (
-                              <Image
-                                src={card.imageUrl}
+                              <CardFaceImage
+                                src={normalizeScryfallImageUrl(card.imageUrl)}
                                 alt={card.name}
-                                fill
-                                className="object-cover"
+                                embedded
                               />
                             )}
                           </div>
@@ -634,11 +635,10 @@ export default function CreateShopBoxPage() {
                         <p className="text-sm text-[#8888aa] mb-3">{t('boxDisplayImage')}</p>
                         <div className="flex items-center gap-4">
                           <div className="relative w-20 h-28 rounded-lg overflow-hidden ring-2 ring-[#ff2ea6]/50">
-                            <Image
+                            <CardFaceImage
                               src={highestCard.imageUrl}
                               alt={highestCard.name}
-                              fill
-                              className="object-cover"
+                              embedded
                             />
                           </div>
                           <div>
