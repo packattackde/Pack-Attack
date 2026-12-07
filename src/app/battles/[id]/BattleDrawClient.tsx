@@ -107,10 +107,16 @@ const REVEAL_TIMING = {
   preWinnerReveal: 1200,
 } as const;
 
-export function BattleDrawClient({ battle: initialBattle, currentUserId, isAdmin }: {
+export function BattleDrawClient({
+  battle: initialBattle,
+  currentUserId,
+  isAdmin,
+  canAddBattleBots,
+}: {
   battle: Battle;
   currentUserId: string | null;
   isAdmin: boolean;
+  canAddBattleBots: boolean;
 }) {
   const router = useRouter();
   const { addToast } = useToast();
@@ -506,7 +512,7 @@ export function BattleDrawClient({ battle: initialBattle, currentUserId, isAdmin
                     )}
 
                     {/* Bot badge */}
-                    {isAdmin && p.user.isBot && (
+                    {canAddBattleBots && p.user.isBot && (
                       <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-[9px] px-1.5 py-0.5 bg-purple-500/20 text-purple-400 rounded-full font-medium">
                         {t('lobby.bot')}
                       </div>
@@ -596,8 +602,7 @@ export function BattleDrawClient({ battle: initialBattle, currentUserId, isAdmin
               )}
             </div>
 
-            {/* Admin Bot Control */}
-            {isAdmin && battle.status === 'OPEN' && (
+            {canAddBattleBots && battle.status === 'OPEN' && (
               <div className="mb-6">
                 <AddBotsControl battleId={battle.id} maxSlots={emptySlots} />
               </div>

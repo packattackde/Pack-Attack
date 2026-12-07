@@ -25,7 +25,7 @@ type User = {
   id: string;
   email: string;
   name: string | null;
-  role: 'USER' | 'ADMIN' | 'SHOP_OWNER';
+  role: 'USER' | 'BETA_TESTER' | 'ADMIN' | 'SHOP_OWNER';
   coins: number;
   emailVerified: boolean;
   createdAt: string | Date;
@@ -63,7 +63,7 @@ export function UsersClient({ initialUsers, totalUsers }: Props) {
     name: '',
     email: '',
     password: '',
-    role: 'USER' as 'USER' | 'ADMIN' | 'SHOP_OWNER',
+    role: 'USER' as 'USER' | 'BETA_TESTER' | 'ADMIN' | 'SHOP_OWNER',
     coins: 1000,
     emailVerified: true,
   });
@@ -280,6 +280,7 @@ export function UsersClient({ initialUsers, totalUsers }: Props) {
           >
             <option value="">All Roles</option>
             <option value="USER">Users</option>
+            <option value="BETA_TESTER">Beta tester</option>
             <option value="ADMIN">Admins</option>
             <option value="SHOP_OWNER">Shop Owners</option>
           </select>
@@ -337,6 +338,11 @@ export function UsersClient({ initialUsers, totalUsers }: Props) {
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-purple-500/20 text-purple-400 text-xs font-medium">
                         <ShieldCheck className="w-3 h-3" />
                         Admin
+                      </span>
+                    ) : user.role === 'BETA_TESTER' ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-medium">
+                        <Shield className="w-3 h-3" />
+                        Beta tester
                       </span>
                     ) : user.role === 'SHOP_OWNER' ? (
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#ff2ea6]/20 text-[#E879F9] text-xs font-medium">
@@ -473,10 +479,16 @@ export function UsersClient({ initialUsers, totalUsers }: Props) {
                   <label className="block text-sm font-medium text-[#f0f0f5] mb-1">Role</label>
                   <select
                     value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as 'USER' | 'ADMIN' | 'SHOP_OWNER' })}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        role: e.target.value as 'USER' | 'BETA_TESTER' | 'ADMIN' | 'SHOP_OWNER',
+                      })
+                    }
                     className="w-full px-4 py-2 bg-[#12123a] border border-[rgba(255,255,255,0.06)] rounded-lg text-white"
                   >
                     <option value="USER">User</option>
+                    <option value="BETA_TESTER">Beta tester</option>
                     <option value="ADMIN">Admin</option>
                     <option value="SHOP_OWNER">Shop Owner</option>
                   </select>
@@ -566,10 +578,16 @@ export function UsersClient({ initialUsers, totalUsers }: Props) {
                   <label className="block text-sm font-medium text-[#f0f0f5] mb-1">Role</label>
                   <select
                     value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as 'USER' | 'ADMIN' | 'SHOP_OWNER' })}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        role: e.target.value as 'USER' | 'BETA_TESTER' | 'ADMIN' | 'SHOP_OWNER',
+                      })
+                    }
                     className="w-full px-4 py-2 bg-[#12123a] border border-[rgba(255,255,255,0.06)] rounded-lg text-white"
                   >
                     <option value="USER">User</option>
+                    <option value="BETA_TESTER">Beta tester</option>
                     <option value="ADMIN">Admin</option>
                     <option value="SHOP_OWNER">Shop Owner</option>
                   </select>

@@ -3,6 +3,7 @@ import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
+import { canAddBattleBots } from '@/lib/roles';
 
 const addBotsSchema = z.object({
   count: z.number().int().min(1).max(3).default(1),
@@ -26,8 +27,8 @@ export async function POST(
       select: { id: true, role: true },
     });
 
-    if (!user || user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Admin-Zugang erforderlich' }, { status: 403 });
+    if (!user || !canAddBattleBots(user.role)) {
+      return NextResponse.json({ error: 'Betatester- oder Admin-Zugang erforderlich' }, { status: 403 });
     }
 
     if (!battleId) {

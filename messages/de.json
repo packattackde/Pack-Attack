@@ -404,7 +404,7 @@
     },
     "bots": {
       "allSlotsFull": "Alle Plätze belegt",
-      "adminTestBots": "Nur Admin — Test-Bots",
+      "adminTestBots": "Test-Bots zur Lobby hinzufügen",
       "count": "Anzahl:",
       "adding": "Füge hinzu...",
       "addBots": "Bot(s) hinzufügen",

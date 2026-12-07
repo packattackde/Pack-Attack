@@ -267,6 +267,7 @@ model Transaction {
 
 enum Role {
   USER
+  BETA_TESTER
   ADMIN
   SHOP_OWNER
 }

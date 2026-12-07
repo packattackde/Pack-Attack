@@ -9,7 +9,7 @@ const createUserSchema = z.object({
   email: z.string().email(),
   name: z.string().optional(),
   password: z.string().min(6),
-  role: z.enum(['USER', 'ADMIN']).optional(),
+  role: z.enum(['USER', 'BETA_TESTER', 'ADMIN', 'SHOP_OWNER']).optional(),
   coins: z.number().int().min(0).optional(),
   emailVerified: z.boolean().optional(),
 });

@@ -404,7 +404,7 @@
     },
     "bots": {
       "allSlotsFull": "All slots full",
-      "adminTestBots": "Admin only — Test Bots",
+      "adminTestBots": "Add test bots to the lobby",
       "count": "Count:",
       "adding": "Adding...",
       "addBots": "Add Bot(s)",

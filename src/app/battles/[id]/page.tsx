@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { getCurrentSession } from '@/lib/auth';
+import { canAddBattleBots as userCanAddBattleBots } from '@/lib/roles';
 import { notFound } from 'next/navigation';
 import { BattleClient } from './BattleClient';
 import { BattleDrawClient } from './BattleDrawClient';
@@ -93,11 +94,19 @@ export default async function BattlePage({ params }: { params: Promise<{ id: str
     currentUserId = user?.id || null;
   }
 
-  const isAdmin = session?.user?.role === 'ADMIN';
+  const role = session?.user?.role;
+  const isAdmin = role === 'ADMIN';
 
   // OPEN, FULL, READY, ACTIVE -> live lobby/game view
   if (['OPEN', 'FULL', 'READY', 'ACTIVE'].includes(battle.status)) {
-    return <BattleDrawClient battle={battle} currentUserId={currentUserId} isAdmin={isAdmin} />;
+    return (
+      <BattleDrawClient
+        battle={battle}
+        currentUserId={currentUserId}
+        isAdmin={isAdmin}
+        canAddBattleBots={userCanAddBattleBots(role)}
+      />
+    );
   }
 
   // FINISHED_WIN, FINISHED_DRAW, CANCELLED -> results view
