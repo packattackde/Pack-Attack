@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Package, Swords, Settings, LogIn, LogOut, User, ShoppingCart, Coins, History, Trophy, Menu, X, Store, Zap, MessageSquare } from 'lucide-react';
 import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { subscribeToCoinBalanceUpdates } from '@/lib/coin-events';
+import { subscribeToCartUpdates } from '@/lib/cart-events';
 import { usePathname } from 'next/navigation';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { useTranslations } from 'next-intl';
@@ -96,6 +97,27 @@ export function Navigation() {
     }
   }, [session]);
 
+  const fetchCartCount = useCallback(async () => {
+    if (!session) {
+      setCartCount(0);
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/cart');
+      if (!res.ok) {
+        console.error('Failed to fetch cart:', res.status, res.statusText);
+        return;
+      }
+      const data = await res.json();
+      if (data.success) {
+        setCartCount(data.items?.length ?? 0);
+      }
+    } catch (error) {
+      console.error('Error fetching cart:', error);
+    }
+  }, [session]);
+
   const fetchLevel = useCallback(async () => {
     if (!session) {
       setLevelData(null);
@@ -132,22 +154,24 @@ export function Navigation() {
         .catch(() => {});
     }
 
-    // Fetch cart count
-    fetch('/api/cart')
-      .then(async (res) => {
-        if (!res.ok) {
-          console.error('Failed to fetch cart:', res.status, res.statusText);
-          return;
-        }
-        const data = await res.json();
-        if (data.success) {
-          setCartCount(data.items?.length || 0);
-        }
-      })
-      .catch((error) => {
-        console.error('Error fetching cart:', error);
-      });
-  }, [session, fetchCoins, fetchLevel]);
+    fetchCartCount();
+  }, [session, fetchCoins, fetchLevel, fetchCartCount]);
+
+  useEffect(() => {
+    if (!session) {
+      return;
+    }
+
+    const unsubscribe = subscribeToCartUpdates((detail) => {
+      if (detail.itemCount !== undefined) {
+        setCartCount(detail.itemCount);
+        return;
+      }
+      void fetchCartCount();
+    });
+
+    return unsubscribe;
+  }, [session, fetchCartCount]);
 
   useEffect(() => {
     if (!session) {

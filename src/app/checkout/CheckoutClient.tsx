@@ -7,6 +7,7 @@ import { Coins, Package, Truck, CheckCircle, ArrowLeft, MapPin, Euro, Wallet } f
 import { useToast } from '@/components/ui/use-toast';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { emitCartUpdate } from '@/lib/cart-events';
 
 type CartItem = {
   id: string;
@@ -133,6 +134,7 @@ export function CheckoutClient({ items, total, userEmail, userName, upsellCartIt
 
       setOrderId(data.order.id);
       setOrderComplete(true);
+      emitCartUpdate({ itemCount: 0 });
       addToast({
         title: t('orderPlaced'),
         description: t('thankYou'),

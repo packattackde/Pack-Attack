@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Coins, ShoppingCart, Package, Crown, Gem, Star, Sparkles, Search, X, ArrowUpDown, BoxIcon } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { emitCoinBalanceUpdate } from '@/lib/coin-events';
+import { emitCartUpdate } from '@/lib/cart-events';
 import { useTranslations } from 'next-intl';
 import { isPullOldEnoughForSell, msUntilPullSellable } from '@/lib/pull-sell-eligibility';
 
@@ -255,6 +256,7 @@ export const CollectionClient = memo(function CollectionClient({ pulls: initialP
             }
             addToast({ title: t('addedToCart'), description: t('addedToCart') });
             setPulls(prev => prev.map(p => p.id === pullId ? { ...p, cartItem: { id: 'temp' } } : p));
+            emitCartUpdate();
         } catch {
             addToast({ title: t('failedToAddToCart'), description: t('failedToAddToCart'), variant: 'destructive' });
         } finally {

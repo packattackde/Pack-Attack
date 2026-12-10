@@ -6,6 +6,7 @@ import { Coins, Trash2, CreditCard, Truck, ShoppingBag, Plus, Minus, Check, Euro
 import { useToast } from '@/components/ui/use-toast';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { emitCartUpdate } from '@/lib/cart-events';
 
 type CartItem = {
   id: string;
@@ -85,6 +86,7 @@ export function CartClient({ items, total, upsellCartItems }: Props) {
       }
 
       addToast({ title: t('itemRemoved'), description: t('itemRemoved') });
+      emitCartUpdate();
       router.refresh();
     } catch {
       addToast({ title: t('failedToRemove'), description: t('failedToRemove'), variant: 'destructive' });
@@ -112,6 +114,7 @@ export function CartClient({ items, total, upsellCartItems }: Props) {
         addToast({ title: t('adding'), description: t('adding') });
       }
 
+      emitCartUpdate();
       router.refresh();
     } catch {
       addToast({ title: t('failedToUpdate'), description: t('failedToUpdate'), variant: 'destructive' });
