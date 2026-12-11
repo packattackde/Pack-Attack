@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyWebhookSignature } from '@/lib/paypal';
 import { fulfillPendingCoinPurchase } from '@/lib/fulfill-coin-purchase';
+import { onCoinPurchaseFulfilled } from '@/lib/invoices/on-coin-purchase';
 
 const PAYPAL_WEBHOOK_ID = process.env.PAYPAL_WEBHOOK_ID || '';
 
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
             const result = await fulfillPendingCoinPurchase({ paypalOrderId: orderId });
             if (result.completed) {
               console.log(`Payment completed for order ${orderId}, added ${result.coinsAdded} coins`);
+              await onCoinPurchaseFulfilled(result.transactionId);
             }
           }
         }

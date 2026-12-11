@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { constructWebhookEvent } from '@/lib/stripe';
 import { fulfillPendingCoinPurchase } from '@/lib/fulfill-coin-purchase';
+import { onCoinPurchaseFulfilled } from '@/lib/invoices/on-coin-purchase';
 import Stripe from 'stripe';
 
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || '';
@@ -69,6 +70,7 @@ export async function POST(request: Request) {
           console.log(
             `Payment completed: ${result.coinsAdded} coins added to user ${result.userId}`
           );
+          await onCoinPurchaseFulfilled(result.transactionId);
         } else if (result.alreadyCompleted) {
           console.log('Transaction already completed:', session.id);
         }

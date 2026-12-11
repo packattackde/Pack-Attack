@@ -239,6 +239,44 @@ export function getPayPalMode(): string {
   return PAYPAL_MODE;
 }
 
+export async function resolvePayPalCaptureId(orderId: string): Promise<string | null> {
+  try {
+    const order = await getPayPalOrder(orderId);
+    const capture = order?.purchase_units?.[0]?.payments?.captures?.[0];
+    return capture?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function refundPayPalCapture(
+  captureId: string,
+  amountEur: number,
+  note?: string
+): Promise<void> {
+  const accessToken = await getAccessToken();
+  const response = await fetch(`${PAYPAL_API_BASE}/v2/payments/captures/${captureId}/refund`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      amount: {
+        currency_code: 'EUR',
+        value: amountEur.toFixed(2),
+      },
+      note_to_payer: note?.slice(0, 127) ?? 'Refund',
+    }),
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    console.error('PayPal refund error:', error);
+    throw new Error('Failed to refund PayPal capture');
+  }
+}
+
 
 
 

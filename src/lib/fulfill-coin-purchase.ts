@@ -6,6 +6,7 @@ export type FulfillCoinPurchaseResult = {
   alreadyCompleted: boolean;
   coinsAdded: number;
   userId?: string;
+  transactionId?: string;
   newBalance?: number;
 };
 
@@ -71,6 +72,7 @@ export async function fulfillPendingCoinPurchase(
       alreadyCompleted: false,
       coinsAdded: coins,
       userId: pending.userId,
+      transactionId: pending.id,
       newBalance: Number(user.coins),
     };
   });

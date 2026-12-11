@@ -124,4 +124,40 @@ export function constructWebhookEvent(
   return stripe.webhooks.constructEvent(payload, signature, webhookSecret);
 }
 
+/**
+ * Resolve Payment Intent id from Checkout Session id or pass-through pi_ id.
+ */
+export async function resolveStripePaymentIntent(
+  sessionOrPaymentIntentId: string
+): Promise<string | null> {
+  if (!stripe) return null;
+  if (sessionOrPaymentIntentId.startsWith('pi_')) {
+    return sessionOrPaymentIntentId;
+  }
+  if (!sessionOrPaymentIntentId.startsWith('cs_')) return null;
+  const session = await stripe.checkout.sessions.retrieve(sessionOrPaymentIntentId, {
+    expand: ['payment_intent'],
+  });
+  const pi = session.payment_intent;
+  if (!pi) return null;
+  return typeof pi === 'string' ? pi : pi.id;
+}
+
+export async function createStripeRefund(
+  paymentIntentId: string,
+  amountEur: number,
+  reason?: string
+): Promise<Stripe.Refund> {
+  if (!stripe) {
+    throw new Error('Stripe is not configured');
+  }
+  const amountCents = Math.round(amountEur * 100);
+  return stripe.refunds.create({
+    payment_intent: paymentIntentId,
+    amount: amountCents,
+    reason: 'requested_by_customer',
+    metadata: reason ? { adminReason: reason.slice(0, 200) } : undefined,
+  });
+}
+
 

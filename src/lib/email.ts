@@ -1,6 +1,6 @@
 import { Resend } from 'resend';
 import { prisma } from './prisma';
-import { EmailType, EmailStatus } from '@prisma/client';
+import { EmailType, EmailStatus, InvoiceType } from '@prisma/client';
 import { LEGAL_ENTITY } from './legal-entity';
 
 // Lazy initialize Resend to avoid errors during build
@@ -37,7 +37,8 @@ async function logEmail(
   status: EmailStatus,
   userId?: string,
   resendId?: string,
-  error?: string
+  error?: string,
+  invoiceId?: string
 ) {
   try {
     await prisma.emailLog.create({
@@ -49,6 +50,7 @@ async function logEmail(
         userId,
         resendId,
         error,
+        invoiceId,
       },
     });
   } catch (err) {
@@ -489,6 +491,134 @@ export function generateVerificationToken(): { token: string; expires: Date } {
   const token = crypto.randomUUID();
   const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
   return { token, expires };
+}
+
+export interface CustomerInvoiceEmailParams {
+  invoiceId: string;
+  userId: string;
+  toEmail: string;
+  customerName?: string | null;
+  invoiceNumber: string;
+  type: InvoiceType;
+  lineDescription: string;
+  grossAmount: number;
+  netAmount: number;
+  vatAmount: number;
+  vatRate: number;
+  currency: string;
+  issuedAt: Date;
+  coinsGranted?: number | null;
+}
+
+/**
+ * Customer-facing invoice / credit note (USt §14 style summary in email).
+ */
+export async function sendCustomerInvoiceEmail(
+  params: CustomerInvoiceEmailParams
+): Promise<SendEmailResult> {
+  const isCredit = params.type === 'CREDIT_NOTE';
+  const docLabel = isCredit ? 'Gutschrift' : 'Rechnung';
+  const subject = `${APP_NAME} — ${docLabel} ${params.invoiceNumber}`;
+  const dateStr = params.issuedAt.toLocaleDateString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+
+  const sellerBlock = `
+    <p style="margin:0;color:#e2e8f0;font-size:13px;font-weight:700;">${LEGAL_ENTITY.companyName}</p>
+    <p style="margin:4px 0 0;color:#94a3b8;font-size:12px;">${LEGAL_ENTITY.street}, ${LEGAL_ENTITY.zip} ${LEGAL_ENTITY.city}</p>
+    <p style="margin:4px 0 0;color:#94a3b8;font-size:12px;">USt-IdNr.: ${LEGAL_ENTITY.vatId}</p>
+  `;
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head><meta charset="utf-8"><title>${subject}</title></head>
+      <body style="font-family:Segoe UI,sans-serif;background:#0f172a;margin:0;padding:32px 16px;">
+        <div style="max-width:560px;margin:0 auto;background:#1e293b;border-radius:16px;border:1px solid #334155;padding:28px;">
+          <h1 style="color:#fff;font-size:22px;margin:0 0 6px;">${docLabel} ${params.invoiceNumber}</h1>
+          <p style="color:#94a3b8;font-size:13px;margin:0 0 20px;">Datum: ${dateStr}</p>
+          <div style="margin-bottom:20px;">
+            <p style="color:#94a3b8;font-size:11px;text-transform:uppercase;margin:0 0 6px;">Rechnungsempfänger</p>
+            <p style="color:#e2e8f0;font-size:14px;margin:0;">${params.customerName || params.toEmail}</p>
+            <p style="color:#94a3b8;font-size:13px;margin:4px 0 0;">${params.toEmail}</p>
+          </div>
+          <table width="100%" style="border-collapse:collapse;margin-bottom:16px;">
+            <tr style="border-bottom:1px solid #334155;">
+              <td style="padding:10px 0;color:#e2e8f0;font-size:13px;">${params.lineDescription}</td>
+              <td style="padding:10px 0;color:#e2e8f0;font-size:13px;text-align:right;">${params.grossAmount.toFixed(2)} ${params.currency}</td>
+            </tr>
+          </table>
+          ${
+            params.coinsGranted != null && !isCredit
+              ? `<p style="color:#fbbf24;font-size:12px;margin:0 0 12px;">Gutgeschriebene Coins: ${params.coinsGranted.toLocaleString('de-DE')}</p>`
+              : ''
+          }
+          <table width="100%" style="border-collapse:collapse;font-size:13px;">
+            <tr><td style="color:#94a3b8;padding:4px 0;">Netto (${params.vatRate}% USt.)</td><td style="color:#e2e8f0;text-align:right;">${params.netAmount.toFixed(2)} ${params.currency}</td></tr>
+            <tr><td style="color:#94a3b8;padding:4px 0;">Umsatzsteuer</td><td style="color:#e2e8f0;text-align:right;">${params.vatAmount.toFixed(2)} ${params.currency}</td></tr>
+            <tr><td style="color:#fff;font-weight:700;padding:8px 0;">Gesamtbetrag</td><td style="color:#fff;font-weight:700;text-align:right;">${params.grossAmount.toFixed(2)} ${params.currency}</td></tr>
+          </table>
+          <div style="margin-top:24px;padding-top:16px;border-top:1px solid #334155;">
+            ${sellerBlock}
+          </div>
+          <p style="color:#64748b;font-size:11px;margin:20px 0 0;">Digitale Leistungen sind vom Widerruf ausgeschlossen, soweit Sie dem vor Lieferung zugestimmt haben (§ 356 Abs. 5 BGB). Details: ${APP_URL}/widerruf</p>
+        </div>
+      </body>
+    </html>
+  `;
+
+  const emailType: EmailType = isCredit ? 'CREDIT_NOTE' : 'INVOICE';
+
+  try {
+    const client = getResendClient();
+    const { data, error } = await client.emails.send({
+      from: FROM_EMAIL,
+      to: params.toEmail,
+      subject,
+      html,
+    });
+
+    if (error) {
+      await logEmail(
+        params.toEmail,
+        subject,
+        emailType,
+        'FAILED',
+        params.userId,
+        undefined,
+        error.message,
+        params.invoiceId
+      );
+      return { success: false, error: error.message };
+    }
+
+    await logEmail(
+      params.toEmail,
+      subject,
+      emailType,
+      'SENT',
+      params.userId,
+      data?.id,
+      undefined,
+      params.invoiceId
+    );
+    return { success: true, emailId: data?.id };
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+    await logEmail(
+      params.toEmail,
+      subject,
+      emailType,
+      'FAILED',
+      params.userId,
+      undefined,
+      errorMessage,
+      params.invoiceId
+    );
+    return { success: false, error: errorMessage };
+  }
 }
 
 export interface WithdrawalRequestPayload {

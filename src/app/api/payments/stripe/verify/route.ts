@@ -3,6 +3,7 @@ import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getCheckoutSession, isStripeConfigured } from '@/lib/stripe';
 import { fulfillPendingCoinPurchase } from '@/lib/fulfill-coin-purchase';
+import { onCoinPurchaseFulfilled } from '@/lib/invoices/on-coin-purchase';
 import { z } from 'zod';
 
 const verifySchema = z.object({
@@ -76,6 +77,7 @@ export async function POST(request: Request) {
       );
 
       if (result.completed) {
+        await onCoinPurchaseFulfilled(result.transactionId);
         return NextResponse.json({
           success: true,
           status: 'completed',
