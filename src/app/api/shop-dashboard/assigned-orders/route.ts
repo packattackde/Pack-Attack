@@ -34,6 +34,8 @@ export async function GET() {
     const orders = await prisma.order.findMany({
       where: whereClause,
       orderBy: { createdAt: 'desc' },
+      // Internal purchasing data (what we paid, to whom) stays out of customer / shop responses.
+      omit: { cardmarketResult: true, cardmarketLastError: true },
       include: {
         user: {
           select: {
@@ -42,7 +44,7 @@ export async function GET() {
             name: true,
           },
         },
-        items: true,
+        items: { omit: { cardmarketProductUrl: true } },
         assignedShop: {
           select: {
             id: true,

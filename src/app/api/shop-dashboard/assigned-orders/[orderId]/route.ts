@@ -28,6 +28,8 @@ export async function GET(
 
     const order = await prisma.order.findUnique({
       where: { id: orderId },
+      // Internal purchasing data (what we paid, to whom) stays out of customer / shop responses.
+      omit: { cardmarketResult: true, cardmarketLastError: true },
       include: {
         user: {
           select: {
@@ -36,7 +38,7 @@ export async function GET(
             name: true,
           },
         },
-        items: true,
+        items: { omit: { cardmarketProductUrl: true } },
         assignedShop: {
           select: {
             id: true,
@@ -140,6 +142,8 @@ export async function PATCH(
     const order = await prisma.order.update({
       where: { id: orderId },
       data: updateData,
+      // Internal purchasing data (what we paid, to whom) stays out of customer / shop responses.
+      omit: { cardmarketResult: true, cardmarketLastError: true },
       include: {
         user: {
           select: {
@@ -148,7 +152,7 @@ export async function PATCH(
             name: true,
           },
         },
-        items: true,
+        items: { omit: { cardmarketProductUrl: true } },
         assignedShop: {
           select: {
             id: true,

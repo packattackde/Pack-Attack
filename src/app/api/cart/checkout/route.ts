@@ -158,6 +158,13 @@ export async function POST(request: NextRequest) {
                 cardName: item.pull.card?.name || 'Unknown Card',
                 cardImage: item.pull.card?.imageUrlGatherer || null,
                 coinValue: item.pull.card ? Number(item.pull.card.coinValue) : 0,
+                // Keep the exact printing: the pull (and its link to the card) is removed below,
+                // and fulfillment must buy this version, not just any card with the same name.
+                sourceGame: item.pull.card?.sourceGame ?? null,
+                setName: item.pull.card?.setName || null,
+                setCode: item.pull.card?.setCode || null,
+                collectorNumber: item.pull.card?.collectorNumber || null,
+                rarity: item.pull.card?.rarity || null,
               })),
             },
           },

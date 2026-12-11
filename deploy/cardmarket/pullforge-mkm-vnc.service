@@ -1,0 +1,13 @@
+[Unit]
+Description=Pullforge Cardmarket: VNC for the virtual display (localhost only, reach it through an SSH tunnel)
+After=pullforge-mkm-display.service
+Requires=pullforge-mkm-display.service
+
+[Service]
+User=packattack
+ExecStart=/usr/bin/x11vnc -display :99 -localhost -forever -shared -rfbport 5900 -nopw -noxdamage -quiet
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

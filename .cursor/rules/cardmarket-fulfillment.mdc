@@ -1,18 +1,26 @@
 ---
-description: Cardmarket browser fulfillment — seller filters and checkout policy. Use when automating MKM cart prep or editing cardmarket-browser code.
+description: Cardmarket browser fulfillment — queue/worker, seller filters and checkout policy. Use when automating MKM cart prep or editing cardmarket-browser code.
 globs:
   - src/lib/cardmarket-browser/**
+  - src/lib/cardmarket-queue*.ts
   - scripts/cardmarket*.ts
   - docs/cardmarket*.md
   - src/app/api/admin/orders/**/cardmarket/**
+  - src/app/api/internal/cardmarket/**
 ---
 
 # Cardmarket fulfillment (Pullforge)
 
-- **No MKM API** — use Playwright + `.cardmarket/storage.json` (`npm run cardmarket:login`).
-- **Seller rules (defaults):** Germany only (`sellerCountry[7]`), ≥100 **Sales** on listing tooltip, cheapest match.
-- **Admin:** PENDING orders → **Send to Cardmarket** → `PROCESSING` + `fulfillmentChannel = CARDMARKET`. One Pullforge order per MKM cart checkout.
-- **Never checkout** unless `CARDMARKET_ALLOW_CHECKOUT=true` and user explicitly asked.
-- Env: `CARDMARKET_SELLER_COUNTRIES`, `CARDMARKET_MIN_SELLER_SALES`, `FULFILLMENT_NOTIFY_EMAIL`, optional `CARDMARKET_RUN_BROWSER=true` on dev machine only.
+- **Flow:** Admin **Send to Cardmarket** → order queued on the `Order` row → `scripts/cardmarket-worker.ts` (pm2 `cardmarket-worker` on the server, Chrome under systemd, see `deploy/cardmarket/`) fills the cart for **one order at a time** → admin pays on Cardmarket → **Mark paid** frees the cart for the next order. State logic: `src/lib/cardmarket-queue.ts`.
+- **Never checkout** unless `CARDMARKET_ALLOW_CHECKOUT=true` and the user explicitly asked to place an order. The worker only fills the cart.
+- **Security check / login:** never click, solve or evade Cardmarket's “Verify you are human” check, and add no stealth tricks. A person passes it through the remote view (`npm run cardmarket:remote-view`). Automatic sign-in may only use `CARDMARKET_BROWSER_USERNAME` / `CARDMARKET_BROWSER_PASSWORD` from the server `.env` — never commit or print them.
+- **Hands off while a cart is unpaid:** the worker does not touch the browser while an order is `ready` and not marked paid (someone may be checking out there).
+- **One tab only (hard rule):** all CDP automation uses a single Cardmarket tab via `acquireSingleCardmarketTab` / `browser-session.getPage()`. Never `context.newPage()`.
+- **No MKM API** — real Chrome over remote debugging (`CARDMARKET_CDP_URL`), not Playwright-launched Chromium.
+- **Exact printing:** order lines carry `sourceGame`, `setName`, `setCode`, `collectorNumber`. `product-match.ts` must fail with a clear reason rather than guess; admins can pin a line with `cardmarketProductUrl`.
+- **Seller rules (defaults, do not weaken without explicit user approval):** Germany only, ≥100 sales, Near Mint or better, English, cheapest match. Env: `CARDMARKET_SELLER_COUNTRIES`, `CARDMARKET_MIN_SELLER_SALES`, `CARDMARKET_MIN_CONDITION`, `CARDMARKET_LANGUAGES`.
+- **Failures are recorded:** every job ends in `cardmarketPreparedAt` + `cardmarketResult` or in `cardmarketLastError`; never leave an order silently queued.
+- **Internal data:** `Order.cardmarketResult` / `cardmarketLastError` and `OrderItem.cardmarketProductUrl` must not appear in customer or shop responses (`omit` them).
+- Notify: `FULFILLMENT_NOTIFY_EMAIL` (comma-separated) or all `ADMIN` users.
 
 See `docs/cardmarket-fulfillment-flow.md`.

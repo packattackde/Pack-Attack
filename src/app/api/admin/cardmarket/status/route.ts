@@ -1,35 +1,24 @@
 import { NextResponse } from 'next/server';
-import { getCurrentSession } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import {
-  isCardmarketBrowserConfigured,
-  loadCardmarketBrowserConfigFromEnv,
-} from '@/lib/cardmarket-browser';
+import { requireAdmin } from '@/lib/admin/require-admin';
+import { getCardmarketWorkerSnapshot } from '@/lib/cardmarket-queue';
 
+export const dynamic = 'force-dynamic';
+
+/** Kept for old callers; the orders page uses /api/admin/cardmarket/worker. */
 export async function GET() {
-  const session = await getCurrentSession();
-  if (!session?.user?.email) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const admin = await requireAdmin();
+  if (!admin.ok) return admin.response;
 
-  const admin = await prisma.user.findUnique({ where: { email: session.user.email } });
-  if (!admin || admin.role !== 'ADMIN') {
-    return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
-  }
-
-  const config = loadCardmarketBrowserConfigFromEnv();
-  const hasSession = isCardmarketBrowserConfigured(config);
-  const serverAutomation = config.allowServerAutomation && hasSession;
+  const worker = await getCardmarketWorkerSnapshot();
   const hasFulfillmentKey = Boolean(process.env.FULFILLMENT_SCRIPT_KEY?.trim());
-
   return NextResponse.json({
-    ready: hasFulfillmentKey,
-    serverAutomation,
-    hasSession,
+    ready: hasFulfillmentKey && worker.online && worker.loggedIn,
     hasFulfillmentKey,
-    useLocalBridge: !serverAutomation,
-    message: hasFulfillmentKey
-      ? 'Use Add to cart on this PC with npm run cardmarket:local-bridge running.'
-      : 'Set FULFILLMENT_SCRIPT_KEY on the server and in your PC .env.local, then run the local bridge.',
+    worker,
+    message: !hasFulfillmentKey
+      ? 'Set FULFILLMENT_SCRIPT_KEY in the server .env.'
+      : worker.online
+        ? (worker.message ?? 'Cardmarket worker is running.')
+        : 'Cardmarket worker is offline.',
   });
 }

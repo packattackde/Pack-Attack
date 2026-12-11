@@ -1,0 +1,429 @@
+#!/usr/bin/env tsx
+/**
+ * Cardmarket queue worker.
+ *
+ * Takes orders that an admin sent to the Cardmarket queue, fills the Cardmarket cart for one
+ * order at a time in a real Chrome (attached over remote debugging) and reports the outcome
+ * back to Pullforge. It never checks out — paying stays a manual step.
+ *
+ *   Server:  pm2 start ecosystem.cardmarket-worker.config.cjs   (Chrome runs under systemd, see deploy/cardmarket)
+ *   PC:      npm run cardmarket:worker                           (starts the agent Chrome itself)
+ *
+ * Needs FULFILLMENT_SCRIPT_KEY (same value as the app) and, on a PC, PULLFORGE_URL.
+ * Optional: CARDMARKET_BROWSER_USERNAME / CARDMARKET_BROWSER_PASSWORD for automatic sign-in.
+ *
+ * What it will not do: click or work around Cardmarket's security check, and touch the browser
+ * while a filled cart is waiting to be paid (someone may be checking out in that window).
+ */
+import dotenv from 'dotenv';
+import { existsSync, readFileSync } from 'fs';
+import { hostname } from 'os';
+import { resolve } from 'path';
+
+dotenv.config({ path: resolve(process.cwd(), '.env.local') });
+dotenv.config();
+
+import { loadCardmarketBrowserConfigFromEnv } from '../src/lib/cardmarket-browser/config';
+import {
+  CardmarketBrowserFulfillment,
+  CardmarketLoginRequiredError,
+} from '../src/lib/cardmarket-browser/fulfillment';
+import { CardmarketBrowserUnavailableError } from '../src/lib/cardmarket-browser/browser-session';
+import { CardmarketBotCheckError } from '../src/lib/cardmarket-browser/bot-guard';
+import {
+  preparePullforgeOrderInCardmarket,
+  type PullforgeOrderShipment,
+} from '../src/lib/cardmarket-browser/prepare-pullforge-order';
+import { ensureCdpChrome } from './cardmarket-ensure-cdp';
+
+const BASE = (process.env.PULLFORGE_URL?.trim() || 'https://pack-attack.de').replace(/\/$/, '');
+const KEY = process.env.FULFILLMENT_SCRIPT_KEY?.trim().replace(/\r/g, '') ?? '';
+const HOST = process.env.CARDMARKET_WORKER_NAME?.trim() || hostname();
+
+const POLL_MS = intEnv('CARDMARKET_WORKER_POLL_MS', 20_000);
+/** While everything is fine: reload Cardmarket this often to notice a lost login early. */
+const SESSION_RECHECK_MS = intEnv('CARDMARKET_WORKER_SESSION_RECHECK_MS', 30 * 60_000);
+const JOB_TIMEOUT_MS = intEnv('CARDMARKET_WORKER_JOB_TIMEOUT_MS', 8 * 60_000);
+/** While waiting for a person: open Cardmarket in an empty browser at most this often. */
+const BLANK_NAVIGATE_MS = 2 * 60_000;
+const FRESH_CHECK_MS = 2 * 60_000;
+/** On a PC the worker opens the agent Chrome itself; on the server systemd owns Chrome. */
+const START_CHROME =
+  process.platform === 'win32' && process.env.CARDMARKET_WORKER_START_CHROME !== 'false';
+const EXIT_ON_NEW_BUILD = process.env.CARDMARKET_WORKER_EXIT_ON_NEW_BUILD === 'true';
+const BUILD_ID_FILE = resolve(process.cwd(), '.next', 'BUILD_ID');
+
+type WorkerState = 'idle' | 'needs_login' | 'bot_check' | 'no_browser';
+type Session = { state: WorkerState; username: string | null; message: string | null };
+
+type Job = { orderId: string; claimedAt: string; shipment: PullforgeOrderShipment };
+type PollResponse = { job: Job | null; queued: number; blockedBy: { orderId: string } | null };
+
+// The worker's Chrome keeps its own profile; never overwrite its cookies from a saved file.
+const config = { ...loadCardmarketBrowserConfigFromEnv(), applyStoredSession: false };
+
+let session: Session | null = null;
+let lastActiveCheckAt = 0;
+let lastBlankNavigateAt = 0;
+let cartBlockedBy: string | null = null;
+/** One automatic sign-in attempt per logged-out episode (repeated failures can lock an account). */
+let autoLoginTried = false;
+const requeueCounts = new Map<string, number>();
+let currentJob: { job: Job; fulfillment: CardmarketBrowserFulfillment } | null = null;
+let stopping = false;
+const startBuildId = readBuildId();
+
+function intEnv(name: string, fallback: number): number {
+  const n = Number.parseInt(process.env[name] ?? '', 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function log(message: string): void {
+  console.log(`${new Date().toISOString()} [cardmarket-worker] ${message}`);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+function readBuildId(): string | null {
+  try {
+    return existsSync(BUILD_ID_FILE) ? readFileSync(BUILD_ID_FILE, 'utf8').trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${BASE}/api/internal/cardmarket/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-fulfillment-key': KEY },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Pullforge ${path} answered ${res.status} ${detail.slice(0, 200)}`);
+  }
+  return (await res.json()) as T;
+}
+
+async function heartbeat(claim: boolean): Promise<PollResponse> {
+  const s = session ?? { state: 'no_browser' as const, username: null, message: 'Starting…' };
+  const res = await post<PollResponse>('poll', {
+    state: s.state,
+    username: s.username,
+    message: s.message,
+    host: HOST,
+    claim,
+  });
+  cartBlockedBy = res.blockedBy?.orderId ?? null;
+  return res;
+}
+
+const SESSION_MESSAGES: Record<Exclude<WorkerState, 'idle'>, string> = {
+  needs_login: 'Not logged in to Cardmarket. Open the remote view and sign in.',
+  bot_check:
+    'Cardmarket shows its security check. Open the remote view and pass it by hand — the worker does not click it.',
+  no_browser: 'The Cardmarket Chrome is not reachable.',
+};
+
+/**
+ * Look at the Cardmarket browser.
+ * - active: load the Cardmarket start page and read the login state.
+ * - passive: only read the page that is open. An empty browser (about:blank) is sent to Cardmarket
+ *   now and then; a page a person may be using is never navigated away.
+ */
+async function inspectSession(mode: 'active' | 'passive'): Promise<Session> {
+  const fulfillment = new CardmarketBrowserFulfillment(config);
+  try {
+    let navigate = mode === 'active';
+    if (!navigate) {
+      const url = await fulfillment.currentUrl();
+      const emptyBrowser = /^(about:|chrome:|edge:)/i.test(url) || url === '';
+      if (emptyBrowser && Date.now() - lastBlankNavigateAt > BLANK_NAVIGATE_MS) {
+        navigate = true;
+      } else if (!/cardmarket\.com/i.test(url) && !emptyBrowser) {
+        // Some other site (e.g. a payment page): leave it alone and keep what we knew.
+        return (
+          session ?? {
+            state: 'needs_login',
+            username: null,
+            message: `The browser is on ${safeHost(url)}, not on Cardmarket.`,
+          }
+        );
+      }
+    }
+    if (navigate) lastBlankNavigateAt = Date.now();
+
+    const result = await fulfillment.checkSession({ navigate });
+    if (result.state === 'ok') {
+      return { state: 'idle', username: result.username, message: null };
+    }
+    return { state: result.state, username: null, message: SESSION_MESSAGES[result.state] };
+  } catch (error) {
+    if (error instanceof CardmarketBrowserUnavailableError) {
+      return { state: 'no_browser', username: null, message: error.message };
+    }
+    return {
+      state: 'no_browser',
+      username: null,
+      message: `Could not check the Cardmarket browser: ${errorMessage(error).slice(0, 300)}`,
+    };
+  } finally {
+    await fulfillment.close().catch(() => undefined);
+  }
+}
+
+function safeHost(url: string): string {
+  try {
+    return new URL(url).host || 'another page';
+  } catch {
+    return 'another page';
+  }
+}
+
+function hasLoginCredentials(): boolean {
+  return Boolean(
+    process.env.CARDMARKET_BROWSER_USERNAME?.trim() && process.env.CARDMARKET_BROWSER_PASSWORD?.trim()
+  );
+}
+
+/** Sign in with the account from the environment (once per logged-out episode). */
+async function tryAutoLogin(): Promise<Session> {
+  log('Not logged in — signing in with the configured Cardmarket account.');
+  const fulfillment = new CardmarketBrowserFulfillment(config);
+  try {
+    const ok = await fulfillment.loginWithEnvCredentials();
+    if (!ok) {
+      return {
+        state: 'needs_login',
+        username: null,
+        message:
+          'Automatic sign-in with the configured Cardmarket account did not work (wrong password, extra verification, or the login form changed). Sign in by hand in the remote view.',
+      };
+    }
+    const result = await fulfillment.checkSession({ navigate: false });
+    if (result.state === 'ok') {
+      log(`Signed in as ${result.username ?? '(unknown user)'}.`);
+      return { state: 'idle', username: result.username, message: null };
+    }
+    return { state: result.state, username: null, message: SESSION_MESSAGES[result.state] };
+  } catch (error) {
+    if (error instanceof CardmarketBotCheckError) {
+      return { state: 'bot_check', username: null, message: SESSION_MESSAGES.bot_check };
+    }
+    if (error instanceof CardmarketBrowserUnavailableError) {
+      return { state: 'no_browser', username: null, message: error.message };
+    }
+    return {
+      state: 'needs_login',
+      username: null,
+      message: `Automatic sign-in failed: ${errorMessage(error).slice(0, 300)}`,
+    };
+  } finally {
+    await fulfillment.close().catch(() => undefined);
+  }
+}
+
+class JobTimeoutError extends Error {}
+
+async function reportResult(body: Record<string, unknown>): Promise<void> {
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      await post('result', body);
+      return;
+    } catch (error) {
+      log(`Could not report the result (attempt ${attempt}/5): ${errorMessage(error)}`);
+      await sleep(attempt * 3000);
+    }
+  }
+  // Pullforge marks the claim as failed by itself after 20 minutes without a report.
+}
+
+async function runJob(job: Job): Promise<void> {
+  const items = job.shipment.items.length;
+  log(`Order ${job.orderId}: filling the cart (${items} item${items === 1 ? '' : 's'}).`);
+  const fulfillment = new CardmarketBrowserFulfillment(config);
+  currentJob = { job, fulfillment };
+  let timer: NodeJS.Timeout | undefined;
+  const ref = { orderId: job.orderId, claimedAt: job.claimedAt };
+  // Keep reporting while the job runs, otherwise the admin page would show the worker as offline.
+  const alive = setInterval(() => {
+    void post('poll', {
+      state: 'working',
+      username: session?.username ?? null,
+      message: `Filling the cart for order ${job.orderId}`,
+      host: HOST,
+      claim: false,
+    }).catch(() => undefined);
+  }, POLL_MS);
+
+  try {
+    const result = await Promise.race([
+      preparePullforgeOrderInCardmarket(fulfillment, job.shipment, { interactiveLogin: false }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new JobTimeoutError()), JOB_TIMEOUT_MS);
+      }),
+    ]);
+    requeueCounts.delete(job.orderId);
+    await reportResult({ ...ref, success: true, result });
+    log(
+      `Order ${job.orderId}: cart ready (${result.cart.itemCount} item(s), ${result.cart.totalLabel ?? 'total unknown'})` +
+        (result.warnings.length ? ` — ${result.warnings.length} warning(s)` : '')
+    );
+  } catch (error) {
+    if (stopping) return; // the shutdown handler already put the order back
+    const waitForPerson =
+      error instanceof CardmarketBotCheckError ||
+      error instanceof CardmarketLoginRequiredError ||
+      error instanceof CardmarketBrowserUnavailableError;
+
+    if (waitForPerson) {
+      const state: WorkerState =
+        error instanceof CardmarketBotCheckError
+          ? 'bot_check'
+          : error instanceof CardmarketLoginRequiredError
+            ? 'needs_login'
+            : 'no_browser';
+      session = { state, username: null, message: SESSION_MESSAGES[state] };
+      const seen = requeueCounts.get(job.orderId) ?? 0;
+      if (seen < 1) {
+        // Not the order's fault: keep it queued and wait until a person fixed the browser.
+        requeueCounts.set(job.orderId, seen + 1);
+        await reportResult({ ...ref, success: false, requeue: true });
+        log(`Order ${job.orderId}: paused (${state}); stays in the queue.`);
+      } else {
+        requeueCounts.delete(job.orderId);
+        await reportResult({
+          ...ref,
+          success: false,
+          error: `${errorMessage(error)} (This stopped the order twice in a row — check the Cardmarket browser, then click Retry.)`,
+        });
+        log(`Order ${job.orderId}: failed twice with ${state}.`);
+      }
+    } else {
+      const message =
+        error instanceof JobTimeoutError
+          ? `Filling the cart took longer than ${Math.round(JOB_TIMEOUT_MS / 60_000)} minutes and was stopped. ` +
+            'The Cardmarket cart may hold some of the items; it is emptied when the next order runs.'
+          : errorMessage(error);
+      await reportResult({ ...ref, success: false, error: message });
+      log(`Order ${job.orderId}: failed — ${message}`);
+    }
+  } finally {
+    clearInterval(alive);
+    if (timer) clearTimeout(timer);
+    await fulfillment.abort();
+    currentJob = null;
+    lastActiveCheckAt = Date.now();
+  }
+}
+
+async function tick(): Promise<void> {
+  if (cartBlockedBy) {
+    // A filled cart is waiting to be paid — someone may be checking out in this browser. Hands off.
+    const res = await heartbeat(false);
+    if (res.blockedBy) return;
+  }
+
+  const now = Date.now();
+  const recheckDue = session?.state === 'idle' && now - lastActiveCheckAt > SESSION_RECHECK_MS;
+  session = await inspectSession(recheckDue ? 'active' : 'passive');
+  if (recheckDue) lastActiveCheckAt = now;
+
+  if (session.state === 'no_browser' && START_CHROME) {
+    await ensureCdpChrome().catch((error) => log(errorMessage(error)));
+  }
+
+  let status = await heartbeat(false);
+  if (status.blockedBy) return;
+
+  if (session.state === 'needs_login' && hasLoginCredentials() && !autoLoginTried) {
+    autoLoginTried = true;
+    session = await tryAutoLogin();
+    status = await heartbeat(false);
+  }
+  if (session.state === 'idle') autoLoginTried = false;
+
+  if (session.state !== 'idle' || status.queued === 0 || status.blockedBy) return;
+
+  // Something is waiting: make sure the login is really still valid before taking the job.
+  if (Date.now() - lastActiveCheckAt > FRESH_CHECK_MS) {
+    session = await inspectSession('active');
+    lastActiveCheckAt = Date.now();
+    if (session.state !== 'idle') {
+      await heartbeat(false);
+      return;
+    }
+  }
+
+  const claimed = await heartbeat(true);
+  if (claimed.job) {
+    await runJob(claimed.job);
+  }
+}
+
+async function shutdown(signal: string): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  log(`${signal} received — stopping.`);
+  if (currentJob) {
+    const { job, fulfillment } = currentJob;
+    await fulfillment.abort();
+    await post('result', {
+      orderId: job.orderId,
+      claimedAt: job.claimedAt,
+      success: false,
+      requeue: true,
+    }).catch((error) => log(`Could not put order ${job.orderId} back: ${errorMessage(error)}`));
+    log(`Order ${job.orderId} was put back in the queue.`);
+  }
+  process.exit(0);
+}
+
+async function main(): Promise<void> {
+  if (!KEY) {
+    console.error('Missing FULFILLMENT_SCRIPT_KEY (same value as in the app .env).');
+    process.exit(1);
+  }
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+
+  log(
+    `Started on ${HOST}. Pullforge: ${BASE} · Chrome: ${config.cdpUrl} · rules: ${config.sellerRules.sellerCountries.join('/')}, ` +
+      `min ${config.sellerRules.minSellerSales} sales, condition ${config.sellerRules.minCondition ?? 'any'}+, ` +
+      `language ${config.sellerRules.languages?.join('/') || 'any'} · automatic sign-in: ${hasLoginCredentials() ? 'on' : 'off'}`
+  );
+  if (START_CHROME) {
+    await ensureCdpChrome().catch((error) => log(errorMessage(error)));
+  }
+
+  let lastLogged = '';
+  while (!stopping) {
+    try {
+      await tick();
+      const summary = cartBlockedBy
+        ? `waiting: cart of order ${cartBlockedBy} is not paid yet`
+        : `${session?.state ?? 'starting'}${session?.message ? ` — ${session.message}` : ''}`;
+      if (summary !== lastLogged) {
+        log(`Status: ${summary}`);
+        lastLogged = summary;
+      }
+    } catch (error) {
+      log(`Tick failed: ${errorMessage(error)}`);
+    }
+
+    if (EXIT_ON_NEW_BUILD && startBuildId && readBuildId() !== startBuildId && readBuildId()) {
+      log('A new app build was deployed — restarting to load the new code.');
+      process.exit(0);
+    }
+    await sleep(POLL_MS);
+  }
+}
+
+void main();

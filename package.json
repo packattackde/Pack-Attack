@@ -32,6 +32,10 @@
     "cardmarket:chrome-debug": "powershell -ExecutionPolicy Bypass -File ./scripts/cardmarket-chrome-debug.ps1",
     "cardmarket:local-bridge": "tsx scripts/cardmarket-local-bridge.ts",
     "cardmarket:agent": "powershell -ExecutionPolicy Bypass -File ./scripts/cardmarket-agent.ps1",
+    "cardmarket:fill": "tsx scripts/cardmarket-fill-order.ts",
+    "cardmarket:worker": "tsx scripts/cardmarket-worker.ts",
+    "cardmarket:remote-view": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/cardmarket-remote-view.ps1",
+    "cardmarket:probe": "tsx scripts/cardmarket-probe.ts",
     "cardmarket:mcp": "tsx scripts/cardmarket-mcp-server.ts"
   },
   "dependencies": {

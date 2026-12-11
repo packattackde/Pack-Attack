@@ -1,48 +1,132 @@
 # Pullforge → Cardmarket fulfillment flow
 
-## Intended workflow
+## How it works
 
-1. Customer completes a **Pullforge** order (shipping fields on `Order`).
-2. **Admin** opens [Order Management](/admin/orders), expands a **PENDING** order (not shop-assigned), clicks **Send to Cardmarket** → order becomes **Processing** with `fulfillmentChannel = CARDMARKET`.
-3. An **MCP agent** (optional) or **`CARDMARKET_RUN_BROWSER=true`** worker uses the saved Cardmarket browser session to:
-   - Find each card (German seller, ≥100 sales, cheapest match).
-   - Add lines to the **Cardmarket shopping cart**.
-   - Set **ship-to** on each seller block to the Pullforge customer address.
-   - **Does not pay** — checkout stays manual.
-4. **Admin** receives email + admin UI link with:
-   - Pullforge order id(s) covered by this cart
-   - [Cardmarket shopping cart](https://www.cardmarket.com/en/Magic/ShoppingCart) URL to finish payment
-5. Admin pays on Cardmarket; marks Pullforge order shipped when done.
+1. A customer completes a **Pullforge** order. Each order line stores the exact printing
+   (game, set, set code, collector number) copied from the card at checkout.
+2. An **admin** opens [Order Management](/admin/orders) and clicks **Send to Cardmarket** on a
+   pending order that is not assigned to a shop. The order is now *queued*.
+3. The **Cardmarket worker** (`scripts/cardmarket-worker.ts`) takes one queued order at a time and,
+   in a real Chrome that is logged in to Cardmarket:
+   - empties the cart,
+   - finds the product for each line in the right game catalogue and the right set
+     (see “Finding the printing”),
+   - adds the cheapest offer that satisfies the seller rules,
+   - sets the ship-to address,
+   - reports back what it put in the cart (product, seller, price, condition, language).
+   - **It never pays.**
+4. Admins get an email, and the order shows **Check cart & pay**. Open the cart (any browser
+   logged in to the same Cardmarket account), check it, pay on Cardmarket.
+5. Click **Mark paid**. Only then does the worker start the next queued order — there is one
+   Cardmarket account and one cart, and starting an order empties the cart.
 
-API: `POST /api/admin/orders/:id/cardmarket`
+If something goes wrong the order shows **Cardmarket failed** with the reason, and admins get an
+email. Fix the cause, click **Retry**.
 
-## One cart vs one order at a time
+| State   | Meaning | Buttons |
+|---------|---------|---------|
+| idle    | not sent | Send to Cardmarket |
+| queued  | waiting for the worker (or for the previous cart to be paid) | Cancel |
+| running | worker is filling the cart (a few minutes, stopped after 8) | – |
+| ready   | cart filled, not paid | Check cart & pay · Mark paid · Fill again |
+| error   | not filled, reason shown | Retry · Reset |
+| paid    | admin confirmed payment | Reset |
 
-Cardmarket’s cart is split **by seller**. Each seller section has **one** “Choose Shipping Address” for **all** items from that seller in the cart.
+Columns on `Order`: `cardmarketQueuedAt`, `cardmarketStartedAt`, `cardmarketPreparedAt`,
+`cardmarketPaidAt`, `cardmarketLastError`, `cardmarketResult`. Logic: `src/lib/cardmarket-queue.ts`.
 
-| Situation | One shared cart? |
-|-----------|------------------|
-| Two Pullforge orders, **different** MKM sellers, **different** customer addresses | **Yes** — set address per seller block |
-| Two Pullforge orders, **same** MKM seller, **different** customer addresses | **No** — checkout batch 1, empty cart, then batch 2 |
-| Two Pullforge orders, **same** customer address | **Yes** (even if same seller) |
-| Unknown sellers until cards are picked | **Plan after add**, or default **one Pullforge order per cart** |
+## Finding the printing
 
-**Recommended default:** `resetCart: true` → prepare **one Pullforge order** → email admin → human checkout → empty cart → next order. Safest and matches Cardmarket’s cart-abuse guidance.
+`src/lib/cardmarket-browser/product-match.ts` (unit-tested in `tests/cardmarket/product-match.test.ts`):
 
-**Optional batching:** After lines are added, run `planCartBatches()` (see `src/lib/cardmarket-browser/cart-batching.ts`) using chosen `sellerUsernames` per order. Only merge orders when no seller needs two addresses.
+- The game comes from the order line (`POKEMON` → `/Pokemon/`, …), not from the card name.
+- The search results are matched on card name **and** set name / set code; the collector number
+  decides between several versions in one set.
+- When it cannot decide (other sets only, several versions, old order line without a set) it
+  **fails with the list of what it saw** instead of buying the first hit.
+- An admin can paste the Cardmarket product address on the order line (expand the order →
+  Cardmarket → Printing per card). That link is then used as is.
 
-Checkout on Cardmarket typically settles **everything currently in the cart** for that session — treat each batch as “one admin checkout trip.”
+## Seller rules
 
-## MCP / env
+Defaults: seller in **Germany**, **≥ 100 sales**, condition **Near Mint or better**, language
+**English**, cheapest offer that fits. Do not weaken them without the owner's explicit approval.
 
-- Session: `npm run cardmarket:login`
-- Notify: `FULFILLMENT_NOTIFY_EMAIL` (comma-separated) or all `ADMIN` users in DB
-- Seller rules: `CARDMARKET_SELLER_COUNTRIES`, `CARDMARKET_MIN_SELLER_SALES`
+| Env | Default | |
+|-----|---------|-|
+| `CARDMARKET_SELLER_COUNTRIES` | `Germany` | comma-separated |
+| `CARDMARKET_MIN_SELLER_SALES` | `100` | |
+| `CARDMARKET_MIN_CONDITION` | `Near Mint` | `Mint` … `Poor`, or `any` |
+| `CARDMARKET_LANGUAGES` | `English` | comma-separated Cardmarket names, or `any` |
 
-## Not built yet (product)
+The rules are applied twice: as a filter on the product page and again on the offer row that is
+about to be bought. If a row does not show its condition or language, the result carries a warning
+(“check them in the cart”).
 
-- Automatic trigger on new Pullforge `Order` status
-- Card name → MKM product mapping (Scryfall set/number)
-- Persisting MKM cart batch id on Pullforge orders
+## Where the worker runs
 
-Those can be added once manual MCP runs are stable.
+### Server (default)
+
+- Chrome runs on the app server inside a virtual screen: systemd units in `deploy/cardmarket/`
+  (`pullforge-mkm-display`, `-wm`, `-chrome`, `-vnc`, `-novnc`). Everything listens on
+  `127.0.0.1` only. Chrome keeps its login in `/home/packattack/cardmarket-chrome-profile`.
+- The worker runs under pm2:
+  `sudo -u packattack pm2 start ecosystem.cardmarket-worker.config.cjs && sudo -u packattack pm2 save`.
+  It restarts itself after a deploy (new `.next/BUILD_ID`). Logs: `pm2 logs cardmarket-worker`.
+- Secrets live in the app `.env` only: `FULFILLMENT_SCRIPT_KEY`, and optionally
+  `CARDMARKET_BROWSER_USERNAME` / `CARDMARKET_BROWSER_PASSWORD` so the worker can sign in by
+  itself after a logout (one attempt per logout).
+- **Looking at that Chrome** (to sign in, or to pass Cardmarket's “Verify you are human” check):
+  on your PC run `npm run cardmarket:remote-view`. It opens an SSH tunnel and the remote view in
+  your browser. Keep exactly one tab open in that Chrome.
+- The worker never clicks or works around the security check. While it is shown — or while the
+  browser is logged out — the worker waits, the orders page says so, and admins get one email.
+
+### PC (fallback, if Cardmarket does not accept the server)
+
+- Stop the server worker (`pm2 stop cardmarket-worker`) — only one worker may run.
+- `.env.local`: `FULFILLMENT_SCRIPT_KEY` (same as the server) and `PULLFORGE_URL=https://pack-attack.de`.
+- Try it: `npm run cardmarket:worker` (opens the agent Chrome, profile `.cardmarket/chrome-mkm-profile`).
+- Start it automatically at Windows logon:
+  `powershell -ExecutionPolicy Bypass -File scripts\cardmarket-worker-autostart.ps1 -Install`
+  (`-Remove` to undo).
+
+## Shipping address
+
+- EU / UK / CH destinations: the customer address is set on the cart.
+- Other countries (Cardmarket cannot ship there): with `CARDMARKET_PROCUREMENT_NAME/_STREET/_ZIP/_CITY/_COUNTRY`
+  set, the cart ships to that warehouse address; without it the cart is filled, ship-to is left
+  alone and the order carries a warning.
+- `CARDMARKET_SHIP_MODE=manual` never sets the address.
+
+## One cart, one order
+
+Cardmarket's cart is split by seller, with one shipping address per seller block, and a checkout
+settles everything in the cart. The worker therefore handles **one Pullforge order per cart** and
+waits for **Mark paid** before the next. All lines of an order must be the same game.
+
+## API
+
+| | |
+|-|-|
+| `POST /api/admin/orders/:id/cardmarket` | queue / retry / fill again (admin) |
+| `GET /api/admin/orders/:id/cardmarket` | state, error, result (admin) |
+| `DELETE /api/admin/orders/:id/cardmarket` | take the order out of the flow (admin) |
+| `POST /api/admin/orders/:id/cardmarket/paid` | mark the filled cart as paid (admin) |
+| `POST /api/admin/orders/:id/cardmarket/product-url` | pin a line to a product page (admin) |
+| `GET /api/admin/cardmarket/worker` | worker status, queue length, what blocks the cart (admin) |
+| `POST /api/internal/cardmarket/poll` | worker heartbeat + job hand-out (`x-fulfillment-key`) |
+| `POST /api/internal/cardmarket/result` | worker reports the outcome (`x-fulfillment-key`) |
+
+## Tools
+
+- `npm run test:cardmarket:unit` — matching, seller rules, ship-to, batching.
+- `npm run cardmarket:probe -- <url> [search|product|none] [screenshot.png]` — read-only look at
+  a Cardmarket page through the attached Chrome (what links / rows / filters the code sees).
+  Use it after Cardmarket changes its pages.
+
+## Superseded
+
+The Chrome extension (`extensions/pullforge-cardmarket`) and the local bridge
+(`npm run cardmarket:local-bridge`, `npm run cardmarket:agent`) are no longer used by the admin
+page. The extension can be removed from Chrome.

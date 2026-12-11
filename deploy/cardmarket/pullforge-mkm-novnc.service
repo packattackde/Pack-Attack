@@ -1,0 +1,13 @@
+[Unit]
+Description=Pullforge Cardmarket: browser-based remote view (noVNC on 127.0.0.1:6080 only)
+After=pullforge-mkm-vnc.service
+Requires=pullforge-mkm-vnc.service
+
+[Service]
+User=packattack
+ExecStart=/usr/bin/websockify --web /usr/share/novnc 127.0.0.1:6080 127.0.0.1:5900
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

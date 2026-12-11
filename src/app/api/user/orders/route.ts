@@ -41,8 +41,10 @@ export async function GET(request: NextRequest) {
     const [orders, total] = await Promise.all([
       prisma.order.findMany({
         where,
+        // Internal purchasing data (what we paid, to whom) stays out of customer / shop responses.
+        omit: { cardmarketResult: true, cardmarketLastError: true },
         include: {
-          items: true,
+          items: { omit: { cardmarketProductUrl: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,

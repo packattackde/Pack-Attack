@@ -1,9 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { runCardmarketAutomation } from '@/lib/cardmarket-automation-client';
+import { cardmarketQueueState, type CardmarketResult } from '@/lib/cardmarket-queue-state';
+import {
+  CardmarketOrderDetails,
+  CardmarketRowActions,
+  CardmarketWorkerCard,
+  type CardmarketAction,
+  type CardmarketWorker,
+} from './CardmarketPanels';
 import {
   Package,
   Truck,
@@ -21,16 +28,19 @@ import {
   Link2,
   Save,
   ShoppingCart,
-  ExternalLink,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { useTranslations } from 'next-intl';
 
 type OrderItem = {
   id: string;
   cardName: string;
   cardImage: string | null;
   coinValue: number;
+  sourceGame: string | null;
+  setName: string | null;
+  setCode: string | null;
+  collectorNumber: string | null;
+  cardmarketProductUrl: string | null;
 };
 
 type Shop = {
@@ -64,8 +74,11 @@ type Order = {
   assignedShop: Shop | null;
   fulfillmentChannel: 'SHOP' | 'CARDMARKET' | null;
   cardmarketQueuedAt: string | null;
+  cardmarketStartedAt: string | null;
   cardmarketPreparedAt: string | null;
+  cardmarketPaidAt: string | null;
   cardmarketLastError: string | null;
+  cardmarketResult: CardmarketResult | null;
   createdAt: string;
   user: {
     id: string;
@@ -90,41 +103,165 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
-  const [cardmarketSending, setCardmarketSending] = useState<string | null>(null);
-  const CARDMARKET_CART_URL = 'https://www.cardmarket.com/en/Magic/ShoppingCart';
+  const [cardmarketBusy, setCardmarketBusy] = useState<string | null>(null);
+  const [worker, setWorker] = useState<CardmarketWorker | null>(null);
 
-  const handleAutomateCardmarket = async (orderId: string) => {
-    setCardmarketSending(orderId);
-    const result = await runCardmarketAutomation(orderId);
-    if (result.success) {
-      if (result.cartUrl) {
-        window.open(result.cartUrl, '_blank', 'noopener,noreferrer');
-        addToast({ title: 'Cart filled', description: 'Finish payment on Cardmarket.' });
-      } else {
-        addToast({
-          title: 'Automating order',
-          description:
-            result.message ??
-            'Watch the localhost tab. Agent must run: npm run cardmarket:agent',
-        });
-      }
-      router.refresh();
-    } else {
-      addToast({
-        title: 'Automation failed',
-        description: result.error ?? 'Failed',
-        variant: 'destructive',
-      });
+  const loadWorker = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/cardmarket/worker', { cache: 'no-store' });
+      if (res.ok) setWorker((await res.json()) as CardmarketWorker);
+    } catch {
+      /* keep the last known state; the next round tries again */
     }
-    setCardmarketSending(null);
+  }, []);
+
+  /** Re-read the Cardmarket state of one order and merge it into the list. */
+  const refreshCardmarketOrder = useCallback(async (orderId: string) => {
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/cardmarket`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status: data.status,
+                fulfillmentChannel: data.fulfillmentChannel,
+                cardmarketQueuedAt: data.cardmarketQueuedAt,
+                cardmarketStartedAt: data.cardmarketStartedAt,
+                cardmarketPreparedAt: data.cardmarketPreparedAt,
+                cardmarketPaidAt: data.cardmarketPaidAt,
+                cardmarketLastError: data.error,
+                cardmarketResult: data.result,
+              }
+            : o
+        )
+      );
+    } catch {
+      /* next round */
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWorker();
+    const timer = window.setInterval(() => void loadWorker(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [loadWorker]);
+
+  // While orders are queued or being filled, follow them without a page reload.
+  const activeCardmarketIds = orders
+    .filter((o) => ['queued', 'running'].includes(cardmarketQueueState(o)))
+    .map((o) => o.id);
+  const activeIdsKey = activeCardmarketIds.join(',');
+  const activeIdsRef = useRef<string[]>([]);
+  useEffect(() => {
+    activeIdsRef.current = activeIdsKey ? activeIdsKey.split(',') : [];
+  }, [activeIdsKey]);
+  useEffect(() => {
+    if (!activeIdsKey) return;
+    const timer = window.setInterval(() => {
+      for (const id of activeIdsRef.current) void refreshCardmarketOrder(id);
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [activeIdsKey, refreshCardmarketOrder]);
+
+  const handleCardmarketAction = async (order: Order, action: CardmarketAction) => {
+    const state = cardmarketQueueState(order);
+    if (action === 'send' && state === 'ready') {
+      if (!window.confirm('Empty the Cardmarket cart and fill it again for this order?')) return;
+    }
+    if (action === 'reset' && state === 'ready') {
+      if (
+        !window.confirm(
+          'Take this order out of the Cardmarket flow? The filled cart stays on Cardmarket until the next order runs — empty it yourself if you do not want to buy it.'
+        )
+      ) {
+        return;
+      }
+    }
+    if (action === 'paid') {
+      if (!window.confirm('Did you pay this cart on Cardmarket? The worker will start the next queued order and empty the cart for it.')) {
+        return;
+      }
+    }
+
+    setCardmarketBusy(order.id);
+    try {
+      const base = `/api/admin/orders/${order.id}/cardmarket`;
+      const res =
+        action === 'send'
+          ? await fetch(base, { method: 'POST' })
+          : action === 'paid'
+            ? await fetch(`${base}/paid`, { method: 'POST' })
+            : await fetch(base, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast({
+          title: 'Cardmarket',
+          description: data.error || 'Request failed',
+          variant: 'destructive',
+        });
+        return;
+      }
+      addToast({
+        title: 'Cardmarket',
+        description:
+          action === 'send'
+            ? data.blockedBy
+              ? 'Queued. It starts once the cart that is waiting for payment is marked paid.'
+              : 'Queued — the worker fills the cart in the next minutes. You get an email when it is ready.'
+            : action === 'paid'
+              ? 'Marked as paid.'
+              : 'Cardmarket state reset.',
+      });
+      await Promise.all([refreshCardmarketOrder(order.id), loadWorker()]);
+    } catch {
+      addToast({ title: 'Cardmarket', description: 'Request failed', variant: 'destructive' });
+    } finally {
+      setCardmarketBusy(null);
+    }
   };
 
-  const cardmarketQueueCount = orders.filter(
-    (o) => o.fulfillmentChannel === 'CARDMARKET' && o.status === 'PROCESSING'
-  ).length;
-  const cardmarketPendingCount = orders.filter(
-    (o) => o.status === 'PENDING' && !o.assignedShopId
-  ).length;
+  const handleSaveProductUrl = async (orderId: string, itemId: string, productUrl: string) => {
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/cardmarket/product-url`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId, productUrl: productUrl.trim() || null }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast({
+          title: 'Cardmarket',
+          description: data.error || 'Could not save the product link',
+          variant: 'destructive',
+        });
+        return false;
+      }
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                items: o.items.map((i) =>
+                  i.id === itemId ? { ...i, cardmarketProductUrl: data.cardmarketProductUrl } : i
+                ),
+              }
+            : o
+        )
+      );
+      addToast({
+        title: 'Cardmarket',
+        description: data.cardmarketProductUrl ? 'Product link saved.' : 'Product link removed.',
+      });
+      return true;
+    } catch {
+      addToast({ title: 'Cardmarket', description: 'Could not save the product link', variant: 'destructive' });
+      return false;
+    }
+  };
+
   const [trackingInputs, setTrackingInputs] = useState<Record<string, { number: string; url: string }>>({});
 
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
@@ -251,9 +388,7 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
     filterStatus === 'ALL'
       ? orders
       : filterStatus === 'CARDMARKET'
-        ? orders.filter(
-            (o) => o.fulfillmentChannel === 'CARDMARKET' && o.status === 'PROCESSING'
-          )
+        ? orders.filter((o) => o.fulfillmentChannel === 'CARDMARKET')
         : orders.filter((o) => o.status === filterStatus);
 
   const orderStats = {
@@ -266,44 +401,8 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
 
   return (
     <div className="space-y-6">
-      {/* Cardmarket — visible workflow (not buried in expand) */}
-      <div className="rounded-2xl border-2 border-sky-500/40 bg-gradient-to-br from-sky-950/80 to-[#100d22] p-5 shadow-lg">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <ShoppingCart className="w-5 h-5 text-sky-400" />
-              Cardmarket warehouse
-            </h2>
-            <p className="mt-2 text-sm text-[#c4c4e0]">
-              <strong className="text-sky-300">Automate Cardmarket order</strong> fills cart + customer address
-              via your PC. One-time: load Chrome extension in{' '}
-              <code className="text-sky-200">extensions/pullforge-cardmarket</code>, run{' '}
-              <code className="text-sky-200">npm run cardmarket:agent</code>, log into MKM in that Chrome.
-            </p>
-            <p className="mt-3 text-xs text-[#8888aa]">
-              {cardmarketPendingCount} pending (unassigned) · {cardmarketQueueCount} in Cardmarket queue
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <a
-              href={CARDMARKET_CART_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold"
-            >
-              <ExternalLink className="w-4 h-4" />
-              Open MKM cart
-            </a>
-            <button
-              type="button"
-              onClick={() => setFilterStatus('CARDMARKET')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1e1e55] border border-sky-500/30 text-sky-200 text-sm font-medium hover:bg-white/5"
-            >
-              Show queue ({cardmarketQueueCount})
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* Cardmarket — worker status + how the flow works */}
+      <CardmarketWorkerCard worker={worker} onShowQueue={() => setFilterStatus('CARDMARKET')} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -364,7 +463,11 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
             const isExpanded = expandedOrder === order.id;
 
             return (
-              <div key={order.id} className="bg-[#1e1e55] border border-[rgba(255,255,255,0.15)] shadow-lg rounded-xl overflow-hidden">
+              <div
+                key={order.id}
+                data-pullforge-order-id={order.id}
+                className="bg-[#1e1e55] border border-[rgba(255,255,255,0.15)] shadow-lg rounded-xl overflow-hidden"
+              >
                 {/* Order Header */}
                 <div className="p-4">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -420,37 +523,12 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
                       className="flex flex-wrap items-center gap-2 border-t border-[rgba(255,255,255,0.06)] pt-3 lg:border-t-0 lg:pt-0"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {order.fulfillmentChannel === 'CARDMARKET' &&
-                      order.status === 'PROCESSING' &&
-                      order.cardmarketPreparedAt ? (
-                        <a
-                          href={CARDMARKET_CART_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                          Checkout on MKM
-                        </a>
-                      ) : !order.assignedShopId &&
-                        (order.status === 'PENDING' ||
-                          (order.status === 'PROCESSING' &&
-                            order.fulfillmentChannel === 'CARDMARKET' &&
-                            !order.cardmarketPreparedAt)) ? (
-                        <button
-                          type="button"
-                          disabled={cardmarketSending === order.id || order.items.length === 0}
-                          onClick={() => void handleAutomateCardmarket(order.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-50"
-                        >
-                          <ShoppingCart className="w-4 h-4" />
-                          {cardmarketSending === order.id
-                            ? 'Automating…'
-                            : 'Automate Cardmarket order'}
-                        </button>
-                      ) : order.assignedShopId ? (
-                        <span className="text-xs text-[#8888aa] px-2">Shop assigned — unassign for MKM</span>
-                      ) : null}
+                      <CardmarketRowActions
+                        order={order}
+                        worker={worker}
+                        busy={cardmarketBusy === order.id}
+                        onAction={(action) => void handleCardmarketAction(order, action)}
+                      />
                     </div>
                   </div>
                 </div>
@@ -512,16 +590,15 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
                       </div>
                     </div>
 
-                    {order.fulfillmentChannel === 'CARDMARKET' && (
-                      <div className="bg-sky-950/30 border border-sky-500/30 rounded-xl p-3 text-sm text-[#8888aa]">
-                        Cardmarket queue
-                        {order.cardmarketQueuedAt && (
-                          <span> · since {new Date(order.cardmarketQueuedAt).toLocaleString('de-DE')}</span>
-                        )}
-                        {order.cardmarketLastError && (
-                          <p className="text-red-400 mt-1">{order.cardmarketLastError}</p>
-                        )}
-                      </div>
+                    {(order.status === 'PENDING' ||
+                      order.status === 'PROCESSING' ||
+                      cardmarketQueueState(order) !== 'idle') && (
+                      <CardmarketOrderDetails
+                        order={order}
+                        busy={cardmarketBusy === order.id}
+                        onAction={(action) => void handleCardmarketAction(order, action)}
+                        onSaveProductUrl={(itemId, url) => handleSaveProductUrl(order.id, itemId, url)}
+                      />
                     )}
 
                     {/* Shop Assignment */}

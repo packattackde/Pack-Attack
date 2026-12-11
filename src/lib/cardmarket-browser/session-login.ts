@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync, chmodSync } from 'fs';
 import { dirname } from 'path';
 import { chromium } from 'playwright';
 import type { CardmarketBrowserConfig } from './config';
+import { CARDMARKET_LOGIN_URL, isCardmarketLoggedIn } from './login-state';
 
 /** Create storage.json from server env when missing (no manual upload). */
 export async function ensureCardmarketStorageState(
@@ -26,7 +27,7 @@ export async function ensureCardmarketStorageState(
   const page = await context.newPage();
 
   try {
-    await page.goto('https://www.cardmarket.com/en/Account/Login', {
+    await page.goto(CARDMARKET_LOGIN_URL, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -46,11 +47,7 @@ export async function ensureCardmarketStorageState(
     await page.waitForTimeout(2500);
     await page.goto(config.gameBasePath, { waitUntil: 'domcontentloaded' });
 
-    const loggedIn = await page
-      .getByRole('button', { name: 'Log out' })
-      .isVisible()
-      .catch(() => false);
-    if (!loggedIn) {
+    if (!(await isCardmarketLoggedIn(page))) {
       throw new Error(
         'Cardmarket login failed (check CARDMARKET_BROWSER_USERNAME / PASSWORD on server).'
       );

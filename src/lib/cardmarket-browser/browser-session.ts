@@ -1,5 +1,20 @@
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import type { CardmarketBrowserConfig } from './config';
+import {
+  acquireSingleCardmarketTab,
+  closeAllTabsExcept,
+  installSingleTabGuard,
+} from './single-tab';
+import { applyStorageStateFile } from './apply-storage-state';
+import { syncCardmarketSessionFromServer } from './fetch-server-session';
+
+/** Chrome is not running / not reachable over remote debugging. */
+export class CardmarketBrowserUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CardmarketBrowserUnavailableError';
+  }
+}
 
 /**
  * Uses your real Chrome (remote debugging) — not Playwright-launched Chromium.
@@ -7,38 +22,87 @@ import type { CardmarketBrowserConfig } from './config';
  */
 export class CardmarketBrowserSession {
   private browser: Browser | null = null;
+  private activePage: Page | null = null;
+  private tabGuardInstalled = false;
+  private storageApplied = false;
+  private aborted = false;
 
   constructor(private readonly config: CardmarketBrowserConfig) {}
 
+  private ensureTabGuard(context: BrowserContext): void {
+    if (this.tabGuardInstalled) return;
+    installSingleTabGuard(context, () => this.activePage);
+    this.tabGuardInstalled = true;
+  }
+
+  /**
+   * Stop for good: disconnect and refuse every further page access. Used when a job is cut off
+   * (timeout / shutdown) so that steps still in flight cannot reconnect and keep clicking.
+   */
+  async abort(): Promise<void> {
+    this.aborted = true;
+    await this.close().catch(() => undefined);
+  }
+
   async getPage(): Promise<Page> {
+    if (this.aborted) {
+      throw new Error('Cardmarket job was aborted.');
+    }
     if (!this.browser) {
       const cdpUrl = this.config.cdpUrl;
       try {
         this.browser = await chromium.connectOverCDP(cdpUrl, { timeout: 8000 });
       } catch {
-        throw new Error(
-          'Cannot connect to Chrome. Run: npm run cardmarket:chrome-debug — log into Cardmarket in that Chrome window, then retry auto-fill.'
+        throw new CardmarketBrowserUnavailableError(
+          `Cannot connect to the Cardmarket Chrome at ${cdpUrl}. On the server: systemctl status pullforge-mkm-chrome. ` +
+            'On a PC: npm run cardmarket:agent.'
         );
       }
-
-      const context = this.browser.contexts()[0];
-      if (!context) {
-        throw new Error('Chrome has no browser context. Restart npm run cardmarket:chrome-debug.');
-      }
-
-      const mkmPage = context.pages().find((p) => p.url().includes('cardmarket.com'));
-      if (mkmPage) return mkmPage;
-
-      const page = await context.newPage();
-      await page.goto('https://www.cardmarket.com/en/', { waitUntil: 'domcontentloaded' });
-      return page;
     }
 
     const context = this.browser.contexts()[0];
-    if (!context) throw new Error('Chrome disconnected.');
-    const pages = context.pages();
-    if (pages.length > 0) return pages[0]!;
-    return context.newPage();
+    if (!context) {
+      throw new CardmarketBrowserUnavailableError(
+        'The Cardmarket Chrome has no browser context. Restart it (server: systemctl restart pullforge-mkm-chrome; PC: npm run cardmarket:agent).'
+      );
+    }
+
+    this.ensureTabGuard(context);
+
+    if (!this.storageApplied) {
+      if (this.config.applyStoredSession) {
+        await syncCardmarketSessionFromServer(this.config).catch(() => false);
+        await applyStorageStateFile(context, this.config.storageStatePath);
+      }
+      this.storageApplied = true;
+    }
+
+    if (this.activePage && !this.activePage.isClosed()) {
+      await closeAllTabsExcept(context, this.activePage);
+      return this.activePage;
+    }
+
+    this.activePage = await acquireSingleCardmarketTab(context);
+    await closeAllTabsExcept(context, this.activePage);
+    return this.activePage;
+  }
+
+  async getContext(): Promise<BrowserContext> {
+    await this.getPage();
+    const context = this.browser?.contexts()[0];
+    if (!context) {
+      throw new Error('Chrome has no browser context. Restart npm run cardmarket:agent.');
+    }
+    return context;
+  }
+
+  /** Re-scan Chrome tabs (e.g. after manual login in another tab). */
+  clearActivePage(): void {
+    this.activePage = null;
+  }
+
+  pinActivePage(page: Page): void {
+    this.activePage = page;
   }
 
   /** Disconnect Playwright from Chrome; does not quit the user’s browser. */
@@ -46,6 +110,8 @@ export class CardmarketBrowserSession {
     if (this.browser) {
       await this.browser.close();
       this.browser = null;
+      this.activePage = null;
+      this.tabGuardInstalled = false;
     }
   }
 }

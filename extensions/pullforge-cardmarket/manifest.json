@@ -4,10 +4,32 @@
   "version": "1.0.0",
   "description": "Fills Cardmarket cart from pack-attack.de admin (uses local agent + your Chrome).",
   "permissions": ["storage"],
-  "host_permissions": ["http://127.0.0.1:3847/*", "http://localhost:3847/*"],
+  "host_permissions": [
+    "http://127.0.0.1:3847/*",
+    "http://localhost:3847/*",
+    "https://pack-attack.de/*",
+    "https://*.pack-attack.de/*"
+  ],
   "externally_connectable": {
-    "matches": ["https://pack-attack.de/*", "https://*.pack-attack.de/*"]
+    "matches": [
+      "https://pack-attack.de/*",
+      "https://*.pack-attack.de/*",
+      "http://localhost:*/*",
+      "http://127.0.0.1:*/*"
+    ]
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pack-attack.de/*",
+        "https://*.pack-attack.de/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "background": {
     "service_worker": "background.js"
   },

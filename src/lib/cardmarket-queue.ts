@@ -1,0 +1,182 @@
+/**
+ * Cardmarket fulfillment queue, stored on the Order row.
+ *
+ *   admin "Send to Cardmarket" → queued → worker claims → running → ready (cart filled, unpaid)
+ *                                                               ↘ error (reason stored on the order)
+ *   admin pays on Cardmarket, clicks "Mark paid" → paid (cart is free for the next order)
+ *
+ * There is one Cardmarket account and therefore one cart: while an order is `ready` and unpaid,
+ * the worker does not start another one, because starting means emptying the cart.
+ */
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { cardmarketShoppingCartUrl } from '@/lib/cardmarket-browser/links';
+import { assertSingleCardmarketGameForLines } from '@/lib/cardmarket-browser/cardmarket-game';
+
+export { cardmarketQueueState, type CardmarketQueueState } from '@/lib/cardmarket-queue-state';
+
+/** A claim older than this is a worker that died mid-job (a job itself is cut off after 8 minutes). */
+export const CARDMARKET_STALE_CLAIM_MS = 20 * 60_000;
+/** The worker reports every ~20 s; after this long without a report it counts as offline. */
+export const CARDMARKET_WORKER_OFFLINE_MS = 90_000;
+
+/** Order whose filled, unpaid cart occupies the Cardmarket account. */
+const CART_BLOCKER_WHERE: Prisma.OrderWhereInput = {
+  status: 'PROCESSING',
+  fulfillmentChannel: 'CARDMARKET',
+  cardmarketPreparedAt: { not: null },
+  cardmarketPaidAt: null,
+};
+
+const WAITING_WHERE: Prisma.OrderWhereInput = {
+  status: { in: ['PENDING', 'PROCESSING'] },
+  assignedShopId: null,
+  cardmarketQueuedAt: { not: null },
+  cardmarketStartedAt: null,
+  cardmarketPreparedAt: null,
+  cardmarketPaidAt: null,
+  cardmarketLastError: null,
+};
+
+export async function findCardmarketCartBlocker(excludeOrderId?: string) {
+  return prisma.order.findFirst({
+    where: excludeOrderId ? { ...CART_BLOCKER_WHERE, id: { not: excludeOrderId } } : CART_BLOCKER_WHERE,
+    orderBy: { cardmarketPreparedAt: 'asc' },
+    select: { id: true, shippingName: true, cardmarketPreparedAt: true },
+  });
+}
+
+export async function countQueuedCardmarketOrders(): Promise<number> {
+  return prisma.order.count({ where: WAITING_WHERE });
+}
+
+/** A claimed job whose worker went away: record that on the order instead of silently re-running it. */
+export async function failStaleCardmarketClaims(now = new Date()): Promise<number> {
+  const res = await prisma.order.updateMany({
+    where: {
+      cardmarketStartedAt: { lt: new Date(now.getTime() - CARDMARKET_STALE_CLAIM_MS) },
+      cardmarketPreparedAt: null,
+      cardmarketLastError: null,
+    },
+    data: {
+      cardmarketStartedAt: null,
+      cardmarketLastError:
+        'The worker stopped while filling the cart and never reported back. Check the Cardmarket cart, then click Retry.',
+    },
+  });
+  return res.count;
+}
+
+export type CardmarketJob = {
+  orderId: string;
+  /** Identifies this claim; the result must send it back so a reset/re-queued order is not overwritten. */
+  claimedAt: string;
+  shipment: {
+    orderId: string;
+    shipping: { name: string; street: string; city: string; zip: string; country: string };
+    items: Array<{
+      itemId: string;
+      cardName: string;
+      sourceGame: string | null;
+      setName: string | null;
+      setCode: string | null;
+      collectorNumber: string | null;
+      cardmarketProductUrl: string | null;
+    }>;
+  };
+};
+
+/**
+ * Hand the oldest waiting order to the worker. Returns null when nothing is waiting or the cart
+ * is occupied by an unpaid order.
+ */
+export async function claimNextCardmarketJob(now = new Date()): Promise<CardmarketJob | null> {
+  if (await findCardmarketCartBlocker()) return null;
+
+  const running = await prisma.order.findFirst({
+    where: {
+      cardmarketStartedAt: { not: null },
+      cardmarketPreparedAt: null,
+      cardmarketLastError: null,
+    },
+    select: { id: true },
+  });
+  if (running) return null;
+
+  const next = await prisma.order.findFirst({
+    where: WAITING_WHERE,
+    orderBy: { cardmarketQueuedAt: 'asc' },
+    include: { items: { orderBy: { createdAt: 'asc' } } },
+  });
+  if (!next) return null;
+
+  const claimed = await prisma.order.updateMany({
+    where: { ...WAITING_WHERE, id: next.id },
+    data: { cardmarketStartedAt: now },
+  });
+  if (claimed.count !== 1) return null;
+
+  return {
+    orderId: next.id,
+    claimedAt: now.toISOString(),
+    shipment: {
+      orderId: next.id,
+      shipping: {
+        name: next.shippingName,
+        street: next.shippingAddress,
+        city: next.shippingCity,
+        zip: next.shippingZip,
+        country: next.shippingCountry,
+      },
+      items: next.items.map((i) => ({
+        itemId: i.id,
+        cardName: i.cardName,
+        sourceGame: i.sourceGame,
+        setName: i.setName,
+        setCode: i.setCode,
+        collectorNumber: i.collectorNumber,
+        cardmarketProductUrl: i.cardmarketProductUrl,
+      })),
+    },
+  };
+}
+
+/** Cart URL for an order (the game segment only decides which Cardmarket section opens). */
+export function cardmarketCartUrlForItems(
+  items: Array<{ cardName: string; sourceGame?: string | null; cardmarketProductUrl?: string | null }>
+): string {
+  try {
+    return cardmarketShoppingCartUrl({ game: assertSingleCardmarketGameForLines(items) });
+  } catch {
+    return cardmarketShoppingCartUrl();
+  }
+}
+
+export async function getCardmarketWorkerSnapshot(now = new Date()) {
+  const [status, blocker, queued] = await Promise.all([
+    prisma.cardmarketWorkerStatus.findUnique({ where: { id: 'default' } }),
+    findCardmarketCartBlocker(),
+    countQueuedCardmarketOrders(),
+  ]);
+  const online =
+    !!status && now.getTime() - status.lastSeenAt.getTime() < CARDMARKET_WORKER_OFFLINE_MS;
+  return {
+    online,
+    state: status?.state ?? null,
+    message: status?.message ?? null,
+    host: status?.host ?? null,
+    loggedIn: online && !!status?.loggedIn,
+    username: status?.username ?? null,
+    lastSeenAt: status?.lastSeenAt.toISOString() ?? null,
+    queued,
+    blockedBy: blocker
+      ? {
+          orderId: blocker.id,
+          shippingName: blocker.shippingName,
+          preparedAt: blocker.cardmarketPreparedAt?.toISOString() ?? null,
+        }
+      : null,
+  };
+}
+
+export type CardmarketWorkerSnapshot = Awaited<ReturnType<typeof getCardmarketWorkerSnapshot>>;

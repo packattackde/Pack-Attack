@@ -1,13 +1,17 @@
 #!/usr/bin/env tsx
 /**
- * One-time (or when session expires): log in to Cardmarket in a real browser window,
- * then save cookies to .cardmarket/storage.json for Playwright automation.
+ * Save Cardmarket cookies from the same Chrome profile used for auto-fill (CDP :9222).
+ * Run while npm run cardmarket:agent is running, or this script will start Chrome for you.
  */
 import { mkdirSync } from 'fs';
 import { dirname, resolve } from 'path';
 import readline from 'readline';
 import { chromium } from 'playwright';
 import { loadCardmarketBrowserConfigFromEnv } from '../src/lib/cardmarket-browser';
+import { CARDMARKET_LOGIN_URL, isCardmarketLoggedIn } from '../src/lib/cardmarket-browser/login-state';
+import { acquireSingleCardmarketTab, gotoOnSingleTab } from '../src/lib/cardmarket-browser/single-tab';
+import { persistCardmarketStorageState } from '../src/lib/cardmarket-browser/persist-session';
+import { ensureCdpChrome } from './cardmarket-ensure-cdp';
 
 async function waitForEnter(prompt: string): Promise<void> {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -23,23 +27,32 @@ async function main() {
   const config = loadCardmarketBrowserConfigFromEnv();
   mkdirSync(dirname(config.storageStatePath), { recursive: true });
 
-  const browser = await chromium.launch({ headless: false });
-  const context = await browser.newContext({ locale: 'en-GB' });
-  const page = await context.newPage();
-  await page.goto('https://www.cardmarket.com/en/Account/Login', { waitUntil: 'domcontentloaded' });
-
-  console.log('\n1. Sign in to Cardmarket in the browser window.');
-  console.log('2. When you see your account (Log out in the menu), return here.\n');
-  await waitForEnter('Press Enter to save session… ');
-
-  await page.goto(`${config.gameBasePath}`, { waitUntil: 'domcontentloaded' });
-  const loggedIn = await page.getByRole('button', { name: 'Log out' }).isVisible().catch(() => false);
-  if (!loggedIn) {
+  await ensureCdpChrome();
+  const browser = await chromium.connectOverCDP(config.cdpUrl, { timeout: 10_000 });
+  const context = browser.contexts()[0];
+  if (!context) {
     await browser.close();
-    throw new Error('Still not logged in. Run again and complete login before pressing Enter.');
+    throw new Error('Chrome has no browser context. Restart npm run cardmarket:agent.');
   }
 
-  await context.storageState({ path: config.storageStatePath });
+  const page = await acquireSingleCardmarketTab(context);
+  if (!(await isCardmarketLoggedIn(page))) {
+    await gotoOnSingleTab(page, CARDMARKET_LOGIN_URL);
+  }
+
+  console.log('\n1. Sign in to Cardmarket in the Chrome window (same profile as auto-fill).');
+  console.log('2. When you see your account / Log out, return here.\n');
+  await waitForEnter('Press Enter to save session… ');
+
+  await page.goto(config.gameBasePath, { waitUntil: 'domcontentloaded' });
+  if (!(await isCardmarketLoggedIn(page))) {
+    await browser.close();
+    throw new Error(
+      'Still not logged in. Complete login in the agent Chrome window, then run this again.'
+    );
+  }
+
+  await persistCardmarketStorageState(context, config.storageStatePath);
   await browser.close();
   console.log(`Saved session to ${resolve(config.storageStatePath)}`);
 }

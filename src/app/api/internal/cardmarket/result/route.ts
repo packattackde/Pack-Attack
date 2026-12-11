@@ -1,0 +1,140 @@
+import { NextResponse } from 'next/server';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { verifyFulfillmentScriptKey } from '@/lib/fulfillment-script-auth';
+import {
+  notifyAdminsCardmarketCartReady,
+  notifyAdminsCardmarketOrderFailed,
+} from '@/lib/cardmarket-browser/notify-admin';
+
+export const dynamic = 'force-dynamic';
+
+function str(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
+}
+
+/** Keep only the known, bounded fields of what the worker reports (texts come from Cardmarket pages). */
+function sanitizeResult(raw: unknown): Prisma.InputJsonObject {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const cart = (r.cart && typeof r.cart === 'object' ? r.cart : {}) as Record<string, unknown>;
+  const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 100).map((entry) => {
+    const l = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+    return {
+      itemId: str(l.itemId, 60),
+      cardName: str(l.cardName, 200),
+      productUrl: str(l.productUrl, 500),
+      matchedBy: str(l.matchedBy, 30),
+      seller: str(l.seller, 120),
+      itemLocation: str(l.itemLocation, 80),
+      salesCount: typeof l.salesCount === 'number' ? l.salesCount : null,
+      priceLabel: str(l.priceLabel, 40),
+      condition: str(l.condition, 40),
+      language: str(l.language, 40),
+    };
+  });
+  return {
+    cartUrl: str(r.cartUrl, 300),
+    game: str(r.game, 40),
+    shipTo: str(r.shipTo, 20),
+    warnings: (Array.isArray(r.warnings) ? r.warnings : [])
+      .slice(0, 50)
+      .map((w) => str(w, 600))
+      .filter((w): w is string => w !== null),
+    lines,
+    cart: {
+      itemCount: typeof cart.itemCount === 'number' ? cart.itemCount : null,
+      totalLabel: str(cart.totalLabel, 200),
+    },
+  };
+}
+
+/**
+ * The worker reports how a claimed job ended (auth: x-fulfillment-key).
+ * Body: { orderId, claimedAt, success: true, result } | { orderId, claimedAt, success: false, error, requeue? }.
+ * `requeue` puts the order back in the queue untouched (browser logged out / security check) —
+ * the order is not at fault, the worker just has to wait for a person.
+ */
+export async function POST(request: Request) {
+  if (!verifyFulfillmentScriptKey(request)) {
+    return NextResponse.json({ error: 'Invalid fulfillment key' }, { status: 401 });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+  }
+
+  const orderId = str(body.orderId, 60);
+  const claimedAt = typeof body.claimedAt === 'string' ? new Date(body.claimedAt) : null;
+  if (!orderId || !claimedAt || Number.isNaN(claimedAt.getTime())) {
+    return NextResponse.json({ error: 'orderId and claimedAt are required' }, { status: 400 });
+  }
+
+  // Only the claim this worker holds may be finished: an order that was reset or re-queued in the
+  // meantime has a different (or no) claim time and is left alone.
+  const claim: Prisma.OrderWhereInput = {
+    id: orderId,
+    cardmarketStartedAt: claimedAt,
+    cardmarketPreparedAt: null,
+  };
+
+  if (body.success === true) {
+    const result = sanitizeResult(body.result);
+    const updated = await prisma.order.updateMany({
+      where: claim,
+      data: {
+        status: 'PROCESSING',
+        fulfillmentChannel: 'CARDMARKET',
+        cardmarketPreparedAt: new Date(),
+        cardmarketLastError: null,
+        cardmarketResult: result,
+      },
+    });
+    if (updated.count !== 1) {
+      return NextResponse.json({ applied: false });
+    }
+
+    const lines = (result.lines as Array<Record<string, string | number | null>>).map((l) =>
+      [
+        l.cardName,
+        l.priceLabel,
+        l.seller ? `seller ${l.seller}${l.salesCount != null ? ` (${l.salesCount} sales)` : ''}` : null,
+        [l.condition, l.language].filter(Boolean).join(', ') || null,
+        l.productUrl,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    );
+    notifyAdminsCardmarketCartReady({
+      pullforgeOrderIds: [orderId],
+      lines,
+      warnings: result.warnings as string[],
+      cartUrl: (result.cartUrl as string | null) ?? undefined,
+    }).catch((err) => console.error('Cardmarket notify email failed:', err));
+
+    return NextResponse.json({ applied: true, state: 'ready' });
+  }
+
+  if (body.requeue === true) {
+    const updated = await prisma.order.updateMany({
+      where: claim,
+      data: { cardmarketStartedAt: null },
+    });
+    return NextResponse.json({ applied: updated.count === 1, state: 'queued' });
+  }
+
+  const error = str(body.error, 2000) ?? 'Cardmarket cart automation failed (no reason reported).';
+  const updated = await prisma.order.updateMany({
+    where: claim,
+    data: { cardmarketStartedAt: null, cardmarketLastError: error },
+  });
+  if (updated.count !== 1) {
+    return NextResponse.json({ applied: false });
+  }
+  notifyAdminsCardmarketOrderFailed({ orderId, error }).catch((err) =>
+    console.error('Cardmarket notify email failed:', err)
+  );
+  return NextResponse.json({ applied: true, state: 'error' });
+}

@@ -1,0 +1,24 @@
+[Unit]
+Description=Pullforge Cardmarket: Chrome with a saved profile (CDP on 127.0.0.1:9222 only)
+After=pullforge-mkm-display.service pullforge-mkm-wm.service
+Requires=pullforge-mkm-display.service
+
+[Service]
+User=packattack
+Environment=DISPLAY=:99
+ExecStartPre=/bin/mkdir -p /home/packattack/cardmarket-chrome-profile
+ExecStart=/usr/bin/google-chrome \
+  --remote-debugging-port=9222 \
+  --remote-debugging-address=127.0.0.1 \
+  --user-data-dir=/home/packattack/cardmarket-chrome-profile \
+  --no-first-run \
+  --no-default-browser-check \
+  --password-store=basic \
+  --window-position=0,0 \
+  --window-size=1440,900 \
+  about:blank
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

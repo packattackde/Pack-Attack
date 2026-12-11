@@ -564,9 +564,12 @@ model Order {
   assignedAt      DateTime?
   // Cardmarket browser fulfillment (admin → PROCESSING → MKM cart)
   fulfillmentChannel   OrderFulfillmentChannel?
-  cardmarketQueuedAt   DateTime?
-  cardmarketPreparedAt DateTime?
+  cardmarketQueuedAt   DateTime? // admin sent the order to the Cardmarket queue
+  cardmarketStartedAt  DateTime? // worker claimed the job
+  cardmarketPreparedAt DateTime? // cart filled, waiting for manual checkout
+  cardmarketPaidAt     DateTime? // admin confirmed the Cardmarket checkout (frees the cart for the next order)
   cardmarketLastError  String?
+  cardmarketResult     Json? // what the worker put in the cart (product, seller, price per line)
   // Tracking info (can be filled by shop or admin)
   trackingNumber  String?
   trackingUrl     String?
@@ -598,9 +601,30 @@ model OrderItem {
   cardName  String
   cardImage String?
   coinValue Decimal  @db.Decimal(10, 2)
+  // Exact printing, copied from Card at checkout so fulfillment buys the right version
+  sourceGame      CardGame?
+  setName         String?
+  setCode         String?
+  collectorNumber String?
+  rarity          String?
+  // Cardmarket product page chosen by an admin; when set, the worker buys from it instead of searching
+  cardmarketProductUrl String?
   createdAt DateTime @default(now())
 
   @@index([orderId])
+}
+
+/// Last report from the Cardmarket worker (one row, id = "default").
+model CardmarketWorkerStatus {
+  id         String   @id @default("default")
+  lastSeenAt DateTime
+  host       String?
+  loggedIn   Boolean  @default(false)
+  username   String?
+  state      String   @default("idle") // idle | working | needs_login | bot_check | no_browser
+  message    String?
+  alertedAt  DateTime? // when admins were last emailed that the worker needs a person; cleared once it is fine again
+  updatedAt  DateTime @updatedAt
 }
 
 enum OrderStatus {

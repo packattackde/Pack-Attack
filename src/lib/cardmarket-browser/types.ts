@@ -18,6 +18,9 @@ export type SelectedListing = {
   itemLocation: string | null;
   salesCount: number | null;
   priceLabel: string | null;
+  /** As read from the listing row; null when the row did not show it. */
+  condition?: string | null;
+  language?: string | null;
 };
 
 export type PrepareCartResult = {

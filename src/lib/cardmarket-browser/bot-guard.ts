@@ -16,48 +16,61 @@ const BOT_HINTS = [
   /security check/i,
 ];
 
+const BOT_CHECK_MESSAGE =
+  'Cardmarket is showing its security check ("Verify you are human"). ' +
+  'A person has to pass it in the Cardmarket browser window; the automation never clicks it.';
+
 export class CardmarketBotCheckError extends Error {
-  constructor(message: string) {
+  constructor(message: string = BOT_CHECK_MESSAGE) {
     super(message);
     this.name = 'CardmarketBotCheckError';
   }
 }
 
-/** Fail fast instead of hanging on Cloudflare / bot walls. */
-export async function assertNotBotBlocked(page: Page): Promise<void> {
-  const url = page.url();
-  if (/challenges\.cloudflare\.com/i.test(url)) {
-    throw new CardmarketBotCheckError(
-      'Cardmarket bot check (Cloudflare). Use “Add to cart on this PC” — server datacenter IPs cannot pass this.'
-    );
+async function isBotCheckShown(page: Page): Promise<boolean> {
+  if (/challenges\.cloudflare\.com/i.test(page.url())) {
+    return true;
   }
 
   const title = (await page.title().catch(() => '')) ?? '';
   const bodyText =
     (await page.locator('body').innerText({ timeout: 5000 }).catch(() => '')) ?? '';
   const haystack = `${title}\n${bodyText}`.slice(0, 8000);
-
-  for (const re of BOT_HINTS) {
-    if (re.test(haystack)) {
-      throw new CardmarketBotCheckError(
-        'Cardmarket bot check blocked automation. Run cart fill on your PC (real browser), not on the server.'
-      );
-    }
+  if (BOT_HINTS.some((re) => re.test(haystack))) {
+    return true;
   }
 
   const cfIframe = page.locator('iframe[src*="challenges.cloudflare"], iframe[src*="turnstile"]');
-  if (await cfIframe.first().isVisible().catch(() => false)) {
-    throw new CardmarketBotCheckError(
-      'Cardmarket bot check (iframe challenge). Use local cart fill on your PC.'
-    );
+  return cfIframe.first().isVisible().catch(() => false);
+}
+
+/** Fail fast instead of hanging on Cloudflare / bot walls. */
+export async function assertNotBotBlocked(page: Page): Promise<void> {
+  if (await isBotCheckShown(page)) {
+    throw new CardmarketBotCheckError();
   }
 }
 
+/**
+ * Navigate on the single tab. The "Just a moment…" interstitial often forwards to the real page
+ * by itself after a few seconds, so give it a short while before reporting a security check.
+ * Nothing is clicked or filled in here.
+ */
 export async function gotoCardmarket(
   page: Page,
   url: string,
   timeoutMs = 45_000
 ): Promise<void> {
+  const { enforceSingleTab } = await import('./single-tab');
+  await enforceSingleTab(page);
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
-  await assertNotBotBlocked(page);
+
+  const graceUntil = Date.now() + 12_000;
+  while (await isBotCheckShown(page)) {
+    if (Date.now() >= graceUntil) {
+      throw new CardmarketBotCheckError();
+    }
+    await page.waitForTimeout(2000);
+  }
+  await enforceSingleTab(page);
 }

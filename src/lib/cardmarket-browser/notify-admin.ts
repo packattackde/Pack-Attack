@@ -6,8 +6,25 @@ export type CardmarketCartReadyPayload = {
   pullforgeOrderIds: string[];
   /** Optional lines for the email body, e.g. card names and MKM sellers. */
   lines?: string[];
+  /** Things to check before paying (shown highlighted). */
+  warnings?: string[];
   cartUrl?: string;
 };
+
+type NotifyResult = { sent: boolean; recipients: string[]; error?: string };
+
+/** Card, seller and error texts come from the order or from Cardmarket pages — never trust them as HTML. */
+function esc(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function adminOrdersUrl(): string {
+  return `${process.env.NEXTAUTH_URL || 'https://pack-attack.de'}/admin/orders`;
+}
 
 async function resolveNotifyEmails(): Promise<string[]> {
   const fromEnv = process.env.FULFILLMENT_NOTIFY_EMAIL ?? process.env.CARDMARKET_ADMIN_EMAIL;
@@ -24,42 +41,87 @@ async function resolveNotifyEmails(): Promise<string[]> {
   return admins.map((a) => a.email).filter((e): e is string => Boolean(e));
 }
 
-/** Email admins + link to MKM cart after MCP/browser cart prep (no checkout). */
-export async function notifyAdminsCardmarketCartReady(
-  payload: CardmarketCartReadyPayload
-): Promise<{ sent: boolean; recipients: string[]; error?: string }> {
+async function sendToAdmins(subject: string, bodyHtml: string): Promise<NotifyResult> {
   const recipients = await resolveNotifyEmails();
   if (recipients.length === 0) {
     return { sent: false, recipients: [], error: 'No admin notify emails configured' };
   }
-
-  const cartUrl = payload.cartUrl ?? cardmarketShoppingCartUrl();
-  const adminOrdersUrl = `${process.env.NEXTAUTH_URL || 'https://pack-attack.de'}/admin/orders`;
-  const orderList = payload.pullforgeOrderIds.map((id) => `<li><code>${id}</code></li>`).join('');
-  const lineList = (payload.lines ?? [])
-    .map((l) => `<li style="color:#e2e8f0;font-size:14px;">${l}</li>`)
-    .join('');
-
-  const subject = `Cardmarket cart ready — ${payload.pullforgeOrderIds.length} Pullforge order(s)`;
   const html = `
     <div style="font-family:sans-serif;background:#0f172a;color:#e2e8f0;padding:24px;">
-      <h2 style="color:#fff;">Cardmarket cart prepared</h2>
-      <p>Pullforge order(s) were added to the Cardmarket basket. <strong>Payment is not done</strong> — finish checkout manually.</p>
-      <ul>${orderList}</ul>
-      ${lineList ? `<p style="color:#94a3b8;">Lines:</p><ul>${lineList}</ul>` : ''}
-      <p style="margin-top:24px;">
-        <a href="${cartUrl}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;">Open Cardmarket cart</a>
-      </p>
+      ${bodyHtml}
       <p style="margin-top:16px;">
-        <a href="${adminOrdersUrl}" style="color:#93c5fd;">Pullforge admin orders</a>
+        <a href="${adminOrdersUrl()}" style="color:#93c5fd;">Pullforge admin orders</a>
       </p>
     </div>
   `;
-
   const result = await sendCustomEmail(recipients, subject, html);
-  return {
-    sent: result.success,
-    recipients,
-    error: result.error,
-  };
+  return { sent: result.success, recipients, error: result.error };
+}
+
+/** Email admins + link to MKM cart after the cart was filled (no checkout). */
+export async function notifyAdminsCardmarketCartReady(
+  payload: CardmarketCartReadyPayload
+): Promise<NotifyResult> {
+  const cartUrl = payload.cartUrl ?? cardmarketShoppingCartUrl();
+  const orderList = payload.pullforgeOrderIds.map((id) => `<li><code>${esc(id)}</code></li>`).join('');
+  const lineList = (payload.lines ?? [])
+    .map((l) => `<li style="color:#e2e8f0;font-size:14px;">${esc(l)}</li>`)
+    .join('');
+  const warningList = (payload.warnings ?? [])
+    .map((w) => `<li style="color:#fbbf24;font-size:14px;">${esc(w)}</li>`)
+    .join('');
+
+  return sendToAdmins(
+    `Cardmarket cart ready — ${payload.pullforgeOrderIds.length} Pullforge order(s)`,
+    `
+      <h2 style="color:#fff;">Cardmarket cart prepared</h2>
+      <p>Pullforge order(s) were added to the Cardmarket basket. <strong>Payment is not done</strong> — check the cart, pay on Cardmarket, then click “Mark paid” on the order.</p>
+      <ul>${orderList}</ul>
+      ${lineList ? `<p style="color:#94a3b8;">In the cart:</p><ul>${lineList}</ul>` : ''}
+      ${warningList ? `<p style="color:#fbbf24;">Check before paying:</p><ul>${warningList}</ul>` : ''}
+      <p style="margin-top:24px;">
+        <a href="${esc(cartUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;">Open Cardmarket cart</a>
+      </p>
+    `
+  );
+}
+
+/** The worker could not fill the cart for an order; the reason is also stored on the order. */
+export async function notifyAdminsCardmarketOrderFailed(payload: {
+  orderId: string;
+  error: string;
+}): Promise<NotifyResult> {
+  return sendToAdmins(
+    `Cardmarket cart NOT filled — order ${payload.orderId.slice(-8).toUpperCase()}`,
+    `
+      <h2 style="color:#fff;">Cardmarket could not be filled</h2>
+      <p>Order <code>${esc(payload.orderId)}</code> was not added to the Cardmarket cart:</p>
+      <p style="color:#fca5a5;">${esc(payload.error)}</p>
+      <p>Fix the cause on the order (for a wrong or ambiguous printing: paste the Cardmarket product URL on the item), then click “Retry”.</p>
+    `
+  );
+}
+
+/** The worker cannot continue until a person logs in / passes the security check in its browser. */
+export async function notifyAdminsCardmarketWorkerNeedsAttention(payload: {
+  state: string;
+  message: string | null;
+  host: string | null;
+  queued: number;
+}): Promise<NotifyResult> {
+  const what =
+    payload.state === 'bot_check'
+      ? 'Cardmarket is showing its security check'
+      : payload.state === 'needs_login'
+        ? 'The Cardmarket browser is logged out'
+        : 'The Cardmarket browser is not running';
+  return sendToAdmins(
+    `Cardmarket worker needs you — ${what.toLowerCase()}`,
+    `
+      <h2 style="color:#fff;">${esc(what)}</h2>
+      <p>The Cardmarket worker${payload.host ? ` on <code>${esc(payload.host)}</code>` : ''} is paused until a person fixes this in its browser window. ${payload.queued} order(s) are waiting.</p>
+      ${payload.message ? `<p style="color:#94a3b8;">${esc(payload.message)}</p>` : ''}
+      <p>Open the remote view on your PC with <code>npm run cardmarket:remote-view</code> (see docs/cardmarket-fulfillment-flow.md), then log in / pass the check. The worker continues by itself.</p>
+    `
+  );
 }
