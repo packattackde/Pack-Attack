@@ -96,6 +96,10 @@ jobs:
               pm2 start ecosystem.battle-scheduler.config.cjs
             fi
 
+            # Cardmarket queue worker (hands a job in progress back to the queue when stopped)
+            pm2 startOrRestart ecosystem.cardmarket-worker.config.cjs --update-env \
+              || echo "WARNING: cardmarket-worker did not restart — check pm2 logs cardmarket-worker"
+
             pm2 save
 
             # Show status

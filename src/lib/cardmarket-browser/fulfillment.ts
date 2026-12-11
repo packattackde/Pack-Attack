@@ -8,13 +8,21 @@ import {
 } from './links';
 import { CardmarketBrowserSession } from './browser-session';
 import { assertNotBotBlocked, CardmarketBotCheckError, gotoCardmarket } from './bot-guard';
-import { addCheapestListingMatchingRules, scrapeProductListings } from './listings';
+import {
+  addCheapestListingMatchingRules,
+  findCheapestListingMatchingRules,
+  scrapeProductListings,
+} from './listings';
 import { listingMatchesRules, withListingFilters } from './seller-rules';
 import {
-  parseProductHref,
+  PRODUCT_URL_HINT,
   cardmarketSearchQuery,
+  parseProductHref,
   pickProductCandidate,
+  sameCollectorNumber,
+  wantedCollectorNumber,
   type ProductCandidate,
+  type ProductMatch,
   type ProductMatchedBy,
   type WantedPrinting,
 } from './product-match';
@@ -50,6 +58,8 @@ export type CardmarketSessionState = 'ok' | 'needs_login' | 'bot_check';
 
 /** How many search result pages are read before giving up on finding the printing. */
 const MAX_SEARCH_PAGES = 4;
+/** How many product pages are opened to compare the collector number before giving up. */
+const MAX_PRODUCT_PAGE_CHECKS = 6;
 
 export class CardmarketBrowserFulfillment {
   private readonly session: CardmarketBrowserSession;
@@ -157,55 +167,123 @@ export class CardmarketBrowserFulfillment {
     game = 'Magic'
   ): Promise<{ productUrl: string; matchedBy: ProductMatchedBy | 'admin-url'; selectedListing: SelectedListing }> {
     const page = await this.session.getPage();
-
-    let productUrl: string;
-    let matchedBy: ProductMatchedBy | 'admin-url';
-    if (wanted.productUrl) {
-      productUrl = wanted.productUrl;
-      matchedBy = 'admin-url';
-    } else {
-      // Search for the bare card name: Pullforge names carry version notes and numbers
-      // ("Esper Sentinel (Showcase)", "Mewtwo ex - 157/128") that Cardmarket does not use.
-      const query = cardmarketSearchQuery(wanted.cardName) || wanted.cardName;
-      const searchUrl = cardmarketProductSearchUrl(query, { game });
-      await gotoCardmarket(page, searchUrl);
-      await dismissCookieBanner(page);
-      const candidates = await collectProductCandidates(page, query);
-      let match = pickProductCandidate(candidates, wanted);
-
-      // Cards with many printings spread over several result pages; look a few pages further
-      // when the right card / set was not on the pages seen so far.
-      for (
-        let site = 2;
-        site <= MAX_SEARCH_PAGES && !match.ok && (match.kind === 'no-set' || match.kind === 'no-name');
-        site++
-      ) {
-        const known = new Set(candidates.map((c) => c.href));
-        await gotoCardmarket(page, `${searchUrl}&site=${site}`);
-        const more = (
-          await collectProductCandidates(page, query, 8_000).catch(
-            (error): ProductCandidate[] => {
-              if (error instanceof CardmarketProductMatchError) return []; // page past the last one
-              throw error;
-            }
-          )
-        ).filter((c) => !known.has(c.href));
-        if (more.length === 0) break;
-        candidates.push(...more);
-        match = pickProductCandidate(candidates, wanted);
-      }
-
-      if (!match.ok) {
-        throw new CardmarketProductMatchError(match.reason);
-      }
-      productUrl = absoluteCardmarketUrl(match.candidate.href);
-      matchedBy = match.matchedBy;
-    }
-
-    await gotoCardmarket(page, withListingFilters(productUrl, this.config.sellerRules));
-    await dismissCookieBanner(page);
+    const { productUrl, matchedBy } = await this.openPrinting(page, wanted, game);
     const pick = await addCheapestListingMatchingRules(page, this.config.sellerRules);
     return { productUrl, matchedBy, selectedListing: toSelectedListing(pick) };
+  }
+
+  /**
+   * Dry run of addPrinting: finds the printing and the listing that would be bought, but puts
+   * nothing in the cart (`npm run cardmarket:dry-run`).
+   */
+  async previewPrinting(
+    wanted: WantedPrinting & { productUrl?: string | null },
+    game = 'Magic'
+  ): Promise<{ productUrl: string; matchedBy: ProductMatchedBy | 'admin-url'; selectedListing: SelectedListing }> {
+    const page = await this.session.getPage();
+    const { productUrl, matchedBy } = await this.openPrinting(page, wanted, game);
+    const pick = await findCheapestListingMatchingRules(page, this.config.sellerRules);
+    return { productUrl, matchedBy, selectedListing: toSelectedListing(pick) };
+  }
+
+  /**
+   * Leave the tab on the product page of the wanted printing (with the seller filters applied).
+   * The search result is matched on name + set; the collector number is confirmed either from the
+   * result itself or from the product page ("Number"), trying sister sets when it differs.
+   */
+  private async openPrinting(
+    page: Page,
+    wanted: WantedPrinting & { productUrl?: string | null },
+    game: string
+  ): Promise<{ productUrl: string; matchedBy: ProductMatchedBy | 'admin-url' }> {
+    const open = async (productUrl: string): Promise<void> => {
+      await gotoCardmarket(page, withListingFilters(productUrl, this.config.sellerRules));
+      await dismissCookieBanner(page);
+    };
+
+    if (wanted.productUrl) {
+      await open(wanted.productUrl);
+      return { productUrl: wanted.productUrl, matchedBy: 'admin-url' };
+    }
+
+    const match = await this.searchPrinting(page, wanted, game);
+    const number = wantedCollectorNumber(wanted);
+
+    let toCheck: ProductCandidate[];
+    let failure: string;
+    if (match.ok) {
+      const productUrl = absoluteCardmarketUrl(match.candidate.href);
+      await open(productUrl);
+      if (match.numberConfirmed || !number) return { productUrl, matchedBy: match.matchedBy };
+      const shown = (await readProductPageInfo(page)).number;
+      // No number on the page: nothing to compare with, the name + set match stands.
+      if (!shown || sameCollectorNumber(number, shown)) {
+        return { productUrl, matchedBy: match.matchedBy };
+      }
+      toCheck = match.alternatives;
+      failure =
+        `Cardmarket lists ${productLabel(match.candidate)} with collector number #${shown}, ` +
+        `but this order line is #${number}.`;
+    } else if (number && match.checkOnPage.length > 0) {
+      toCheck = match.checkOnPage;
+      failure = match.reason.replace(` ${PRODUCT_URL_HINT}`, '');
+    } else {
+      throw new CardmarketProductMatchError(match.reason);
+    }
+
+    // Open the remaining candidates and compare the collector number on their product page.
+    if (!number) throw new CardmarketProductMatchError(failure);
+    const seen: string[] = [];
+    for (const candidate of toCheck.slice(0, MAX_PRODUCT_PAGE_CHECKS)) {
+      const productUrl = absoluteCardmarketUrl(candidate.href);
+      await open(productUrl);
+      const shown = (await readProductPageInfo(page)).number;
+      if (shown && sameCollectorNumber(number, shown)) {
+        return { productUrl, matchedBy: 'page-number' };
+      }
+      seen.push(`${productLabel(candidate)} is #${shown ?? '?'}`);
+    }
+    throw new CardmarketProductMatchError(
+      `${failure}${seen.length > 0 ? ` Checked on Cardmarket: ${seen.join('; ')}.` : ''} ${PRODUCT_URL_HINT}`
+    );
+  }
+
+  /** Search Cardmarket for the card and match the results against the order line. */
+  private async searchPrinting(page: Page, wanted: WantedPrinting, game: string): Promise<ProductMatch> {
+    // Search for the bare card name: Pullforge names carry version notes and numbers
+    // ("Esper Sentinel (Showcase)", "Mewtwo ex - 157/128") that Cardmarket does not use.
+    const query = cardmarketSearchQuery(wanted.cardName) || wanted.cardName;
+    const searchUrl = cardmarketProductSearchUrl(query, { game });
+    await gotoCardmarket(page, searchUrl);
+    await dismissCookieBanner(page);
+    const candidates = await collectProductCandidates(page, query);
+    let match = pickProductCandidate(candidates, wanted);
+
+    // Cards with many printings spread over several result pages (30 per page); look a few
+    // pages further when the right card / set / number was not on the pages seen so far.
+    for (
+      let site = 2;
+      site <= MAX_SEARCH_PAGES && !match.ok && (match.kind === 'no-set' || match.kind === 'no-name');
+      site++
+    ) {
+      const hasNext = await page
+        .locator(`a[aria-label="Next page"][href*="site=${site}"]`)
+        .count()
+        .catch(() => 0);
+      if (hasNext === 0) break;
+      const known = new Set(candidates.map((c) => c.href));
+      await gotoCardmarket(page, `${searchUrl}&site=${site}`);
+      const more = (
+        await collectProductCandidates(page, query, 8_000).catch((error): ProductCandidate[] => {
+          if (error instanceof CardmarketProductMatchError) return []; // page past the last one
+          throw error;
+        })
+      ).filter((c) => !known.has(c.href));
+      if (more.length === 0) break;
+      candidates.push(...more);
+      match = pickProductCandidate(candidates, wanted);
+    }
+    return match;
   }
 
   async getCartSummary(game = 'Magic'): Promise<CartSummary> {
@@ -387,21 +465,78 @@ async function collectProductCandidates(
     );
   });
 
+  // Note: no named helper functions inside evaluate() — the tsx build wraps them in a helper
+  // that does not exist in the page.
   return page.evaluate((): ProductCandidate[] => {
     const links = [...document.querySelectorAll('a[href*="/Products/Singles/"]')] as HTMLAnchorElement[];
     return links.map((a) => {
-      const row = a.closest('[id^="productRow"], .row, tr');
+      const href = a.getAttribute('href') ?? '';
+
+      // Gallery view (the default): one tile per product with its title and the set symbol.
+      const title = a.querySelector('.card-title');
+      if (title) {
+        const symbol = a.querySelector('.expansion-symbol');
+        return {
+          href,
+          text: (title.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          expansion:
+            symbol?.getAttribute('aria-label') ||
+            symbol?.getAttribute('data-bs-original-title') ||
+            undefined,
+        };
+      }
+
+      // List view: the row counts only when it belongs to this one product.
+      const row = a.closest('[id^="productRow"], tr');
+      const rowProducts = row
+        ? new Set(
+            [...row.querySelectorAll('a[href*="/Products/Singles/"]')].map((link) =>
+              link.getAttribute('href')
+            )
+          ).size
+        : 0;
+      const ownRow = rowProducts === 1 ? row : null;
+      const symbol = ownRow?.querySelector('.expansion-symbol');
       // Only a dedicated number column counts as the collector number (never prices or stock).
-      const numberCell = row?.querySelector('[class*="col-number" i], [class*="collector" i]');
+      const numberCell = ownRow?.querySelector('[class*="col-number" i], [class*="collector" i]');
       const number = (numberCell?.textContent ?? '').replace(/\s+/g, ' ').trim();
       return {
-        href: a.getAttribute('href') ?? '',
+        href,
         text: (a.textContent ?? '').replace(/\s+/g, ' ').trim(),
-        rowText: (row?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 300),
+        expansion:
+          symbol?.getAttribute('aria-label') ||
+          symbol?.getAttribute('data-bs-original-title') ||
+          undefined,
+        rowText: ownRow ? (ownRow.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 300) : undefined,
         number: /^#?[A-Za-z]{0,4}\d+[A-Za-z]?(\/[A-Za-z]{0,4}\d+)?$/.test(number) ? number : undefined,
       };
     });
   });
+}
+
+/** "Number" and "Printed in" from the details list of the open product page. */
+async function readProductPageInfo(
+  page: Page
+): Promise<{ number: string | null; expansion: string | null }> {
+  const info = await page
+    .evaluate((): Record<string, string> => {
+      const out: Record<string, string> = {};
+      for (const dt of document.querySelectorAll('.info-list-container dt')) {
+        const dd = dt.nextElementSibling;
+        if (!dd || dd.tagName !== 'DD') continue;
+        out[(dt.textContent ?? '').trim().toLowerCase()] = (dd.textContent ?? '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+      return out;
+    })
+    .catch((): Record<string, string> => ({}));
+  return { number: info['number'] || null, expansion: info['printed in'] || null };
+}
+
+function productLabel(candidate: ProductCandidate): string {
+  const parsed = parseProductHref(candidate.href);
+  return parsed ? `${parsed.setSlug}/${parsed.cardSlug ?? ''}` : candidate.href;
 }
 
 async function dismissCookieBanner(page: Page): Promise<void> {

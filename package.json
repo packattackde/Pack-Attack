@@ -36,6 +36,7 @@
     "cardmarket:worker": "tsx scripts/cardmarket-worker.ts",
     "cardmarket:remote-view": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/cardmarket-remote-view.ps1",
     "cardmarket:probe": "tsx scripts/cardmarket-probe.ts",
+    "cardmarket:dry-run": "tsx scripts/cardmarket-dry-run.ts",
     "cardmarket:mcp": "tsx scripts/cardmarket-mcp-server.ts"
   },
   "dependencies": {

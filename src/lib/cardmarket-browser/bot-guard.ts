@@ -51,6 +51,13 @@ export async function assertNotBotBlocked(page: Page): Promise<void> {
   }
 }
 
+let lastNavigationAt = 0;
+
+function minNavigationIntervalMs(): number {
+  const raw = Number(process.env.CARDMARKET_MIN_NAV_INTERVAL_MS);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 2500;
+}
+
 /**
  * Navigate on the single tab. The "Just a moment…" interstitial often forwards to the real page
  * by itself after a few seconds, so give it a short while before reporting a security check.
@@ -63,6 +70,12 @@ export async function gotoCardmarket(
 ): Promise<void> {
   const { enforceSingleTab } = await import('./single-tab');
   await enforceSingleTab(page);
+
+  // Keep a calm pace: never load Cardmarket pages faster than one every few seconds.
+  const wait = lastNavigationAt + minNavigationIntervalMs() - Date.now();
+  if (wait > 0) await page.waitForTimeout(wait);
+  lastNavigationAt = Date.now();
+
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
 
   const graceUntil = Date.now() + 12_000;

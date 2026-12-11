@@ -7,7 +7,9 @@ import {
   collectorNumberFromName,
   normalizeCardmarketProductUrl,
   parseProductHref,
+  parseProductTitle,
   pickProductCandidate,
+  sameCollectorNumber,
   variantNotes,
   type ProductCandidate,
 } from '../../src/lib/cardmarket-browser/product-match';
@@ -260,6 +262,147 @@ describe('cardmarket product matching', () => {
     assert.equal(match.ok, false);
     assert.equal(!match.ok && match.kind, 'ambiguous');
     assert.match(!match.ok ? match.reason : '', /special version \(Showcase\)/);
+    // …but it names the products whose page can settle it by its collector number.
+    assert.equal(!match.ok && match.checkOnPage.length, 3);
+  });
+
+  describe('real Cardmarket search results (live site, Dec 2026)', () => {
+    const tile = (game: string, path: string, text: string, expansion: string): ProductCandidate => ({
+      href: `/en/${game}/Products/Singles/${path}`,
+      text,
+      expansion,
+    });
+    // Search "Charizard ex": other cards are mixed in and one link slug disagrees with its title.
+    const charizard = [
+      tile('Pokemon', 'Phantasmal-Flames/Mega-Charizard-X-ex-V1-PFL013', 'Mega Charizard X ex (PFL 013)', 'Phantasmal Flames'),
+      tile('Pokemon', 'Crown-Zenith/Radiant-Charizard-CRZ020', 'Radiant Charizard (CRZ 020)', 'Crown Zenith'),
+      tile('Pokemon', '151/Charizard-ex-V1-MEW006', 'Charizard ex (MEW 006)', '151'),
+      tile('Pokemon', 'Obsidian-Flames/Charizard-ex-V1-OBF125', 'Charizard ex (OBF 125)', 'Obsidian Flames'),
+      tile('Pokemon', 'Obsidian-Flames/Charizard-ex-V3-OBF223', 'Charizard ex (OBF 223)', 'Obsidian Flames'),
+      tile('Pokemon', 'Obsidian-Flames/Charizard-ex-V4-OBF228', 'Charizard ex (OBF 228)', 'Obsidian Flames'),
+      tile('Pokemon', 'Obsidian-Flames/Charizard-ex-V2-OBF214', 'Charizard ex (OBF 215)', 'Obsidian Flames'),
+      tile('Pokemon', 'Pokemon-Card-151/Charizard-ex-V1-sv2a006', 'Charizard ex (sv2a 006)', 'Pokémon Card 151'),
+      tile('Pokemon', 'SWSH-Black-Star-Promos/Charizard-VSTAR-SWSH262', 'Charizard VSTAR (SWSH 262)', 'SWSH Black Star Promos'),
+    ];
+    // Search "Esper Sentinel": six printings, all with the same title and no number.
+    const esper = [
+      tile('Magic', 'Modern-Horizons-2/Esper-Sentinel', 'Esper Sentinel', 'Modern Horizons 2'),
+      tile('Magic', 'Modern-Horizons-2-Extras/Esper-Sentinel', 'Esper Sentinel', 'Modern Horizons 2: Extras'),
+      tile('Magic', 'Modern-Horizons-3-Retro-Frame-Cards/Esper-Sentinel', 'Esper Sentinel', 'Modern Horizons 3: Retro Frame Cards'),
+      tile('Magic', 'The-List/Esper-Sentinel', 'Esper Sentinel', 'The List'),
+      tile('Magic', 'Modern-Horizons-2-Promos/Esper-Sentinel', 'Esper Sentinel', 'Modern Horizons 2: Promos'),
+      tile('Magic', 'Secret-Lair-Commander-Deck-Odds-and-Ends/Esper-Sentinel', 'Esper Sentinel', 'Secret Lair Commander Deck: Odds and Ends'),
+    ];
+
+    it('reads name, set code and number out of a Pokémon title', () => {
+      assert.deepEqual(parseProductTitle('Charizard ex (OBF 125)From 1,99 €'), {
+        title: 'Charizard ex (OBF 125)',
+        name: 'Charizard ex',
+        setCode: 'OBF',
+        number: '125',
+      });
+      assert.equal(parseProductTitle('Mega Charizard X ex (m2a 223)').number, '223');
+      assert.equal(parseProductTitle('Esper Sentinel').number, null);
+      assert.equal(parseProductTitle('Lightning Bolt (V.1)').number, null);
+    });
+
+    it('compares collector numbers across formats', () => {
+      assert.ok(sameCollectorNumber('095/203', '95'));
+      assert.ok(sameCollectorNumber('0001', '1'));
+      assert.ok(sameCollectorNumber('TG20/TG30', 'TG20'));
+      assert.ok(sameCollectorNumber('SWSH262', '262', 'SWSH'));
+      assert.equal(sameCollectorNumber('125', '215'), false);
+      assert.equal(sameCollectorNumber('12', '112'), false);
+    });
+
+    it('picks the Pokémon printing by the number in the title', () => {
+      const match = pickProductCandidate(charizard, {
+        cardName: 'Charizard ex',
+        setName: 'SV03: Obsidian Flames',
+        setCode: 'sv03-obsidian-flames-pokemon',
+        collectorNumber: '125/197',
+      });
+      assert.ok(match.ok);
+      assert.equal(match.ok && match.candidate.text, 'Charizard ex (OBF 125)');
+      assert.equal(match.ok && match.matchedBy, 'set+number');
+      assert.equal(match.ok && match.numberConfirmed, true);
+    });
+
+    it('trusts the number in the title over the link slug', () => {
+      const match = pickProductCandidate(charizard, {
+        cardName: 'Charizard ex',
+        setName: 'Obsidian Flames',
+        collectorNumber: '215/197',
+      });
+      assert.ok(match.ok);
+      assert.equal(match.ok && match.candidate.href, '/en/Pokemon/Products/Singles/Obsidian-Flames/Charizard-ex-V2-OBF214');
+      // …and number 214 is not sold as that product just because its slug says so.
+      const other = pickProductCandidate(charizard, {
+        cardName: 'Charizard ex',
+        setName: 'Obsidian Flames',
+        collectorNumber: '214/197',
+      });
+      assert.equal(other.ok, false);
+    });
+
+    it('keeps looking (next result page) when the set is there but the number is not', () => {
+      const match = pickProductCandidate(charizard, {
+        cardName: 'Charizard ex',
+        setName: 'Obsidian Flames',
+        collectorNumber: '199/197',
+      });
+      assert.equal(match.ok, false);
+      assert.equal(!match.ok && match.kind, 'no-set');
+    });
+
+    it('does not take the Japanese "Pokémon Card 151" for the English "151"', () => {
+      const match = pickProductCandidate(charizard, {
+        cardName: 'Charizard ex',
+        setName: 'SV: Scarlet & Violet 151',
+        collectorNumber: '006/165',
+      });
+      assert.ok(match.ok);
+      assert.equal(match.ok && match.candidate.expansion, '151');
+    });
+
+    it('Magic regular printing: exact set, number still to be confirmed on the product page', () => {
+      const match = pickProductCandidate(esper, {
+        cardName: 'Esper Sentinel',
+        setName: 'Modern Horizons 2',
+        collectorNumber: '12',
+      });
+      assert.ok(match.ok);
+      assert.equal(match.ok && match.candidate.expansion, 'Modern Horizons 2');
+      assert.equal(match.ok && match.matchedBy, 'set');
+      assert.equal(match.ok && match.numberConfirmed, false);
+      // The sister sets are the fallback when the product page shows another number.
+      assert.deepEqual(
+        match.ok && match.alternatives.map((c) => c.expansion),
+        ['Modern Horizons 2: Extras', 'Modern Horizons 2: Promos']
+      );
+    });
+
+    it('Magic special version: offers the fitting sets for the product-page number check', () => {
+      const match = pickProductCandidate(esper, {
+        cardName: 'Esper Sentinel (Showcase)',
+        setName: 'Modern Horizons 2',
+        collectorNumber: '328',
+      });
+      assert.equal(match.ok, false);
+      assert.deepEqual(
+        !match.ok && match.checkOnPage.map((c) => c.expansion),
+        ['Modern Horizons 2', 'Modern Horizons 2: Extras', 'Modern Horizons 2: Promos']
+      );
+    });
+
+    it('Magic special version without a collector number cannot be checked', () => {
+      const match = pickProductCandidate(esper, {
+        cardName: 'Esper Sentinel (Showcase)',
+        setName: 'Modern Horizons 2',
+      });
+      assert.equal(match.ok, false);
+      assert.equal(!match.ok && match.checkOnPage.length, 0);
+    });
   });
 
   it('a special version in a sister set is found through the number column of the result row', () => {

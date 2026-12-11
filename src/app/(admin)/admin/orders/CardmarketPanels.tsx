@@ -69,6 +69,7 @@ const MATCH_LABELS: Record<string, string> = {
   'set+number': 'set + number',
   set: 'set',
   'set-approx': 'set (approximate)',
+  'page-number': 'collector number on the product page',
   'only-result': 'only search result',
 };
 

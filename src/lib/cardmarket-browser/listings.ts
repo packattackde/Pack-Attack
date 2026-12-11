@@ -24,6 +24,11 @@ export async function applySellerCountryFilters(page: Page, rules: SellerRules):
   const wantsGermany = rules.sellerCountries.some((c) => c.toLowerCase() === 'germany');
   if (!wantsGermany) return;
 
+  // The product URL already carries the filter (sellerCountry=7); when the page shows it as
+  // ticked there is nothing to click.
+  const preset = page.locator(`input[name="${CARDMARKET_GERMANY_COUNTRY_INPUT}"]`).first();
+  if ((await preset.count()) > 0 && (await preset.isChecked().catch(() => false))) return;
+
   const base = page.url().split('#')[0]!;
   const filterUrl = `${base}#articleFilterSellerLocation`;
   if (!page.url().includes('#articleFilterSellerLocation')) {
@@ -98,7 +103,8 @@ export async function scrapeProductListings(page: Page): Promise<ParsedListing[]
   });
 }
 
-export async function addCheapestListingMatchingRules(
+/** The listing that would be bought on the open product page. Reads only — nothing is put in the cart. */
+export async function findCheapestListingMatchingRules(
   page: Page,
   rules: SellerRules
 ): Promise<ParsedListing> {
@@ -118,6 +124,14 @@ export async function addCheapestListingMatchingRules(
       `No buyable listing matches the seller rules (${ruleText}); ${listings.length} listing(s) on the page.`
     );
   }
+  return pick;
+}
+
+export async function addCheapestListingMatchingRules(
+  page: Page,
+  rules: SellerRules
+): Promise<ParsedListing> {
+  const pick = await findCheapestListingMatchingRules(page, rules);
 
   const { enforceSingleTab } = await import('./single-tab');
   const row = page.locator('.article-row').nth(pick.rowIndex);

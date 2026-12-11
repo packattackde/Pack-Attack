@@ -31,7 +31,7 @@ export type PreparedCartLine = {
   itemId?: string;
   cardName: string;
   productUrl?: string;
-  /** How the printing was identified: admin-url | set+number | set | set-approx | only-result. */
+  /** How the printing was identified: admin-url | set+number | set | set-approx | only-result | page-number. */
   matchedBy?: string;
   seller: string | null;
   itemLocation?: string | null;

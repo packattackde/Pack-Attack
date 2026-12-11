@@ -22,7 +22,7 @@ export type CardmarketResultLine = {
   itemId: string | null;
   cardName: string | null;
   productUrl: string | null;
-  /** admin-url | set+number | set | set-approx | only-result */
+  /** admin-url | set+number | set | set-approx | only-result | page-number */
   matchedBy: string | null;
   seller: string | null;
   itemLocation: string | null;

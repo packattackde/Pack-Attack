@@ -44,9 +44,18 @@ Columns on `Order`: `cardmarketQueuedAt`, `cardmarketStartedAt`, `cardmarketPrep
   `Mewtwo ex - 157/128` → `Mewtwo ex`, set `SWSH06: Chilling Reign` → `Chilling Reign`.
 - The search results are matched on card name **and** set name / set code; the collector number
   decides between several versions in one set.
+- The collector number is confirmed in one of two places (checked on the live site, Dec 2026):
+  - **Pokémon** result titles carry it — `Charizard ex (OBF 125)`. The title wins over the link
+    slug (Cardmarket has slugs that disagree with their title).
+  - **Magic** result titles are just the name, and the regular and `…: Extras` printings are both
+    called `Esper Sentinel`. There the worker opens the product page and compares its
+    **Number** field; if it differs it tries the sister sets (`…: Extras`, `…: Promos`), at most
+    six product pages.
 - A **special version** (`(Showcase)`, `(Borderless)`, `(Alternate Art)`, …) is only bought when
-  the collector number confirms the product (number in the Cardmarket link, or a number column
-  on the result row). Otherwise it fails rather than buy the regular, cheaper printing.
+  the collector number confirms the product. Otherwise it fails rather than buy the regular,
+  cheaper printing.
+- Not stored on a Pullforge card, so not matched: foil / reverse-holo finish. Flesh and Blood
+  sells "Regular" and "Rainbow Foil" as separate products — those lines need a product link.
 - When it cannot decide (other sets only, several versions, old order line without a set) it
   **fails with the list of what it saw** instead of buying the first hit.
 - An admin can paste the Cardmarket product address on the order line (expand the order →
@@ -84,6 +93,8 @@ about to be bought. If a row does not show its condition or language, the result
 - **Looking at that Chrome** (to sign in, or to pass Cardmarket's “Verify you are human” check):
   on your PC run `npm run cardmarket:remote-view`. It opens an SSH tunnel and the remote view in
   your browser. Keep exactly one tab open in that Chrome.
+  The server's `/etc/ssh/sshd_config` allows exactly this one forward
+  (`AllowTcpForwarding local` + `PermitOpen 127.0.0.1:6080`); everything else stays refused.
 - The worker never clicks or works around the security check. While it is shown — or while the
   browser is logged out — the worker waits, the orders page says so, and admins get one email.
 
@@ -126,6 +137,10 @@ waits for **Mark paid** before the next. All lines of an order must be the same 
 ## Tools
 
 - `npm run test:cardmarket:unit` — matching, seller rules, ship-to, batching.
+- `npm run cardmarket:dry-run -- --game POKEMON --name "Umbreon VMAX" --set "SWSH07: Evolving Skies" --number 095/203`
+  (or a `cards.json` list) — runs the worker's real search, printing match and offer selection
+  on Cardmarket and prints what it would buy. **Nothing is put in the cart.** Same single tab as
+  the worker, so not while a cart is being filled.
 - `npm run cardmarket:probe -- <url> [search|product|none] [screenshot.png]` — read-only look at
   a Cardmarket page through the attached Chrome (what links / rows / filters the code sees).
   Use it after Cardmarket changes its pages.
