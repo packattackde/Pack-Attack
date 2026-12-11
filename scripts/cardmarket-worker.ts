@@ -137,15 +137,17 @@ const SESSION_MESSAGES: Record<Exclude<WorkerState, 'idle'>, string> = {
  * - active: load the Cardmarket start page and read the login state.
  * - passive: only read the page that is open. An empty browser (about:blank) is sent to Cardmarket
  *   now and then; a page a person may be using is never navigated away.
+ * - readonly: read the open page and nothing else — no navigation, no closing of extra tabs.
  */
-async function inspectSession(mode: 'active' | 'passive'): Promise<Session> {
+async function inspectSession(mode: 'active' | 'passive' | 'readonly'): Promise<Session> {
   const fulfillment = new CardmarketBrowserFulfillment(config);
   try {
+    const readOnly = mode === 'readonly';
     let navigate = mode === 'active';
     if (!navigate) {
-      const url = await fulfillment.currentUrl();
+      const url = await fulfillment.currentUrl({ readOnly });
       const emptyBrowser = /^(about:|chrome:|edge:)/i.test(url) || url === '';
-      if (emptyBrowser && Date.now() - lastBlankNavigateAt > BLANK_NAVIGATE_MS) {
+      if (emptyBrowser && mode === 'passive' && Date.now() - lastBlankNavigateAt > BLANK_NAVIGATE_MS) {
         navigate = true;
       } else if (!/cardmarket\.com/i.test(url) && !emptyBrowser) {
         // Some other site (e.g. a payment page): leave it alone and keep what we knew.
@@ -160,7 +162,7 @@ async function inspectSession(mode: 'active' | 'passive'): Promise<Session> {
     }
     if (navigate) lastBlankNavigateAt = Date.now();
 
-    const result = await fulfillment.checkSession({ navigate });
+    const result = await fulfillment.checkSession({ navigate, readOnly });
     if (result.state === 'ok') {
       return { state: 'idle', username: result.username, message: null };
     }
@@ -326,7 +328,11 @@ async function runJob(job: Job): Promise<void> {
 
 async function tick(): Promise<void> {
   if (cartBlockedBy) {
-    // A filled cart is waiting to be paid — someone may be checking out in this browser. Hands off.
+    // A filled cart is waiting to be paid — someone may be checking out in this browser. Hands off:
+    // only read the open page (no navigation, no sign-in). A reading that looks worse than "fine"
+    // is not trusted while a person is clicking through checkout pages.
+    const seen = await inspectSession('readonly');
+    if (seen.state === 'idle' || session?.state !== 'idle') session = seen;
     const res = await heartbeat(false);
     if (res.blockedBy) return;
   }

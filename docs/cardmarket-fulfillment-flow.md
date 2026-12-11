@@ -40,8 +40,13 @@ Columns on `Order`: `cardmarketQueuedAt`, `cardmarketStartedAt`, `cardmarketPrep
 `src/lib/cardmarket-browser/product-match.ts` (unit-tested in `tests/cardmarket/product-match.test.ts`):
 
 - The game comes from the order line (`POKEMON` → `/Pokemon/`, …), not from the card name.
+- Pullforge names are cleaned before searching: `Esper Sentinel (Showcase)` → `Esper Sentinel`,
+  `Mewtwo ex - 157/128` → `Mewtwo ex`, set `SWSH06: Chilling Reign` → `Chilling Reign`.
 - The search results are matched on card name **and** set name / set code; the collector number
   decides between several versions in one set.
+- A **special version** (`(Showcase)`, `(Borderless)`, `(Alternate Art)`, …) is only bought when
+  the collector number confirms the product (number in the Cardmarket link, or a number column
+  on the result row). Otherwise it fails rather than buy the regular, cheaper printing.
 - When it cannot decide (other sets only, several versions, old order line without a set) it
   **fails with the list of what it saw** instead of buying the first hit.
 - An admin can paste the Cardmarket product address on the order line (expand the order →

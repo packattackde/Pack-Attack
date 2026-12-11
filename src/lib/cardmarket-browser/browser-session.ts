@@ -44,6 +44,28 @@ export class CardmarketBrowserSession {
     await this.close().catch(() => undefined);
   }
 
+  /**
+   * Look only: the Cardmarket tab (or the first tab) as it is. Unlike getPage() this closes no
+   * other tabs, installs no popup guard and applies no cookies — for when a person may be using
+   * the browser (e.g. paying a cart, where the payment provider opens its own window).
+   */
+  async peekPage(): Promise<Page | null> {
+    if (this.aborted) {
+      throw new Error('Cardmarket job was aborted.');
+    }
+    if (!this.browser) {
+      try {
+        this.browser = await chromium.connectOverCDP(this.config.cdpUrl, { timeout: 8000 });
+      } catch {
+        throw new CardmarketBrowserUnavailableError(
+          `Cannot connect to the Cardmarket Chrome at ${this.config.cdpUrl}.`
+        );
+      }
+    }
+    const pages = (this.browser.contexts()[0]?.pages() ?? []).filter((p) => !p.isClosed());
+    return pages.find((p) => p.url().includes('cardmarket.com')) ?? pages[0] ?? null;
+  }
+
   async getPage(): Promise<Page> {
     if (this.aborted) {
       throw new Error('Cardmarket job was aborted.');

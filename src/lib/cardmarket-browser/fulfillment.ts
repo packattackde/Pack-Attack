@@ -12,6 +12,7 @@ import { addCheapestListingMatchingRules, scrapeProductListings } from './listin
 import { listingMatchesRules, withListingFilters } from './seller-rules';
 import {
   parseProductHref,
+  cardmarketSearchQuery,
   pickProductCandidate,
   type ProductCandidate,
   type ProductMatchedBy,
@@ -109,14 +110,16 @@ export class CardmarketBrowserFulfillment {
    * - `navigate: false` only looks at the page that is already open, so a person who is logging in
    *   or passing the security check in that window is never interrupted.
    */
-  async checkSession(options: { navigate: boolean }): Promise<{
+  async checkSession(options: { navigate: boolean; readOnly?: boolean }): Promise<{
     state: CardmarketSessionState;
     username: string | null;
   }> {
-    const page = await this.session.getPage();
+    // readOnly: do not even tidy up tabs (a person may be paying in this browser).
+    const page = options.readOnly ? await this.session.peekPage() : await this.session.getPage();
+    if (!page) return { state: 'needs_login', username: null };
     let botCheck = false;
     try {
-      if (options.navigate) {
+      if (options.navigate && !options.readOnly) {
         await gotoCardmarket(page, this.config.gameBasePath);
         await dismissCookieBanner(page);
       } else {
@@ -138,9 +141,10 @@ export class CardmarketBrowserFulfillment {
     return { state: botCheck ? 'bot_check' : 'needs_login', username: null };
   }
 
-  /** URL of the tab the automation uses (no navigation). */
-  async currentUrl(): Promise<string> {
-    return (await this.session.getPage()).url();
+  /** URL of the tab the automation uses (no navigation; with readOnly no tab is touched at all). */
+  async currentUrl(options: { readOnly?: boolean } = {}): Promise<string> {
+    const page = options.readOnly ? await this.session.peekPage() : await this.session.getPage();
+    return page?.url() ?? '';
   }
 
   /**
@@ -160,10 +164,13 @@ export class CardmarketBrowserFulfillment {
       productUrl = wanted.productUrl;
       matchedBy = 'admin-url';
     } else {
-      const searchUrl = cardmarketProductSearchUrl(wanted.cardName, { game });
+      // Search for the bare card name: Pullforge names carry version notes and numbers
+      // ("Esper Sentinel (Showcase)", "Mewtwo ex - 157/128") that Cardmarket does not use.
+      const query = cardmarketSearchQuery(wanted.cardName) || wanted.cardName;
+      const searchUrl = cardmarketProductSearchUrl(query, { game });
       await gotoCardmarket(page, searchUrl);
       await dismissCookieBanner(page);
-      const candidates = await collectProductCandidates(page, wanted.cardName);
+      const candidates = await collectProductCandidates(page, query);
       let match = pickProductCandidate(candidates, wanted);
 
       // Cards with many printings spread over several result pages; look a few pages further
@@ -176,7 +183,7 @@ export class CardmarketBrowserFulfillment {
         const known = new Set(candidates.map((c) => c.href));
         await gotoCardmarket(page, `${searchUrl}&site=${site}`);
         const more = (
-          await collectProductCandidates(page, wanted.cardName, 8_000).catch(
+          await collectProductCandidates(page, query, 8_000).catch(
             (error): ProductCandidate[] => {
               if (error instanceof CardmarketProductMatchError) return []; // page past the last one
               throw error;
@@ -357,8 +364,19 @@ async function collectProductCandidates(
 ): Promise<ProductCandidate[]> {
   const currentPath = new URL(page.url()).pathname;
   if (parseProductHref(currentPath)?.cardSlug) {
-    const heading = (await page.locator('h1').first().textContent().catch(() => null)) ?? search;
-    return [{ href: currentPath, text: heading.replace(/\s+/g, ' ').trim() }];
+    // The heading also holds the expansion name in a nested element; take the title's own text.
+    const heading = await page
+      .evaluate(() => {
+        const h1 = document.querySelector('h1');
+        if (!h1) return '';
+        const own = [...h1.childNodes]
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .map((node) => node.textContent ?? '')
+          .join(' ');
+        return own.trim() ? own : (h1.textContent ?? '');
+      })
+      .catch(() => '');
+    return [{ href: currentPath, text: heading.replace(/\s+/g, ' ').trim() || search }];
   }
 
   const firstProduct = page.locator('a[href*="/Products/Singles/"]').first();
@@ -373,10 +391,14 @@ async function collectProductCandidates(
     const links = [...document.querySelectorAll('a[href*="/Products/Singles/"]')] as HTMLAnchorElement[];
     return links.map((a) => {
       const row = a.closest('[id^="productRow"], .row, tr');
+      // Only a dedicated number column counts as the collector number (never prices or stock).
+      const numberCell = row?.querySelector('[class*="col-number" i], [class*="collector" i]');
+      const number = (numberCell?.textContent ?? '').replace(/\s+/g, ' ').trim();
       return {
         href: a.getAttribute('href') ?? '',
         text: (a.textContent ?? '').replace(/\s+/g, ' ').trim(),
         rowText: (row?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 300),
+        number: /^#?[A-Za-z]{0,4}\d+[A-Za-z]?(\/[A-Za-z]{0,4}\d+)?$/.test(number) ? number : undefined,
       };
     });
   });
