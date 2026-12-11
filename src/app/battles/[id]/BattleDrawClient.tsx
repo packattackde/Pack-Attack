@@ -9,6 +9,7 @@ import { AddBotsControl } from '../components/AddBotsControl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { CardTransferAnimation } from './CardTransferAnimation';
+import { BattleBackdrop, BATTLE_PANEL, BATTLE_PANEL_SUBTLE, PLAYER_COLORS, PlayerAvatar, VersusRow } from './battle-ui';
 
 type Participant = {
   id: string;
@@ -368,11 +369,15 @@ export function BattleDrawClient({
   }, [battle.pulls, battle.participants, battle.battleMode, battle.winnerId]);
 
   const emptySlots = battle.maxParticipants - battle.participants.length;
+  const colorFor = (participantId: string) => {
+    const idx = battle.participants.findIndex(p => p.id === participantId);
+    return PLAYER_COLORS[(idx < 0 ? 0 : idx) % PLAYER_COLORS.length];
+  };
+  const backdropImage = battle.roundBoxes?.[0]?.box.imageUrl || battle.box?.imageUrl || null;
 
   return (
-    <div className="min-h-screen font-display">
-      <div className="fixed inset-0 bg-grid opacity-20 pointer-events-none" />
-      <div className="fixed inset-0 radial-gradient pointer-events-none" />
+    <div className="relative min-h-screen font-display">
+      <BattleBackdrop imageUrl={backdropImage} />
 
       <div className="relative container py-10 sm:py-14 max-w-5xl">
         <Link href="/battles" className="inline-flex items-center gap-2 text-[#8888aa] hover:text-white mb-6 transition-colors text-sm">
@@ -380,7 +385,7 @@ export function BattleDrawClient({
         </Link>
 
         {/* ── Battle Header ── */}
-        <div className="bg-[#12123a] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 mb-6">
+        <div className={`${BATTLE_PANEL} p-5 mb-6`}>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-center gap-3">
               {(battle.roundBoxes && battle.roundBoxes.length > 0) ? (
@@ -460,101 +465,86 @@ export function BattleDrawClient({
             )}
 
             {/* Player Seats */}
-            <div className="bg-[#100d22] border border-[rgba(255,255,255,0.08)] rounded-2xl p-6 mb-6">
-              <div className="flex items-center justify-between mb-5">
+            <div className={`${BATTLE_PANEL} p-6 sm:p-8 mb-6`}>
+              <div className="flex items-center justify-between mb-6">
                 <h2 className="text-sm font-semibold text-[#8888aa] uppercase tracking-wider">{t('lobby.participants')}</h2>
-                <span className="text-xs text-[#666688]">{battle.participants.length}/{battle.maxParticipants}</span>
+                <span className="text-xs font-semibold text-[#c8c8d8] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 tabular-nums">
+                  {battle.participants.length}/{battle.maxParticipants}
+                </span>
               </div>
 
-              <div className="flex items-center justify-center gap-4 flex-wrap">
-                {battle.participants.map((p, i) => (
-                  <motion.div
-                    key={p.id}
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: i * 0.1 }}
-                    className="relative"
-                  >
-                    <div className={`w-24 h-28 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition-all duration-300 ${
-                      p.isReady
-                        ? 'border-[#ff2ea6] bg-[#ff2ea6]/10 shadow-[0_0_20px_rgba(255,46,166,0.15)]'
-                        : 'border-[rgba(255,255,255,0.1)] bg-[#12123a]'
-                    }`}>
-                      <div className={`w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold transition-all duration-300 ${
-                        p.isReady
-                          ? 'bg-gradient-to-br from-[#ff2ea6] to-[#8b5cf6] text-white shadow-[0_0_12px_rgba(255,46,166,0.3)]'
-                          : 'bg-[#100d22] text-[#8888aa]'
-                      }`}>
-                        {p.user.name?.[0]?.toUpperCase() || '?'}
-                      </div>
-                      <span className="text-xs text-white font-medium truncate max-w-[80px] text-center">
-                        {p.user.name || t('lobby.playerFallback')}
-                      </span>
-                    </div>
-
-                    {/* Creator crown */}
-                    {p.userId === battle.creatorId && (
-                      <div className="absolute -top-2 -left-2 w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center">
-                        <Crown className="w-3 h-3 text-black" />
-                      </div>
-                    )}
-
-                    {/* Ready indicator */}
-                    {p.isReady && (
+              <VersusRow
+                vsLabel={t('lobby.vs')}
+                vsSize={battle.maxParticipants > 2 ? 'sm' : 'lg'}
+                items={[
+                  ...battle.participants.map((p, i) => {
+                    const color = colorFor(p.id);
+                    return (
                       <motion.div
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        transition={{ type: 'spring', stiffness: 300, damping: 15 }}
-                        className="absolute -top-2 -right-2 w-6 h-6 bg-[#ff2ea6] rounded-full flex items-center justify-center"
+                        key={p.id}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.1 }}
+                        className="relative"
                       >
-                        <Check className="w-3.5 h-3.5 text-white" />
+                        <div
+                          className="w-32 h-40 rounded-2xl border flex flex-col items-center justify-center gap-3 transition-all duration-300 bg-[#0a0a2e]/80"
+                          style={{
+                            borderColor: p.isReady ? color : 'rgba(255,255,255,0.1)',
+                            boxShadow: p.isReady ? `0 0 28px ${color}40, inset 0 0 30px ${color}14` : undefined,
+                          }}
+                        >
+                          <PlayerAvatar name={p.user.name} color={color} size={56} highlight={p.isReady} />
+                          <span className="text-sm text-white font-semibold truncate max-w-[110px] text-center">
+                            {p.user.name || t('lobby.playerFallback')}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-widest ${p.isReady ? '' : 'text-[#666688]'}`}
+                            style={p.isReady ? { color } : undefined}
+                          >
+                            {p.isReady ? t('lobby.ready') : '…'}
+                          </span>
+                        </div>
+
+                        {p.userId === battle.creatorId && (
+                          <div className="absolute -top-2 -left-2 w-6 h-6 bg-amber-400 rounded-full flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.5)]">
+                            <Crown className="w-3.5 h-3.5 text-black" />
+                          </div>
+                        )}
+
+                        {p.isReady && (
+                          <motion.div
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            transition={{ type: 'spring', stiffness: 300, damping: 15 }}
+                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center"
+                            style={{ background: color }}
+                          >
+                            <Check className="w-3.5 h-3.5 text-white" />
+                          </motion.div>
+                        )}
+
+                        {canAddBattleBots && p.user.isBot && (
+                          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 text-[9px] px-2 py-0.5 bg-[#8b5cf6]/25 text-[#c4b5fd] border border-[#8b5cf6]/30 rounded-full font-semibold">
+                            {t('lobby.bot')}
+                          </div>
+                        )}
                       </motion.div>
-                    )}
-
-                    {/* Bot badge */}
-                    {canAddBattleBots && p.user.isBot && (
-                      <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-[9px] px-1.5 py-0.5 bg-purple-500/20 text-purple-400 rounded-full font-medium">
-                        {t('lobby.bot')}
+                    );
+                  }),
+                  ...Array.from({ length: emptySlots }).map((_, i) => (
+                    <div
+                      key={`empty-${i}`}
+                      className="w-32 h-40 rounded-2xl border border-dashed border-[rgba(255,255,255,0.12)] flex flex-col items-center justify-center gap-3 bg-[#06061a]/60"
+                    >
+                      <div className="w-14 h-14 rounded-full border border-dashed border-[rgba(255,255,255,0.15)] flex items-center justify-center animate-pulse">
+                        <Plus className="w-5 h-5 text-[#555577]" />
                       </div>
-                    )}
-                  </motion.div>
-                ))}
-
-                {/* VS divider between filled seats */}
-                {battle.participants.length >= 2 && battle.participants.length < battle.maxParticipants && (
-                  <div className="hidden sm:flex items-center px-2">
-                    <span className="text-[#ff2ea6]/30 font-bold text-sm">{t('lobby.vs')}</span>
-                  </div>
-                )}
-
-                {/* Empty slots */}
-                {Array.from({ length: emptySlots }).map((_, i) => (
-                  <div
-                    key={`empty-${i}`}
-                    className="w-24 h-28 rounded-2xl border-2 border-dashed border-[rgba(255,255,255,0.08)] flex flex-col items-center justify-center gap-2 bg-[#0e0e2a]"
-                  >
-                    <div className="w-12 h-12 rounded-full border-2 border-dashed border-[rgba(255,255,255,0.08)] flex items-center justify-center animate-pulse">
-                      <Plus className="w-5 h-5 text-[#444466]" />
+                      <span className="text-[11px] uppercase tracking-widest text-[#555577]">{t('lobby.free')}</span>
                     </div>
-                    <span className="text-[10px] text-[#444466]">{t('lobby.free')}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* VS divider for 2-player battles */}
-              {battle.maxParticipants === 2 && battle.participants.length === 2 && (
-                <div className="flex items-center justify-center my-4">
-                  <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#ff2ea6]/20 to-transparent" />
-                  <motion.span
-                    initial={{ scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="px-4 text-[#ff2ea6] font-bold text-lg"
-                  >
-                    {t('lobby.vs')}
-                  </motion.span>
-                  <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#ff2ea6]/20 to-transparent" />
-                </div>
-              )}
+                  )),
+                ]}
+              />
             </div>
 
             {/* Action Buttons */}
@@ -612,7 +602,7 @@ export function BattleDrawClient({
 
         {/* ── Live Scoreboard during reveal ── */}
         {(isDrawing || battleComplete) && !showWinnerReveal && (
-          <div className="bg-[#100d22]/80 border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 mb-6">
+          <div className={`${BATTLE_PANEL} p-5 mb-6`}>
             <div className="flex items-center gap-2 mb-4">
               <Trophy className="w-4 h-4 text-amber-400" />
               <span className="text-sm font-semibold text-[#8888aa] uppercase tracking-wider">{t('lobby.liveScoreboard')}</span>
@@ -624,12 +614,16 @@ export function BattleDrawClient({
                 return (
                   <div key={p.id} className="flex items-center gap-3">
                     <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                      i === 0 ? 'bg-[#ff2ea6] text-white' : 'bg-[#12123a] text-[#8888aa]'
+                      i === 0 ? 'bg-amber-400 text-black shadow-[0_0_12px_rgba(251,191,36,0.5)]' : 'bg-white/5 text-[#8888aa]'
                     }`}>{i + 1}</div>
                     <span className="text-white text-sm font-medium w-28 truncate">{p.user.name || p.user.email}</span>
-                    <div className="flex-1 h-6 bg-[#12123a] rounded-full overflow-hidden">
+                    <div className="flex-1 h-6 bg-[#06061a]/80 border border-white/5 rounded-full overflow-hidden">
                       <motion.div
-                        className={`h-full rounded-full ${i === 0 ? 'bg-gradient-to-r from-[#ff2ea6]/80 to-[#ff2ea6]' : 'bg-gradient-to-r from-[#8888aa]/40 to-[#8888aa]/60'}`}
+                        className="h-full rounded-full"
+                        style={{
+                          background: `linear-gradient(90deg, ${colorFor(p.id)}66, ${colorFor(p.id)})`,
+                          boxShadow: i === 0 ? `0 0 14px ${colorFor(p.id)}88` : undefined,
+                        }}
                         initial={{ width: 0 }}
                         animate={{ width: `${Math.max(barWidth, 2)}%` }}
                         transition={{ duration: 0.8, ease: 'easeOut' }}
@@ -663,9 +657,9 @@ export function BattleDrawClient({
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="bg-[#100d22] border border-[#ff2ea6]/40 rounded-2xl overflow-hidden shadow-[0_0_40px_rgba(255,46,166,0.15)]"
+                className={`${BATTLE_PANEL} overflow-hidden !border-[#ff2ea6]/40`}
               >
-                <div className="bg-[#ff2ea6]/10 px-5 py-3 flex items-center justify-between">
+                <div className="bg-gradient-to-r from-[#ff2ea6]/15 via-[#8b5cf6]/10 to-[#23e6ff]/10 border-b border-white/5 px-5 py-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#ff2ea6] animate-pulse" />
                     <span className="text-sm font-bold text-white">{t('detail.roundLabel')} {currentRevealRound}</span>
@@ -682,18 +676,27 @@ export function BattleDrawClient({
                   <span className="text-xs text-[#666688]">{currentRevealRound}/{battle.rounds}</span>
                 </div>
                 <div className="p-6">
-                  <div className="flex flex-col sm:flex-row items-stretch justify-center gap-4">
-                    {battle.participants.map((participant) => {
+                  <VersusRow
+                    vsLabel={t('lobby.vs')}
+                    vsSize={battle.participants.length > 2 ? 'sm' : 'md'}
+                    items={battle.participants.map((participant) => {
                       const pull = (pullsByRound[currentRevealRound] || []).find(p => p.participantId === participant.id);
                       const isLocked = lockedSlots.has(participant.id);
                       const allImages = (battle.pulls || []).filter(p => p.itemImage).map(p => p.itemImage!);
                       const pName = participant.user.name || t('lobby.playerFallback');
 
                       return (
-                        <div key={participant.id} className="flex-1 max-w-[220px] mx-auto sm:mx-0">
+                        <div key={participant.id} className="w-full max-w-[220px] sm:flex-1">
                           {/* Player name tag */}
                           <div className="flex items-center justify-center gap-2 mb-3">
-                            <span className={`text-xs font-bold uppercase tracking-wider ${isLocked ? 'text-[#ff2ea6]' : 'text-[#8888aa]'}`}>
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ background: colorFor(participant.id), boxShadow: `0 0 8px ${colorFor(participant.id)}` }}
+                            />
+                            <span
+                              className="text-xs font-bold uppercase tracking-wider truncate"
+                              style={{ color: isLocked ? colorFor(participant.id) : '#8888aa' }}
+                            >
                               {pName}
                             </span>
                             {isLocked ? (
@@ -712,8 +715,8 @@ export function BattleDrawClient({
                           {/* Slot reel container */}
                           <div className={`relative rounded-xl border-2 overflow-hidden transition-all duration-500 ${
                             isLocked
-                              ? `${getRarityColor(pull?.itemRarity || null)} bg-[#12123a] shadow-[0_0_20px_rgba(255,46,166,0.2)]`
-                              : 'border-[rgba(255,255,255,0.15)] bg-[#0e0e2a]'
+                              ? `${getRarityColor(pull?.itemRarity || null)} bg-[#0a0a2e]`
+                              : 'border-[rgba(255,255,255,0.12)] bg-[#06061a]'
                           }`} style={{ height: 280 }}>
                             {isLocked && pull ? (
                               /* Locked: show the actual card */
@@ -787,8 +790,8 @@ export function BattleDrawClient({
                                   })}
                                 </div>
                                 {/* Gradient fade top/bottom */}
-                                <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#0e0e2a] to-transparent z-10 pointer-events-none" />
-                                <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0e0e2a] to-transparent z-10 pointer-events-none" />
+                                <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#06061a] to-transparent z-10 pointer-events-none" />
+                                <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#06061a] to-transparent z-10 pointer-events-none" />
                                 {/* Center highlight line */}
                                 <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 h-32 border-2 border-[#ff2ea6]/30 rounded-lg z-20 pointer-events-none" />
                                 {/* SPINNING label */}
@@ -814,14 +817,7 @@ export function BattleDrawClient({
                         </div>
                       );
                     })}
-                  </div>
-
-                  {/* VS divider for 2 players */}
-                  {battle.participants.length === 2 && (
-                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 hidden sm:flex">
-                      <span className="text-[#ff2ea6]/20 font-black text-2xl">{t('lobby.vs')}</span>
-                    </div>
-                  )}
+                  />
                 </div>
               </motion.div>
             )}
@@ -833,8 +829,8 @@ export function BattleDrawClient({
 
               if (!isRevealed && round !== currentRevealRound) {
                 return (
-                  <div key={round} className="bg-[#0e0e2a] border border-dashed border-[rgba(255,255,255,0.05)] rounded-xl p-4 flex items-center justify-center">
-                    <span className="text-[#333355] text-sm">{t('detail.roundLabel')} {round}</span>
+                  <div key={round} className="bg-[#06061a]/50 border border-dashed border-[rgba(255,255,255,0.07)] rounded-xl p-4 flex items-center justify-center">
+                    <span className="text-[#444466] text-sm">{t('detail.roundLabel')} {round}</span>
                   </div>
                 );
               }
@@ -850,9 +846,9 @@ export function BattleDrawClient({
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4 }}
-                  className="bg-[#12123a] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden"
+                  className={`${BATTLE_PANEL_SUBTLE} overflow-hidden`}
                 >
-                  <div className="px-4 py-2.5 bg-[#0e0e2a] flex items-center justify-between">
+                  <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/5 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-white">{t('detail.roundLabel')} {round}</span>
                       {battle.roundBoxes && battle.roundBoxes.length > 0 && (() => {
@@ -877,7 +873,7 @@ export function BattleDrawClient({
                         <div
                           key={pull.id}
                           className={`flex items-center gap-2 px-3 py-2 rounded-lg border ${
-                            isRoundBest ? 'border-[#ff2ea6]/40 bg-[#ff2ea6]/5' : 'border-[rgba(255,255,255,0.06)] bg-[#0e0e2a]'
+                            isRoundBest ? 'border-[#ff2ea6]/40 bg-[#ff2ea6]/5' : 'border-[rgba(255,255,255,0.06)] bg-[#06061a]/60'
                           } ${isTransferred ? 'opacity-60' : ''}`}
                         >
                           {pull.itemImage ? (
@@ -913,24 +909,27 @@ export function BattleDrawClient({
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ duration: 0.6, ease: 'easeOut' }}
-                  className="bg-gradient-to-b from-blue-500/10 to-blue-500/5 border border-blue-500/30 rounded-3xl p-10 text-center"
+                  className={`${BATTLE_PANEL} !rounded-3xl !border-[#23e6ff]/30 p-10 text-center`}
                 >
                   <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3, type: 'spring', stiffness: 200 }} className="text-5xl sm:text-7xl mb-5">
                     🤝
                   </motion.div>
                   <h2 className="text-3xl font-bold text-white mb-3">{t('lobby.drawResult')}</h2>
                   <p className="text-[#8888aa] text-lg max-w-md mx-auto">{t('lobby.drawResultDesc')}</p>
-                  <div className="mt-6 flex items-center justify-center gap-6">
-                    {battle.participants.map(p => (
-                      <div key={p.id} className="text-center">
-                        <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-xl font-bold text-white mx-auto mb-2">
-                          {p.user.name?.[0] || '?'}
+                  <VersusRow
+                    className="mt-6"
+                    vsLabel={t('lobby.vs')}
+                    vsSize="sm"
+                    items={battle.participants.map(p => (
+                      <div key={p.id} className="text-center px-2">
+                        <div className="flex justify-center mb-2">
+                          <PlayerAvatar name={p.user.name} color={colorFor(p.id)} size={56} />
                         </div>
                         <div className="text-white text-sm font-medium">{p.user.name || p.user.email}</div>
-                        <div className="text-amber-400 font-bold">{(participantTotals[p.id] || 0).toFixed(2)}</div>
+                        <div className="text-amber-400 font-bold tabular-nums">{(participantTotals[p.id] || 0).toFixed(2)}</div>
                       </div>
                     ))}
-                  </div>
+                  />
                 </motion.div>
               ) : battle.winnerId ? (
                 <motion.div
@@ -942,10 +941,8 @@ export function BattleDrawClient({
                   <div className="absolute inset-0 bg-gradient-to-b from-[#ff2ea6]/8 via-transparent to-transparent rounded-3xl" />
                   <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(600px,100vw)] h-[300px] bg-[#ff2ea6]/5 rounded-full blur-[100px]" />
 
-                  <div className={`relative border rounded-3xl p-10 ${
-                    battle.winnerId === currentUserId
-                      ? 'border-[#ff2ea6]/40 bg-[#ff2ea6]/5'
-                      : 'border-[rgba(255,255,255,0.12)] bg-[#100d22]/80'
+                  <div className={`relative ${BATTLE_PANEL} !rounded-3xl p-6 sm:p-10 ${
+                    battle.winnerId === currentUserId ? '!border-[#ff2ea6]/50' : ''
                   }`}>
                     <div className="flex justify-center mb-6">
                       <motion.div
@@ -986,32 +983,38 @@ export function BattleDrawClient({
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: 0.7 }}
-                      className="flex flex-col sm:flex-row items-stretch justify-center gap-4 mb-8 max-w-2xl mx-auto w-full px-2"
+                      className="mb-8 max-w-2xl mx-auto w-full px-2"
                     >
-                      {sortedByScore.map((p, i) => {
-                        const isWinner = p.userId === battle.winnerId;
-                        return (
-                          <motion.div
-                            key={p.id}
-                            initial={{ scale: 0.8, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ delay: 0.8 + i * 0.15 }}
-                            className={`flex-1 rounded-2xl p-5 text-center border ${
-                              isWinner ? 'bg-[#ff2ea6]/10 border-[#ff2ea6]/30' : 'bg-[#12123a] border-[rgba(255,255,255,0.08)]'
-                            }`}
-                          >
-                            <div className={`w-12 h-12 rounded-full mx-auto mb-3 flex items-center justify-center text-lg font-bold ${
-                              isWinner ? 'bg-gradient-to-br from-[#ff2ea6] to-[#8b5cf6] text-white' : 'bg-[#100d22] text-[#8888aa]'
-                            }`}>{p.user.name?.[0] || '?'}</div>
-                            <div className="text-white font-semibold mb-1 truncate">{p.user.name || p.user.email}</div>
-                            <div className={`text-2xl font-bold mb-1 ${isWinner ? 'text-[#ff2ea6]' : 'text-amber-400'}`}>
-                              {p.runningTotal.toFixed(2)}
-                            </div>
-                            <div className="text-xs text-[#8888aa]">{isWinner ? '👑' : ''}</div>
-                            {isWinner && <Crown className="w-5 h-5 text-[#ff2ea6] mx-auto mt-2" />}
-                          </motion.div>
-                        );
-                      })}
+                      <VersusRow
+                        vsLabel={t('lobby.vs')}
+                        vsSize="sm"
+                        items={sortedByScore.map((p, i) => {
+                          const isWinner = p.userId === battle.winnerId;
+                          const color = colorFor(p.id);
+                          return (
+                            <motion.div
+                              key={p.id}
+                              initial={{ scale: 0.8, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              transition={{ delay: 0.8 + i * 0.15 }}
+                              className="w-full sm:flex-1 rounded-2xl p-5 text-center border bg-[#06061a]/70"
+                              style={{
+                                borderColor: isWinner ? `${color}80` : 'rgba(255,255,255,0.08)',
+                                boxShadow: isWinner ? `0 0 30px ${color}30` : undefined,
+                              }}
+                            >
+                              <div className="flex justify-center mb-3">
+                                <PlayerAvatar name={p.user.name} color={color} size={48} highlight={isWinner} />
+                              </div>
+                              <div className="text-white font-semibold mb-1 truncate">{p.user.name || p.user.email}</div>
+                              <div className={`text-2xl font-bold tabular-nums ${isWinner ? 'text-white' : 'text-amber-400'}`}>
+                                {p.runningTotal.toFixed(2)}
+                              </div>
+                              {isWinner && <Crown className="w-5 h-5 text-amber-400 mx-auto mt-2" />}
+                            </motion.div>
+                          );
+                        })}
+                      />
                     </motion.div>
 
                     {/* Card Transfer Animation — fires right after the winner announcement
@@ -1052,7 +1055,7 @@ export function BattleDrawClient({
         {/* Post-battle actions */}
         {battleComplete && (
           <div className="flex gap-3 justify-center">
-            <Link href="/battles" className="px-6 py-3 bg-[#12123a] text-white font-semibold rounded-xl hover:bg-[#100d22] transition-all border border-[rgba(255,255,255,0.08)]">
+            <Link href="/battles" className="px-6 py-3 bg-[#0a0a2e]/80 backdrop-blur-xl text-white font-semibold rounded-xl hover:border-[#ff2ea6]/40 transition-all border border-[rgba(255,255,255,0.1)]">
               {t('detail.backToLobby')}
             </Link>
             <Link href="/battles/create" className="px-6 py-3 bg-[#ff2ea6] text-white font-semibold rounded-xl hover:bg-[#E879F9] transition-all">
