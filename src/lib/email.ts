@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import { prisma } from './prisma';
 import { EmailType, EmailStatus } from '@prisma/client';
+import { LEGAL_ENTITY } from './legal-entity';
 
 // Lazy initialize Resend to avoid errors during build
 let resend: Resend | null = null;
@@ -488,5 +489,52 @@ export function generateVerificationToken(): { token: string; expires: Date } {
   const token = crypto.randomUUID();
   const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
   return { token, expires };
+}
+
+export interface WithdrawalRequestPayload {
+  name: string;
+  email: string;
+  orderDate?: string;
+  description: string;
+}
+
+/**
+ * Consumer withdrawal via electronic function (§ 356a BGB).
+ */
+export async function sendWithdrawalRequestEmail(
+  payload: WithdrawalRequestPayload
+): Promise<SendEmailResult> {
+  const subject = `Widerrufserklärung — ${payload.name}`;
+  const html = `
+    <h2>Widerruf über ${APP_URL}/widerruf</h2>
+    <p><strong>Name:</strong> ${payload.name}</p>
+    <p><strong>E-Mail:</strong> ${payload.email}</p>
+    <p><strong>Bestellt/erhalten am:</strong> ${payload.orderDate || '—'}</p>
+    <p><strong>Vertrag/Leistung:</strong></p>
+    <pre style="white-space:pre-wrap;font-family:inherit;">${payload.description}</pre>
+  `;
+
+  try {
+    const client = getResendClient();
+    const { data, error } = await client.emails.send({
+      from: FROM_EMAIL,
+      to: LEGAL_ENTITY.email,
+      replyTo: payload.email,
+      subject,
+      html,
+    });
+
+    if (error) {
+      await logEmail(LEGAL_ENTITY.email, subject, 'NOTIFICATION', 'FAILED', undefined, undefined, error.message);
+      return { success: false, error: error.message };
+    }
+
+    await logEmail(LEGAL_ENTITY.email, subject, 'NOTIFICATION', 'SENT', undefined, data?.id);
+    return { success: true, emailId: data?.id };
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+    await logEmail(LEGAL_ENTITY.email, subject, 'NOTIFICATION', 'FAILED', undefined, undefined, errorMessage);
+    return { success: false, error: errorMessage };
+  }
 }
 

@@ -16,22 +16,33 @@ export default async function AgbPage() {
 }
 
 function DE() {
+  const managingDirectors = LEGAL_ENTITY.managingDirectors.join(', ');
+
   return (
     <>
       <h1>Allgemeine Geschäftsbedingungen (AGB)</h1>
       <p className="text-[#8888aa] text-sm">
         der {LEGAL_ENTITY.companyName} für die Plattform{' '}
-        <a href={LEGAL_ENTITY.websiteUrl}>{LEGAL_ENTITY.websiteHost}</a>
+        <a href={LEGAL_ENTITY.websiteUrl}>{LEGAL_ENTITY.websiteHost}</a> — Verkauf digitaler
+        Inhalte mit optionaler physischer Ausfertigung (Kartenversand)
       </p>
 
-      <h2>§ 1 Geltungsbereich, Vertragspartner, maßgebliche Sprache</h2>
+      <h2>§ 1 Anbieter, Geltungsbereich, maßgebliche Sprache</h2>
       <p>
-        (1) Diese Allgemeinen Geschäftsbedingungen (nachfolgend „AGB") gelten für alle
-        Rechtsbeziehungen zwischen der <strong>{LEGAL_ENTITY.companyName}</strong>,{' '}
-        {LEGAL_ENTITY.street}, {LEGAL_ENTITY.zip} {LEGAL_ENTITY.city} (nachfolgend
-        „PullForge" oder „wir") und den Nutzern der Plattform{' '}
-        <a href={LEGAL_ENTITY.websiteUrl}>{LEGAL_ENTITY.websiteHost}</a> (nachfolgend
-        „Nutzer" oder „Sie").
+        (1) Anbieter und Vertragspartner ist die <strong>{LEGAL_ENTITY.companyName}</strong>,{' '}
+        {LEGAL_ENTITY.street}, {LEGAL_ENTITY.zip} {LEGAL_ENTITY.city},{' '}
+        {LEGAL_ENTITY.country}, vertreten durch {managingDirectors}, eingetragen im
+        Handelsregister des {LEGAL_ENTITY.registerCourt} unter{' '}
+        {LEGAL_ENTITY.registerNumber}, USt-IdNr. {LEGAL_ENTITY.vatId}, E-Mail:{' '}
+        <a href={`mailto:${LEGAL_ENTITY.email}`}>{LEGAL_ENTITY.email}</a>, Telefon:{' '}
+        {LEGAL_ENTITY.phone} (nachfolgend „PullForge", „Anbieter" oder „wir").
+      </p>
+      <p>
+        (1a) Diese AGB gelten für alle Verträge zwischen dem Anbieter und seinen Kunden
+        (nachfolgend „Nutzer" oder „Sie") über den Erwerb digitaler Inhalte und Leistungen
+        sowie über die optional wählbare physische Ausfertigung (Versand physischer
+        Sammelkarten), die über die Plattform{' '}
+        <a href={LEGAL_ENTITY.websiteUrl}>{LEGAL_ENTITY.websiteHost}</a> geschlossen werden.
       </p>
       <p>
         (2) Die AGB gelten in ihrer zum Zeitpunkt der Registrierung bzw. Bestellung gültigen
@@ -114,6 +125,12 @@ function DE() {
         fremder Identitäten sowie jede Form der Automatisierung (Bots, Skripte) sind
         untersagt.
       </p>
+      <p>
+        (5) Der Nutzer kann die Löschung seines Kontos jederzeit verlangen (z. B. per E-Mail
+        an {LEGAL_ENTITY.email}). Bereits erworbene digitale Inhalte können danach nicht mehr
+        über das Konto abgerufen werden; gesetzliche Aufbewahrungs- und Rückabwicklungspflichten
+        bleiben unberührt.
+      </p>
 
       <h2>§ 4 Vertragsschluss</h2>
       <p>
@@ -122,9 +139,11 @@ function DE() {
         Aufforderung zur Abgabe eines Angebots dar (<em>invitatio ad offerendum</em>).
       </p>
       <p>
-        (2) Durch Anklicken der Schaltfläche „Kaufen", „Zahlungspflichtig bestellen" oder
-        einer vergleichbar bezeichneten Schaltfläche gibt der Nutzer ein verbindliches
-        Angebot zum Abschluss eines Kaufvertrages ab.
+        (2) Der Nutzer wählt die gewünschte Leistung aus, prüft seine Angaben in der
+        Bestellübersicht und gibt mit Anklicken der eindeutig beschrifteten Schaltfläche
+        „<strong>zahlungspflichtig bestellen</strong>" (bzw. einer gleichwertigen, den
+        Kaufpreis klar ausweisenden Beschriftung wie „Kaufen" im Coin-Kauf) ein
+        verbindliches Angebot zum Abschluss eines Kaufvertrags ab.
       </p>
       <p>
         (3) Der Vertrag kommt zustande, sobald PullForge die Annahme erklärt. Die Annahme
@@ -190,9 +209,36 @@ function DE() {
         Ein etwaiger Chargeback bei Kreditkartenzahlungen oder Rücklastschriften entbindet
         nicht von der Pflicht zur Zahlung bereits in Anspruch genommener Leistungen.
       </p>
+      <p>
+        (5) Gegenüber Unternehmern sind Rechnungen innerhalb von 14 Tagen ohne Abzug zahlbar,
+        sofern nichts anderes vereinbart ist. Bei Zahlungsverzug gelten die gesetzlichen
+        Regeln.
+      </p>
+
+      <h2>§ 7 Bereitstellung digitaler Leistungen</h2>
+      <p>
+        (1) Der Anbieter stellt digitale Leistungen (Coin-Gutschrift, Pack-Freischaltung,
+        digitale Pack-Ergebnisse im Nutzerkonto) unverzüglich nach Eingang der Zahlung bereit,
+        sofern nichts anderes vereinbart ist.
+      </p>
+      <p>
+        (2) Digitale Inhalte gelten als bereitgestellt, sobald sie dem Nutzer zugänglich sind
+        und der Nutzer über den Zugang informiert wurde (z. B. Anzeige im Konto oder
+        Bestätigungs-E-Mail).
+      </p>
+      <p>
+        (3) Der Nutzer hat Zugangsdaten und Kontoinformationen vertraulich zu behandeln und
+        vor Zugriff Dritter zu schützen. Bei Verdacht auf Missbrauch ist PullForge
+        unverzüglich zu informieren.
+      </p>
+      <p>
+        (4) Die digitale Bereitstellung ist von der Lieferung einer physischen Ausfertigung
+        unabhängig und wird nicht durch einen Versandauftrag verzögert, sofern nichts anderes
+        angegeben ist.
+      </p>
 
       <h2>
-        § 7 Pack-Opening — Ausschluss des Widerrufsrechts bei digitaler Sofortausführung
+        § 8 Pack-Opening — digitale Inhalte und Widerruf bei Sofortausführung
       </h2>
       <p>
         (1) Das Öffnen eines Packs stellt die Inanspruchnahme einer{' '}
@@ -203,7 +249,8 @@ function DE() {
         (2) Mit dem Start des Pack-Opening-Vorgangs <strong>verlangt der Nutzer
         ausdrücklich die sofortige Ausführung</strong> und bestätigt, dass er{' '}
         <strong>mit dem Beginn der Ausführung sein Widerrufsrecht verliert</strong>. Diese
-        Zustimmung wird dokumentiert und die Ausführung erst nach Bestätigung gestartet.
+        Zustimmung wird in Textform dokumentiert; die Ausführung erfolgt erst nach
+        gesonderter Bestätigung (Checkbox) im Pack-Opening-Dialog.
       </p>
       <p>
         (3) Der Nutzer erhält nach Öffnung eine unveränderliche digitale Aufzeichnung des
@@ -217,28 +264,89 @@ function DE() {
         zurückgibt.
       </p>
 
-      <h2>§ 8 Versand realer Karten durch Partnerhändler</h2>
+      <h2>§ 9 Physische Ausfertigung und Versand</h2>
       <p>
         (1) Fordert der Nutzer den physischen Versand einer im Konto gutgeschriebenen Karte
         an, wird der Versandauftrag an den für das jeweilige Produkt zuständigen{' '}
         <strong>Partnerhändler</strong> weitergeleitet. Der Partnerhändler versendet die
-        Karte im eigenen Namen und auf eigene Rechnung.
+        Karte im eigenen Namen und auf eigene Rechnung. Die physische Ausfertigung enthält
+        inhaltlich dieselbe Karte wie der digitale Bestandsnachweis; sie ist ein
+        zusätzlicher Service gegen das in der Bestellübersicht ausgewiesene Entgelt
+        einschließlich Versandkosten.
       </p>
       <p>
-        (2) Die Lieferfrist beträgt in der Regel 3–10 Werktage ab Versandanforderung. Konkrete
-        Versandzeiten und Versandkosten sind unter{' '}
-        <Link href="/versand-zahlung">Versand &amp; Zahlung</Link> einsehbar.
+        (2) Die Lieferung erfolgt innerhalb Deutschlands und der EU, sofern im
+        Bestellprozess nichts anderes angegeben ist. Die Lieferzeit beträgt in der Regel 3–10
+        Werktage ab Versandanforderung bzw. Zahlungseingang. Details unter{' '}
+        <Link href="/versand-zahlung">Versand &amp; Zahlung</Link>.
       </p>
       <p>
-        (3) <strong>Eigentumsvorbehalt:</strong> Bis zur vollständigen Bezahlung bleibt die
-        gelieferte Ware Eigentum des Partnerhändlers.
+        (3) Teillieferungen sind zulässig, wenn digitale Leistung und physische Ausfertigung
+        zu unterschiedlichen Zeitpunkten erbracht werden, ohne Mehrkosten für den Nutzer.
       </p>
       <p>
-        (4) Das gesetzliche Widerrufsrecht für den physischen Versand bleibt unberührt und
-        ist in der <Link href="/widerruf">Widerrufsbelehrung</Link> geregelt.
+        (4) Ist die Lieferadresse fehlerhaft und deshalb die Zustellung fehlgeschlagen,
+        trägt der Nutzer die dadurch entstehenden Mehrkosten, sofern er die fehlerhafte Angabe
+        zu vertreten hat.
+      </p>
+      <p>
+        (5) Gegenüber Verbrauchern geht die Gefahr des zufälligen Untergangs und der
+        zufälligen Verschlechterung der Ware mit Übergabe an den Nutzer über. Gegenüber
+        Unternehmern geht die Gefahr mit Übergabe an die Transportperson über.
+      </p>
+      <p>
+        (6) <strong>Eigentumsvorbehalt:</strong> Bis zur vollständigen Bezahlung bleibt die
+        physische Ausfertigung Eigentum des Partnerhändlers bzw. Anbieters, je nach
+        Vertragspartner des Versands.
       </p>
 
-      <h2>§ 9 Gewährleistung, Sachmängelhaftung</h2>
+      <h2>§ 10 Nutzungsrechte</h2>
+      <p>
+        (1) Mit vollständiger Zahlung erhält der Nutzer ein einfaches, nicht ausschließliches,
+        nicht übertragbares und nicht unterlizenzierbares Recht, die erworbenen digitalen
+        Inhalte und die im Konto geführten Bestandsnachweise zu privaten bzw. — bei
+        Unternehmern — eigenbetrieblichen Zwecken im Rahmen der Plattform zu nutzen.
+      </p>
+      <p>
+        (2) Nicht gestattet sind, soweit nicht zwingendes Recht etwas anderes zulässt: die
+        Weitergabe, der Weiterverkauf oder die öffentliche Wiedergabe digitaler Fassungen,
+        das Umgehen von Schutzmechanismen sowie die Entfernung von Urheberrechtsvermerken.
+      </p>
+      <p>
+        (3) Alle Rechte an Plattform, Software und Inhalten verbleiben beim Anbieter bzw.
+        dessen Lizenzgebern. Mit dem Eigentum an einer physischen Karte erwirbt der Nutzer
+        keine weitergehenden Nutzungsrechte am digitalem Abbild als in Absatz 1 beschrieben.
+      </p>
+      <p>
+        (4) Bei schuldhaftem Verstoß kann PullForge den Zugang sperren; weitere Ansprüche
+        bleiben vorbehalten.
+      </p>
+
+      <h2>§ 11 Widerrufsrecht</h2>
+      <p>
+        (1) Verbrauchern steht bei Fernabsatzverträgen ein gesetzliches Widerrufsrecht zu.
+        Einzelheiten ergeben sich aus der{' '}
+        <Link href="/widerruf">Widerrufsbelehrung</Link>, die vor Abgabe der Bestellung
+        zugänglich ist und nach Vertragsschluss in Textform übermittelt wird.
+      </p>
+      <p>
+        (2) Der Widerruf kann über die{' '}
+        <Link href="/widerruf">elektronische Widerrufsfunktion</Link> auf der Website oder auf
+        anderem Wege (z. B. E-Mail an {LEGAL_ENTITY.email}) erklärt werden.
+      </p>
+      <p>
+        (3) Bei digitalen Inhalten erlischt das Widerrufsrecht vorzeitig gemäß § 356 Abs. 5
+        BGB, wenn der Nutzer zugestimmt hat, dass wir vor Ablauf der Widerrufsfrist mit der
+        Ausführung beginnen, und dies bestätigt hat (siehe § 8).
+      </p>
+      <p>
+        (4) Für physische Ausfertigungen gilt die gesetzliche Widerrufsfrist von 14 Tagen ab
+        Erhalt der Ware; die unmittelbaren Kosten der Rücksendung trägt der Verbraucher,
+        sofern er darüber in der Widerrufsbelehrung informiert wurde.
+      </p>
+      <p>(5) Unternehmern steht ein gesetzliches Widerrufsrecht nicht zu.</p>
+
+      <h2>§ 12 Mängelhaftung</h2>
       <p>
         (1) Für gelieferte physische Waren gelten die gesetzlichen Regelungen der §§ 434,
         437 BGB. Die Gewährleistungsfrist für neue Sachen beträgt zwei Jahre ab Übergabe,
@@ -249,19 +357,31 @@ function DE() {
         ff. BGB.
       </p>
       <p>
-        (3) Offensichtliche Transport- oder Lieferschäden sind bei Kaufleuten unverzüglich
-        beim Zusteller bzw. Partnerhändler anzuzeigen. Unterlassene Anzeigen haben für die
-        gesetzlichen Gewährleistungsansprüche von Verbrauchern keine Folgen.
+        (3) Mängel sind PullForge möglichst unverzüglich unter{' '}
+        <a href={`mailto:${LEGAL_ENTITY.email}`}>{LEGAL_ENTITY.email}</a> mitzuteilen. Bei
+        Mängeln der physischen Ausfertigung bitten wir um eine kurze Beschreibung und, soweit
+        zumutbar, Fotos. Eine Obliegenheit des Verbrauchers, Mängelrechte nur auf bestimmte
+        Weise geltend zu machen, besteht nicht.
+      </p>
+      <p>
+        (4) Gegenüber Unternehmern verjähren Mängelansprüche in 12 Monaten ab Bereitstellung
+        bzw. Ablieferung; dies gilt nicht bei Vorsatz, Arglist, Garantieübernahme,
+        Verletzung von Leben, Körper oder Gesundheit sowie nach dem Produkthaftungsgesetz.
+      </p>
+      <p>
+        (5) Offensichtliche Transport- oder Lieferschäden sind bei Kaufleuten unverzüglich
+        beim Zusteller bzw. Partnerhändler anzuzeigen. Unterlassene Anzeigen haben für
+        Verbraucher keine negativen Folgen für gesetzliche Gewährleistungsansprüche.
+      </p>
+      <p>
+        (6) Gegenüber Verbrauchern bleiben die gesetzlichen Verjährungsfristen unberührt.
       </p>
 
-      <h2>§ 10 Haftung</h2>
+      <h2>§ 13 Haftung</h2>
       <p>
-        (1) PullForge haftet unbeschränkt für Schäden aus der Verletzung des Lebens, des
-        Körpers oder der Gesundheit, die auf einer fahrlässigen oder vorsätzlichen
-        Pflichtverletzung von uns, unseren gesetzlichen Vertretern oder Erfüllungsgehilfen
-        beruhen, sowie für sonstige Schäden, die auf einer vorsätzlichen oder grob
-        fahrlässigen Pflichtverletzung beruhen, und für Schäden, für die eine Haftung nach
-        dem Produkthaftungsgesetz zwingend vorgeschrieben ist.
+        (1) PullForge haftet unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei der
+        Verletzung von Leben, Körper oder Gesundheit, bei arglistig verschwiegenen Mängeln,
+        bei Übernahme einer Garantie sowie nach dem Produkthaftungsgesetz.
       </p>
       <p>
         (2) Bei leicht fahrlässiger Verletzung wesentlicher Vertragspflichten (Kardinalpflichten)
@@ -274,13 +394,17 @@ function DE() {
         (3) Eine weitergehende Haftung besteht nicht.
       </p>
       <p>
-        (4) Die Haftung für vorübergehende Nichtverfügbarkeit der Plattform aufgrund
-        technischer Wartung, höherer Gewalt oder Störungen bei Dritten (z. B.
-        Zahlungsdienstleister, Hoster) ist ausgeschlossen, soweit kein grobes Verschulden
+        (4) Die Haftungsbeschränkungen gelten auch zugunsten gesetzlicher Vertreter,
+        Mitarbeiter und Erfüllungsgehilfen des Anbieters.
+      </p>
+      <p>
+        (5) Für Verbraucher bleiben zwingende gesetzliche Haftungsregeln unberührt. Die
+        Haftung für vorübergehende Nichtverfügbarkeit der Plattform wegen Wartung, höherer
+        Gewalt oder Störungen bei Dritten ist ausgeschlossen, soweit kein grobes Verschulden
         vorliegt.
       </p>
 
-      <h2>§ 11 Nutzerpflichten, Missbrauch, Sperrung</h2>
+      <h2>§ 14 Nutzerpflichten, Missbrauch, Sperrung</h2>
       <p>
         (1) Der Nutzer verpflichtet sich, die Plattform nicht zu missbrauchen, insbesondere:
       </p>
@@ -310,7 +434,14 @@ function DE() {
         bleiben unberührt.
       </p>
 
-      <h2>§ 12 Änderungen der AGB</h2>
+      <h2>§ 15 Datenschutz</h2>
+      <p>
+        Der Anbieter verarbeitet personenbezogene Daten ausschließlich nach den geltenden
+        datenschutzrechtlichen Vorschriften. Einzelheiten ergeben sich aus der{' '}
+        <Link href="/datenschutz">Datenschutzerklärung</Link>.
+      </p>
+
+      <h2>§ 16 Änderungen der AGB</h2>
       <p>
         (1) Wir behalten uns vor, diese AGB mit Wirkung für die Zukunft zu ändern, soweit
         dies aus triftigen Gründen, insbesondere aufgrund einer geänderten Rechtslage oder
@@ -330,7 +461,7 @@ function DE() {
         diesem Fall nach Rücksprache erstattet.
       </p>
 
-      <h2>§ 13 Schlussbestimmungen, anwendbares Recht, Gerichtsstand</h2>
+      <h2>§ 17 Schlussbestimmungen, anwendbares Recht, Gerichtsstand</h2>
       <p>
         (1) Es gilt das Recht der Bundesrepublik Deutschland unter Ausschluss des
         UN-Kaufrechts. Bei Verbrauchern gilt diese Rechtswahl nur insoweit, als dem
@@ -348,18 +479,16 @@ function DE() {
         (3) <strong>Salvatorische Klausel:</strong> Sollten einzelne Bestimmungen dieser AGB
         unwirksam oder undurchführbar sein oder werden, so wird hiervon die Wirksamkeit der
         übrigen Bestimmungen nicht berührt. An die Stelle der unwirksamen Bestimmung tritt
-        die gesetzliche Regelung.
+        die gesetzliche Regelung (§ 306 BGB).
+      </p>
+      <p>
+        (4) Änderungen und Ergänzungen des Vertrags bedürfen der Textform. Dies gilt auch für
+        die Aufhebung dieser Textformklausel. Individuelle Vereinbarungen haben Vorrang vor
+        diesen AGB.
       </p>
 
-      <h2>§ 14 Hinweise zur Streitbeilegung</h2>
-      <p>
-        (1) Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS)
-        unter{' '}
-        <a href={LEGAL_ENTITY.odrUrl} target="_blank" rel="noopener noreferrer">
-          {LEGAL_ENTITY.odrUrl}
-        </a>{' '}
-        bereit.
-      </p>
+      <h2>§ 18 Streitbeilegung</h2>
+      <p>(1) {LEGAL_ENTITY.odrStatement}</p>
       <p>(2) {LEGAL_ENTITY.vsbgStatement}</p>
 
       <hr />
@@ -490,12 +619,24 @@ function EN() {
       </p>
 
       <h2>§ 14 Dispute Resolution</h2>
+      <p>{LEGAL_ENTITY.odrStatement}</p>
+      <p>{LEGAL_ENTITY.vsbgStatement}</p>
+
+      <h2>§ 15 Data Protection</h2>
       <p>
-        The EU Commission provides an ODR platform at{' '}
-        <a href={LEGAL_ENTITY.odrUrl} target="_blank" rel="noopener noreferrer">
-          {LEGAL_ENTITY.odrUrl}
-        </a>
-        . We do not participate in consumer arbitration proceedings.
+        We process personal data in accordance with applicable data protection law. See our{' '}
+        <Link href="/datenschutz">Privacy Policy</Link>.
+      </p>
+
+      <h2>§ 16 Digital Delivery &amp; Usage Rights</h2>
+      <p>
+        Digital services (Coins, pack results) are provided after payment. You receive a
+        simple, non-exclusive, non-transferable licence for private use within the platform.
+        Physical shipping of cards is separate and subject to statutory withdrawal rules for
+        goods. Withdrawal for digital content may expire early under § 356 (5) BGB if you
+        consent before pack opening. Details are in our{' '}
+        <Link href="/widerruf">Withdrawal Policy</Link> and the electronic withdrawal form at{' '}
+        <Link href="/widerruf">/widerruf</Link>.
       </p>
 
       <hr />

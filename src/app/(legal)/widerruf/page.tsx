@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getLocale } from 'next-intl/server';
 import Link from 'next/link';
 import { LEGAL_ENTITY } from '@/lib/legal-entity';
+import { WithdrawalRequestForm } from '@/components/legal/WithdrawalRequestForm';
 
 export const metadata: Metadata = {
   title: 'Widerrufsbelehrung',
@@ -49,9 +50,13 @@ function DE() {
         <a href={`mailto:${LEGAL_ENTITY.email}`}>{LEGAL_ENTITY.email}</a>, Telefon{' '}
         {LEGAL_ENTITY.phone}) mittels einer eindeutigen Erklärung (z. B. ein mit der Post
         versandter Brief oder E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen,
-        informieren. Sie können dafür das unten abgedruckte Muster-Widerrufsformular
-        verwenden, das jedoch nicht vorgeschrieben ist.
+        informieren. Sie können dafür die untenstehende elektronische Widerrufsfunktion
+        (§ 356a BGB) oder das Muster-Widerrufsformular verwenden; ein bestimmtes Formular
+        ist nicht vorgeschrieben.
       </p>
+
+      <h2>Elektronische Widerrufsfunktion</h2>
+      <WithdrawalRequestForm />
       <p>
         Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die
         Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.

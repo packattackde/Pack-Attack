@@ -54,9 +54,11 @@ export const LEGAL_ENTITY = {
     city: 'TODO: Musterstadt',
   },
 
-  // --- EU-Streitbeilegung (Art. 14 Abs. 1 ODR-VO) ---
-  // Link zur OS-Plattform — Pflichtangabe für Online-Händler an Verbraucher.
+  // --- EU-Streitbeilegung (ODR-VO) ---
+  // Die EU-OS-Plattform wurde eingestellt; ein Pflichtlink ist nicht mehr erforderlich.
   odrUrl: 'https://ec.europa.eu/consumers/odr',
+  odrStatement:
+    'Die Europäische Kommission hat die frühere Plattform zur Online-Streitbeilegung (OS) eingestellt. Ein Hinweis auf die Plattform ist daher nicht mehr erforderlich.',
 
   // --- Verbraucherstreitbeilegung (VSBG §36) ---
   // Kleine Händler können "nein" angeben; größere müssen benannte Stelle nennen.
@@ -85,7 +87,7 @@ export const LEGAL_ENTITY = {
   // --- Versions- / Stand-Informationen ---
   // Bei jeder Änderung der Rechtstexte hier hochzählen, damit User sehen,
   // wann sie zuletzt aktualisiert wurden.
-  lastUpdated: '2026-04-17',
+  lastUpdated: '2026-12-10',
 } as const;
 
 /**

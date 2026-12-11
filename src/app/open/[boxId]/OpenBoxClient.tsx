@@ -286,6 +286,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   const [featuredPullId, setFeaturedPullId] = useState<string | null>(null);
   const [featuredCardId, setFeaturedCardId] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [digitalWithdrawalConsent, setDigitalWithdrawalConsent] = useState(false);
   // Auto-open
   const [autoMaxCoins, setAutoMaxCoins] = useState('');
   const [isAutoOpening, setIsAutoOpening] = useState(false);
@@ -380,7 +381,11 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
       const res = await fetch('/api/packs/open', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ boxId: box.id, quantity }),
+        body: JSON.stringify({
+          boxId: box.id,
+          quantity,
+          digitalWithdrawalConsent: true as const,
+        }),
       });
 
       const data = await res.json();
@@ -465,7 +470,11 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
         const res = await fetch('/api/packs/open', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ boxId: box.id, quantity: batchSize }),
+          body: JSON.stringify({
+            boxId: box.id,
+            quantity: batchSize,
+            digitalWithdrawalConsent: true as const,
+          }),
         });
 
         const data = await res.json();
@@ -758,7 +767,10 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                       </p>
                     )}
                     <button
-                      onClick={() => setShowConfirm(true)}
+                      onClick={() => {
+                        setDigitalWithdrawalConsent(false);
+                        setShowConfirm(true);
+                      }}
                       disabled={opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
                       className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-4 text-base font-bold text-white transition-all hover:scale-[1.02] hover:from-[#E879F9] hover:to-[#ff2ea6] disabled:opacity-50 disabled:hover:scale-100 active:scale-[0.98] shimmer shadow-[0_0_30px_rgba(255,46,166,0.35)]"
                     >
@@ -796,7 +808,14 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                             <Coins className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                             <input type="number" min="0" step="any" value={autoMaxCoins} onChange={(e) => setAutoMaxCoins(e.target.value)} placeholder={t('maxCoinsPlaceholder')} className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-[#1e1e55] border border-[rgba(255,255,255,0.06)] text-[#f0f0f5] placeholder-gray-600 text-sm focus:border-amber-500/60 focus:outline-none" />
                           </div>
-                          <button onClick={() => setShowAutoConfirm(true)} disabled={opening || (userCoins !== null && userCoins < box.price)} className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold text-sm transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2 flex-shrink-0">
+                          <button
+                            onClick={() => {
+                              setDigitalWithdrawalConsent(false);
+                              setShowAutoConfirm(true);
+                            }}
+                            disabled={opening || (userCoins !== null && userCoins < box.price)}
+                            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold text-sm transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2 flex-shrink-0"
+                          >
                             <Zap className="w-4 h-4" />{t('start')}
                           </button>
                         </div>
@@ -845,7 +864,10 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                       </p>
                     )}
                     <button
-                      onClick={() => setShowConfirm(true)}
+                      onClick={() => {
+                        setDigitalWithdrawalConsent(false);
+                        setShowConfirm(true);
+                      }}
                       disabled={opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
                       className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-4 text-base font-bold text-white transition-all hover:scale-[1.02] hover:from-[#E879F9] hover:to-[#ff2ea6] disabled:opacity-50 disabled:hover:scale-100 active:scale-[0.98] shimmer shadow-[0_0_30px_rgba(255,46,166,0.35)]"
                     >
@@ -883,7 +905,14 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                             <Coins className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                             <input type="number" min="0" step="any" value={autoMaxCoins} onChange={(e) => setAutoMaxCoins(e.target.value)} placeholder={t('maxCoinsPlaceholder')} className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-[#1e1e55] border border-[rgba(255,255,255,0.06)] text-[#f0f0f5] placeholder-gray-600 text-sm focus:border-amber-500/60 focus:outline-none" />
                           </div>
-                          <button onClick={() => setShowAutoConfirm(true)} disabled={opening || (userCoins !== null && userCoins < box.price)} className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold text-sm transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2 flex-shrink-0">
+                          <button
+                            onClick={() => {
+                              setDigitalWithdrawalConsent(false);
+                              setShowAutoConfirm(true);
+                            }}
+                            disabled={opening || (userCoins !== null && userCoins < box.price)}
+                            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold text-sm transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2 flex-shrink-0"
+                          >
                             <Zap className="w-4 h-4" />{t('start')}
                           </button>
                         </div>
@@ -1255,12 +1284,21 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
               <Zap className="w-5 h-5 text-amber-400" />
               <h3 className="text-lg font-bold text-[#f0f0f5]">{t('startAutoOpen')}</h3>
             </div>
-            <p className="text-[#8888aa] text-sm mb-5">
+            <p className="text-[#8888aa] text-sm mb-3">
               {autoMaxCoins !== '' && !isNaN(parseFloat(autoMaxCoins))
                 ? <>{t('autoOpenDesc')} <span className="text-amber-400 font-semibold">{parseFloat(autoMaxCoins).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} coins</span></>
                 : <>{t('autoOpenDesc')} <span className="text-amber-400 font-semibold">{(userCoins ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} coins</span></>
               }
             </p>
+            <label className="mb-5 flex gap-2.5 cursor-pointer text-left text-xs leading-relaxed text-[#8888aa]">
+              <input
+                type="checkbox"
+                checked={digitalWithdrawalConsent}
+                onChange={(e) => setDigitalWithdrawalConsent(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#ff2ea6]"
+              />
+              <span>{t('digitalWithdrawalConsent')}</span>
+            </label>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowAutoConfirm(false)}
@@ -1269,8 +1307,9 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                 {t('stop')}
               </button>
               <button
+                disabled={!digitalWithdrawalConsent}
                 onClick={() => { setShowAutoConfirm(false); handleAutoOpen(); }}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold transition-all hover:scale-[1.02] flex items-center justify-center gap-2"
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold transition-all hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100 flex items-center justify-center gap-2"
               >
                 <Zap className="w-4 h-4" />
                 {t('start')}
@@ -1291,10 +1330,19 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
           {/* Dialog */}
           <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[#12123a] border border-[rgba(255,255,255,0.06)] p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-[#f0f0f5] mb-1">{t('confirmOpen', { count: quantity })}</h3>
-            <p className="text-[#8888aa] text-sm mb-5">
+            <p className="text-[#8888aa] text-sm mb-3">
               {t('confirmCost', { cost: totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
               {' '}{t('cannotBeUndone')}
             </p>
+            <label className="mb-5 flex gap-2.5 cursor-pointer text-left text-xs leading-relaxed text-[#8888aa]">
+              <input
+                type="checkbox"
+                checked={digitalWithdrawalConsent}
+                onChange={(e) => setDigitalWithdrawalConsent(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#ff2ea6]"
+              />
+              <span>{t('digitalWithdrawalConsent')}</span>
+            </label>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowConfirm(false)}
@@ -1303,8 +1351,9 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                 {t('stop')}
               </button>
               <button
+                disabled={!digitalWithdrawalConsent}
                 onClick={() => { setShowConfirm(false); handleOpen(); }}
-                className="flex-1 py-2.5 rounded-xl bg-[#ff2ea6] hover:bg-[#E879F9] text-white font-semibold transition-all hover:scale-[1.02] flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(255,46,166,0.3)]"
+                className="flex-1 py-2.5 rounded-xl bg-[#ff2ea6] hover:bg-[#E879F9] text-white font-semibold transition-all hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(255,46,166,0.3)]"
               >
                 <Coins className="w-4 h-4" />
                 {t('openPack')}

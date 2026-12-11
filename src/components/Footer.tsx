@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Package, ExternalLink } from 'lucide-react';
+import { Package } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { LEGAL_ENTITY } from '@/lib/legal-entity';
 
@@ -116,15 +116,12 @@ export async function Footer() {
                 </a>
               </li>
               <li>
-                <a
-                  href={LEGAL_ENTITY.odrUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#c8c8d8] hover:text-[#ff2ea6] transition-colors"
+                <Link
+                  href="/widerruf"
+                  className="text-[#c8c8d8] hover:text-[#ff2ea6] transition-colors"
                 >
-                  {t('odr')}
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+                  {tLegal('withdrawal')}
+                </Link>
               </li>
             </ul>
           </div>
@@ -133,17 +130,7 @@ export async function Footer() {
         {/* Bottom strip */}
         <div className="mt-10 pt-6 border-t border-[rgba(139,92,246,0.2)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#666680]">
           <span>{t('disclaimer')}</span>
-          <span>
-            {t('odrNotice')}{' '}
-            <a
-              href={LEGAL_ENTITY.odrUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-[#ff2ea6] transition-colors"
-            >
-              {LEGAL_ENTITY.odrUrl}
-            </a>
-          </span>
+          <span className="max-w-xl">{LEGAL_ENTITY.odrStatement}</span>
         </div>
       </div>
     </footer>

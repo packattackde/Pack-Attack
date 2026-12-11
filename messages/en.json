@@ -575,7 +575,7 @@
     "eurTotal": "EUR Total",
     "placeOrder": "Place Order",
     "placeOrderCoins": "Place Order ({coins} coins)",
-    "payAndOrder": "Pay €{amount} & Place Order",
+    "payAndOrder": "Order with obligation to pay (€{amount})",
     "realCardsShipped": "Real cards shipped to you",
     "orderPlaced": "Order Placed!",
     "thankYou": "Thank you for your order.",
@@ -633,6 +633,7 @@
     "confirmOpen": "Open {count} Pack(s)?",
     "confirmCost": "This will cost {cost} coins.",
     "cannotBeUndone": "This action cannot be undone.",
+    "digitalWithdrawalConsent": "I expressly request immediate performance (digital pack opening) and acknowledge that I lose my right of withdrawal once performance begins (§ 356 (5) German Civil Code). See /widerruf.",
     "insufficientCoins": "Insufficient Coins",
     "insufficientCoinsDesc": "You need {needed} coins but only have {balance}",
     "failedToOpen": "Failed to open box",
@@ -679,7 +680,7 @@
     "paymentsNotConfigured": "Payments are not configured",
     "verifying": "Verifying...",
     "redirecting": "Redirecting...",
-    "payWithCard": "Pay with Card",
+    "payWithCard": "Order with obligation to pay (card)",
     "secure": "Secure",
     "instant": "Instant",
     "verified": "Verified",
@@ -2001,6 +2002,21 @@
       "privacy": "Privacy Policy",
       "shippingPayment": "Shipping & Payment",
       "cookies": "Cookie Settings"
+    },
+    "withdrawalForm": {
+      "intro": "Use this form to exercise your right of withdrawal electronically (§ 356a German Civil Code).",
+      "name": "Name of consumer(s)",
+      "email": "Email address",
+      "orderDate": "Ordered on / received on (optional)",
+      "description": "Contract / goods or services concerned",
+      "descriptionPlaceholder": "e.g. coin package on …, shipping order no. …",
+      "privacyNote": "We process your data only to handle the withdrawal. More information:",
+      "privacyLink": "Privacy Policy",
+      "submit": "Submit withdrawal electronically",
+      "sending": "Sending…",
+      "success": "Your withdrawal has been submitted. We will reply to the email address provided if needed.",
+      "errorGeneric": "Submission failed. Please try again or email us directly.",
+      "altContact": "Alternatively:"
     }
   },
   "cookieBanner": {

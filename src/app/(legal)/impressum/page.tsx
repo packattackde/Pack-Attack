@@ -81,16 +81,7 @@ function DE() {
       </p>
 
       <h2>EU-Streitbeilegung</h2>
-      <p>
-        Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS)
-        bereit:{' '}
-        <a href={LEGAL_ENTITY.odrUrl} target="_blank" rel="noopener noreferrer">
-          {LEGAL_ENTITY.odrUrl}
-        </a>
-        .
-        <br />
-        Unsere E-Mail-Adresse finden Sie oben im Impressum.
-      </p>
+      <p>{LEGAL_ENTITY.odrStatement}</p>
 
       <h2>Verbraucherstreitbeilegung / Universalschlichtungsstelle</h2>
       <p>{LEGAL_ENTITY.vsbgStatement}</p>
@@ -222,13 +213,7 @@ function EN() {
       </p>
 
       <h2>EU Dispute Resolution</h2>
-      <p>
-        The European Commission provides an Online Dispute Resolution (ODR) platform:{' '}
-        <a href={LEGAL_ENTITY.odrUrl} target="_blank" rel="noopener noreferrer">
-          {LEGAL_ENTITY.odrUrl}
-        </a>
-        .
-      </p>
+      <p>{LEGAL_ENTITY.odrStatement}</p>
 
       <h2>Consumer dispute settlement</h2>
       <p>

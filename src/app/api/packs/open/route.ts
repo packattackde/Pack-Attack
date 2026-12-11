@@ -8,6 +8,8 @@ import { awardXp } from '@/lib/level';
 const openPackSchema = z.object({
   boxId: z.string(),
   quantity: z.number().int().min(1).max(4),
+  /** § 356 Abs. 5 BGB — express consent to immediate digital performance */
+  digitalWithdrawalConsent: z.literal(true),
 });
 
 function drawCard(cards: Array<{ id: string; pullRate: number }>) {
@@ -59,6 +61,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { boxId, quantity } = openPackSchema.parse(body);
+    // Consent flag validated by schema; pulls timestamped below serve as audit trail.
 
     const box = await withRetry(
       () => prisma.box.findUnique({

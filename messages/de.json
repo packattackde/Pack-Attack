@@ -575,7 +575,7 @@
     "eurTotal": "EUR Gesamt",
     "placeOrder": "Bestellung aufgeben",
     "placeOrderCoins": "Bestellung aufgeben ({coins} Coins)",
-    "payAndOrder": "{amount} € bezahlen & bestellen",
+    "payAndOrder": "{amount} € zahlungspflichtig bestellen",
     "realCardsShipped": "Echte Karten werden dir zugeschickt",
     "orderPlaced": "Bestellung aufgegeben!",
     "thankYou": "Vielen Dank für deine Bestellung.",
@@ -633,6 +633,7 @@
     "confirmOpen": "{count} Pack(s) öffnen?",
     "confirmCost": "Das kostet {cost} Coins.",
     "cannotBeUndone": "Diese Aktion kann nicht rückgängig gemacht werden.",
+    "digitalWithdrawalConsent": "Ich verlange ausdrücklich die sofortige Ausführung (digitales Pack-Opening) und bestätige, dass ich mit Beginn der Ausführung mein Widerrufsrecht verliere (§ 356 Abs. 5 BGB). Details: /widerruf",
     "insufficientCoins": "Nicht genug Coins",
     "insufficientCoinsDesc": "Du brauchst {needed} Coins, hast aber nur {balance}",
     "failedToOpen": "Box konnte nicht geöffnet werden",
@@ -679,7 +680,7 @@
     "paymentsNotConfigured": "Zahlungen sind nicht konfiguriert",
     "verifying": "Wird überprüft...",
     "redirecting": "Wird weitergeleitet...",
-    "payWithCard": "Mit Karte bezahlen",
+    "payWithCard": "Zahlungspflichtig bestellen (Karte)",
     "secure": "Sicher",
     "instant": "Sofort",
     "verified": "Verifiziert",
@@ -2001,6 +2002,21 @@
       "privacy": "Datenschutz",
       "shippingPayment": "Versand & Zahlung",
       "cookies": "Cookie-Einstellungen"
+    },
+    "withdrawalForm": {
+      "intro": "Mit diesem Formular können Sie als Verbraucher Ihr Widerrufsrecht elektronisch erklären (§ 356a BGB).",
+      "name": "Name des/der Verbraucher(s)",
+      "email": "E-Mail-Adresse",
+      "orderDate": "Bestellt am / erhalten am (optional)",
+      "description": "Vertrag / betroffene Waren oder Leistungen",
+      "descriptionPlaceholder": "z. B. Coin-Paket vom …, Versandbestellung Nr. …",
+      "privacyNote": "Ihre Angaben verarbeiten wir nur zur Bearbeitung des Widerrufs. Weitere Informationen:",
+      "privacyLink": "Datenschutzerklärung",
+      "submit": "Widerruf elektronisch absenden",
+      "sending": "Wird gesendet…",
+      "success": "Ihr Widerruf wurde übermittelt. Sie erhalten bei Bedarf eine Rückmeldung an die angegebene E-Mail-Adresse.",
+      "errorGeneric": "Übermittlung fehlgeschlagen. Bitte versuchen Sie es erneut oder senden Sie uns eine E-Mail.",
+      "altContact": "Alternativ:"
     }
   },
   "cookieBanner": {
