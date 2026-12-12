@@ -16,3 +16,12 @@ ALTER TABLE "Battle" DROP COLUMN "shareMode";
 
 -- AlterTable
 ALTER TABLE "Battle" ADD COLUMN "privacy" "BattlePrivacy" NOT NULL DEFAULT 'PUBLIC';
+
+-- Lobby expiry, auto-start, and pull transfer are used by the battle app and were never
+-- added by an earlier migration.
+ALTER TABLE "Battle" ADD COLUMN "lobbyExpiresAt" TIMESTAMP(3);
+ALTER TABLE "Battle" ADD COLUMN "autoStartAt" TIMESTAMP(3);
+CREATE INDEX "Battle_status_lobbyExpiresAt_idx" ON "Battle"("status", "lobbyExpiresAt");
+CREATE INDEX "Battle_status_autoStartAt_idx" ON "Battle"("status", "autoStartAt");
+
+ALTER TABLE "BattlePull" ADD COLUMN "transferredToUserId" TEXT;

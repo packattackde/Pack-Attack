@@ -2,6 +2,10 @@
 -- WinCondition: JACKPOT is folded into HIGHEST before the enum is recreated.
 UPDATE "Battle" SET "winCondition" = 'HIGHEST' WHERE "winCondition" = 'JACKPOT';
 
+-- Upside-down meant the lowest total wins. battleMode only chooses which card moves,
+-- so the win condition has to change while the old mode label still exists.
+UPDATE "Battle" SET "winCondition" = 'LOWEST' WHERE "battleMode"::text = 'UPSIDE_DOWN';
+
 -- Recreate WinCondition enum without JACKPOT
 -- Must drop default before changing type, then re-add after
 ALTER TABLE "Battle" ALTER COLUMN "winCondition" DROP DEFAULT;
@@ -31,3 +35,27 @@ ALTER TABLE "Battle" ALTER COLUMN "battleMode" TYPE "BattleMode" USING (
 )::"BattleMode";
 ALTER TABLE "Battle" ALTER COLUMN "battleMode" SET DEFAULT 'LOWEST_CARD'::"BattleMode";
 DROP TYPE "BattleMode_old";
+
+-- Recreate BattleStatus with the labels the app writes.
+-- Old: WAITING, COUNTDOWN, IN_PROGRESS, FINISHED, CANCELLED.
+ALTER TABLE "Battle" ALTER COLUMN "status" DROP DEFAULT;
+ALTER TYPE "BattleStatus" RENAME TO "BattleStatus_old";
+CREATE TYPE "BattleStatus" AS ENUM ('OPEN', 'FULL', 'READY', 'ACTIVE', 'FINISHED_WIN', 'FINISHED_DRAW', 'CANCELLED');
+ALTER TABLE "Battle" ALTER COLUMN "status" TYPE "BattleStatus" USING (
+  CASE "status"::text
+    WHEN 'OPEN' THEN 'OPEN'
+    WHEN 'FULL' THEN 'FULL'
+    WHEN 'READY' THEN 'READY'
+    WHEN 'ACTIVE' THEN 'ACTIVE'
+    WHEN 'FINISHED_WIN' THEN 'FINISHED_WIN'
+    WHEN 'FINISHED_DRAW' THEN 'FINISHED_DRAW'
+    WHEN 'CANCELLED' THEN 'CANCELLED'
+    WHEN 'WAITING' THEN 'OPEN'
+    WHEN 'COUNTDOWN' THEN 'READY'
+    WHEN 'IN_PROGRESS' THEN 'ACTIVE'
+    WHEN 'FINISHED' THEN CASE WHEN "winnerId" IS NULL THEN 'FINISHED_DRAW' ELSE 'FINISHED_WIN' END
+    ELSE 'CANCELLED'
+  END
+)::"BattleStatus";
+ALTER TABLE "Battle" ALTER COLUMN "status" SET DEFAULT 'OPEN'::"BattleStatus";
+DROP TYPE "BattleStatus_old";
