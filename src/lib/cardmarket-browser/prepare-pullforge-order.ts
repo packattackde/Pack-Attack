@@ -95,9 +95,30 @@ export async function preparePullforgeOrderInCardmarket(
   } else {
     await fulfillment.ensureLoggedIn();
   }
-  await fulfillment.emptyCart(game);
-
   const warnings: string[] = [];
+  // A cart that already has cards belongs to the person who pays. Never clear it.
+  const existing = await fulfillment.getCartSummary(game);
+  if (existing.itemCount > 0) {
+    warnings.push(
+      `The cart already has ${existing.itemCount} item(s). Leaving them for you to pay. The worker did not empty the cart.`
+    );
+    return {
+      cartUrl: cardmarketShoppingCartUrl({ game }),
+      game,
+      lines: order.items.map((item) => ({
+        itemId: item.itemId,
+        cardName: item.cardName,
+        seller: null,
+        salesCount: null,
+        priceLabel: null,
+      })),
+      warnings,
+      shipTo: 'manual',
+      cart: existing,
+    };
+  }
+
+
   const lines: PreparedCartLine[] = [];
   try {
     const extraEur = CARDMARKET_SHIPPING_PER_SELLER_EUR * Math.max(0, order.items.length - 1);
@@ -264,10 +285,6 @@ export async function preparePullforgeOrderInCardmarket(
         shipTo: 'manual',
         cart,
       };
-    }
-    // Nothing was added. Drop a partial cart so the next order does not inherit it.
-    if (!(error instanceof CardmarketBotCheckError)) {
-      await fulfillment.emptyCart(game).catch(() => undefined);
     }
     throw error;
   }

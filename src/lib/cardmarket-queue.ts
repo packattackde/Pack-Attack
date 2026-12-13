@@ -5,8 +5,8 @@
  *                                                               ↘ error (reason stored on the order)
  *   admin pays on Cardmarket, clicks "Mark paid" → paid (cart is free for the next order)
  *
- * There is one Cardmarket account and therefore one cart: while an order is `ready` and unpaid,
- * the worker does not start another one, because starting means emptying the cart.
+ * There is one Cardmarket account and therefore one cart. The worker never empties it.
+ * While an order is `ready` and unpaid, the worker does not start another one.
  */
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
