@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { invalidateBoxCache } from '@/lib/cache';
+import { Prisma } from '@prisma/client';
 
 const boxUpdateSchema = z.object({
   name: z.string().min(1).optional(),
@@ -111,6 +112,12 @@ export async function DELETE(
       message: 'Box deleted successfully' 
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json(
+        { error: 'This box is still used by a battle or an order and was not deleted.' },
+        { status: 409 }
+      );
+    }
     console.error('Box delete error:', error);
     return NextResponse.json({ error: 'Failed to delete box' }, { status: 500 });
   }

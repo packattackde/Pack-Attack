@@ -45,7 +45,7 @@ export async function deliverInvoiceEmail(invoiceId: string) {
     invoiceId: invoice.id,
     userId: invoice.userId,
     toEmail: invoice.customerEmail,
-    customerName: invoice.customerName ?? invoice.user.name,
+    customerName: invoice.customerName ?? invoice.user?.name,
     invoiceNumber: invoice.invoiceNumber,
     type: invoice.type,
     lineDescription: invoice.lineDescription,
@@ -77,7 +77,7 @@ export async function deliverInvoiceEmail(invoiceId: string) {
 
 type CreateInvoiceInput = {
   type: InvoiceType;
-  userId: string;
+  userId: string | null;
   customerEmail: string;
   customerName?: string | null;
   grossAmount: number;

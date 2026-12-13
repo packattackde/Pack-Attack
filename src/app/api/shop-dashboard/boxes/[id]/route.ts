@@ -3,6 +3,7 @@ import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { invalidateBoxCache } from '@/lib/cache';
+import { Prisma } from '@prisma/client';
 
 // GET - Get a specific box
 export async function GET(
@@ -146,6 +147,12 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json(
+        { error: 'This box is still used by a battle or an order and was not deleted.' },
+        { status: 409 }
+      );
+    }
     console.error('Error deleting box:', error);
     return NextResponse.json({ error: 'Failed to delete box' }, { status: 500 });
   }

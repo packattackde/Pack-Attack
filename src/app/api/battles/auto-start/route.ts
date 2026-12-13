@@ -136,7 +136,10 @@ export async function POST(request: NextRequest) {
     const expiredBattles = await prisma.battle.findMany({
       where: {
         status: 'OPEN',
-        lobbyExpiresAt: { lte: now },
+        OR: [
+          { lobbyExpiresAt: { lte: now } },
+          { lobbyExpiresAt: null },
+        ],
       },
       include: { participants: true },
     });

@@ -3,6 +3,11 @@ import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { rateLimit } from '@/lib/rate-limit';
 
+function lobbyIsClosed(lobbyExpiresAt: Date | null): boolean {
+  if (!lobbyExpiresAt) return true;
+  return new Date() > lobbyExpiresAt;
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ battleId: string }> }
@@ -78,7 +83,7 @@ export async function POST(
     }
 
     // Check lobby expiry
-    if (battle.lobbyExpiresAt && new Date() > battle.lobbyExpiresAt) {
+    if (lobbyIsClosed(battle.lobbyExpiresAt)) {
       return NextResponse.json({ error: 'Die Lobby-Zeit ist abgelaufen' }, { status: 400 });
     }
 
@@ -113,7 +118,7 @@ export async function POST(
       if (freshBattle.participants.some((p) => p.userId === user.id)) {
         throw new Error('ALREADY_JOINED');
       }
-      if (freshBattle.lobbyExpiresAt && new Date() > freshBattle.lobbyExpiresAt) {
+      if (lobbyIsClosed(freshBattle.lobbyExpiresAt)) {
         throw new Error('LOBBY_EXPIRED');
       }
 

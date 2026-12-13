@@ -1,4 +1,18 @@
+import { timingSafeEqual } from 'crypto';
+
 const WEAK_DEFAULT_SECRETS = new Set(['your-secret-key', 'change-me', '']);
+
+function bearerMatches(authHeader: string | null, expected: string): boolean {
+  const prefix = 'Bearer ';
+  if (!authHeader?.startsWith(prefix)) return false;
+  const got = authHeader.slice(prefix.length);
+  if (!got || got.length !== expected.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(got), Buffer.from(expected));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Returns CRON_SECRET for bearer auth. In production, missing or weak secrets throw at call time.
@@ -16,9 +30,7 @@ export function getCronSecret(): string {
 
 export function isValidCronBearer(request: Request): boolean {
   try {
-    const expected = getCronSecret();
-    const authHeader = request.headers.get('authorization');
-    return authHeader === `Bearer ${expected}`;
+    return bearerMatches(request.headers.get('authorization'), getCronSecret());
   } catch {
     return false;
   }
@@ -26,8 +38,7 @@ export function isValidCronBearer(request: Request): boolean {
 
 export function isValidCronBearerFromHeader(authHeader: string | null): boolean {
   try {
-    const expected = getCronSecret();
-    return authHeader === `Bearer ${expected}`;
+    return bearerMatches(authHeader, getCronSecret());
   } catch {
     return false;
   }

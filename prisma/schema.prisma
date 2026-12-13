@@ -335,7 +335,7 @@ model BattleRoundBox {
   battle      Battle   @relation(fields: [battleId], references: [id], onDelete: Cascade)
   roundNumber Int
   boxId       String
-  box         Box      @relation(fields: [boxId], references: [id], onDelete: Cascade)
+  box         Box      @relation(fields: [boxId], references: [id], onDelete: Restrict)
 
   @@unique([battleId, roundNumber])
   @@index([battleId])
@@ -488,8 +488,8 @@ model Invoice {
   invoiceNumber    String          @unique
   type             InvoiceType
   status           InvoiceStatus   @default(PAID)
-  userId           String
-  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           String?
+  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   transactionId    String?         @unique
   transaction      Transaction?    @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   orderId          String?         @unique

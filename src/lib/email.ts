@@ -495,7 +495,7 @@ export function generateVerificationToken(): { token: string; expires: Date } {
 
 export interface CustomerInvoiceEmailParams {
   invoiceId: string;
-  userId: string;
+  userId: string | null;
   toEmail: string;
   customerName?: string | null;
   invoiceNumber: string;
@@ -586,7 +586,7 @@ export async function sendCustomerInvoiceEmail(
         subject,
         emailType,
         'FAILED',
-        params.userId,
+        params.userId ?? undefined,
         undefined,
         error.message,
         params.invoiceId
@@ -599,7 +599,7 @@ export async function sendCustomerInvoiceEmail(
       subject,
       emailType,
       'SENT',
-      params.userId,
+      params.userId ?? undefined,
       data?.id,
       undefined,
       params.invoiceId
@@ -612,7 +612,7 @@ export async function sendCustomerInvoiceEmail(
       subject,
       emailType,
       'FAILED',
-      params.userId,
+      params.userId ?? undefined,
       undefined,
       errorMessage,
       params.invoiceId
