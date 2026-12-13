@@ -118,6 +118,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Create orders in a transaction
+    const pullIds = cart.items.map((item) => item.pull.id);
+    const upsellIds = cart.upsellItems.map((item) => item.id);
+
     const result = await prisma.$transaction(async (tx) => {
       // Deduct coins for shipping + upsell items paid with coins
       const totalCoinDeduction = (shippingMethod === 'COINS' ? SHIPPING_COST_COINS : 0) + upsellCoinCost;
@@ -128,6 +131,25 @@ export async function POST(request: NextRequest) {
         });
         if (deducted.count !== 1) {
           throw new Error('INSUFFICIENT_COINS');
+        }
+      }
+
+      // Claim the cards before creating an order. A second checkout of the
+      // same cart deletes nothing and rolls back, including euro shipping.
+      if (pullIds.length > 0) {
+        const removed = await tx.pull.deleteMany({
+          where: { id: { in: pullIds }, userId: user.id },
+        });
+        if (removed.count !== pullIds.length) {
+          throw new Error('CART_CHANGED');
+        }
+      }
+      if (upsellIds.length > 0) {
+        const removedUpsells = await tx.cartUpsellItem.deleteMany({
+          where: { id: { in: upsellIds }, cartId: cart.id },
+        });
+        if (removedUpsells.count !== upsellIds.length) {
+          throw new Error('CART_CHANGED');
         }
       }
 
@@ -158,7 +180,7 @@ export async function POST(request: NextRequest) {
                 cardName: item.pull.card?.name || 'Unknown Card',
                 cardImage: item.pull.card?.imageUrlGatherer || null,
                 coinValue: item.pull.card ? Number(item.pull.card.coinValue) : 0,
-                // Keep the exact printing: the pull (and its link to the card) is removed below,
+                // Keep the exact printing: the pull was removed above,
                 // and fulfillment must buy this version, not just any card with the same name.
                 sourceGame: item.pull.card?.sourceGame ?? null,
                 setName: item.pull.card?.setName || null,
@@ -205,19 +227,8 @@ export async function POST(request: NextRequest) {
         shopOrders.push(shopOrder);
       }
 
-      // Delete the pulls (cards are being shipped, so remove from user's collection)
-      if (cart.items.length > 0) {
-        const pullIds = cart.items.map((item) => item.pull.id);
-        await tx.pull.deleteMany({
-          where: { id: { in: pullIds } },
-        });
-      }
-
-      // Clear the cart (items + upsell items)
+      // Pulls cascade-delete their cart rows. Clear anything left over.
       await tx.cartItem.deleteMany({
-        where: { cartId: cart.id },
-      });
-      await tx.cartUpsellItem.deleteMany({
         where: { cartId: cart.id },
       });
 
@@ -308,6 +319,12 @@ export async function POST(request: NextRequest) {
       newBalance: updatedUser ? Number(updatedUser.coins) : null,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === 'CART_CHANGED') {
+      return NextResponse.json({ error: 'Cart changed. Please try again.' }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === 'INSUFFICIENT_COINS') {
+      return NextResponse.json({ error: 'Insufficient coins' }, { status: 400 });
+    }
     console.error('Checkout error:', error);
     return NextResponse.json({ error: 'Failed to process checkout' }, { status: 500 });
   }

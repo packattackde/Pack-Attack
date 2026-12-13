@@ -107,17 +107,22 @@ export async function PATCH(
     if (data.trackingUrl !== undefined) updateData.trackingUrl = data.trackingUrl;
     if (data.shopNotes !== undefined) updateData.shopNotes = data.shopNotes;
 
-    // Credit shop wallet when order is delivered (only if transitioning TO delivered)
-    const isDelivering = data.status === 'DELIVERED' && existingOrder.status !== 'DELIVERED';
-
-    if (isDelivering) {
-      await prisma.$transaction([
-        prisma.shopBoxOrder.update({ where: { id: orderId }, data: updateData }),
-        prisma.shop.update({
-          where: { id: existingOrder.shopId },
-          data: { coinBalance: { increment: existingOrder.cardValue } },
-        }),
-      ]);
+    // Credit the shop once. A later status change cannot pay the same order again.
+    if (data.status === 'DELIVERED') {
+      await prisma.$transaction(async (tx) => {
+        const marked = await tx.shopBoxOrder.updateMany({
+          where: { id: orderId, shopWalletCredited: false },
+          data: { ...updateData, status: 'DELIVERED', shopWalletCredited: true },
+        });
+        if (marked.count === 1) {
+          await tx.shop.update({
+            where: { id: existingOrder.shopId },
+            data: { coinBalance: { increment: existingOrder.cardValue } },
+          });
+        } else {
+          await tx.shopBoxOrder.update({ where: { id: orderId }, data: updateData });
+        }
+      });
     } else {
       await prisma.shopBoxOrder.update({ where: { id: orderId }, data: updateData });
     }

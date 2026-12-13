@@ -23,10 +23,11 @@ export async function POST(request: Request) {
     });
 
     let totalPaid = 0;
+    let usersPaid = 0;
 
     for (const user of users) {
-      await prisma.user.update({
-        where: { id: user.id },
+      const paid = await prisma.user.updateMany({
+        where: { id: user.id, levelCoinsPending: user.levelCoinsPending },
         data: {
           coins: { increment: user.levelCoinsPending },
           levelCoinsPending: 0,
@@ -34,14 +35,17 @@ export async function POST(request: Request) {
           levelCoinsMonthStart: now,
         },
       });
-      totalPaid += user.levelCoinsPending;
+      if (paid.count === 1) {
+        totalPaid += Number(user.levelCoinsPending);
+        usersPaid += 1;
+      }
     }
 
-    console.log(`[LEVEL-REWARDS] Paid out ${totalPaid} coins to ${users.length} users`);
+    console.log(`[LEVEL-REWARDS] Paid out ${totalPaid} coins to ${usersPaid} users`);
 
     return NextResponse.json({
       success: true,
-      usersProcessed: users.length,
+      usersProcessed: usersPaid,
       totalCoinsPaid: totalPaid,
     });
   } catch (error) {

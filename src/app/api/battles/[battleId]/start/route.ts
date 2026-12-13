@@ -134,10 +134,13 @@ export async function POST(
       return NextResponse.json({ error: 'Keine Boxen für dieses Battle konfiguriert' }, { status: 400 });
     }
 
-    await prisma.battle.update({
-      where: { id: battleId },
+    const claimed = await prisma.battle.updateMany({
+      where: { id: battleId, status: { in: ['FULL', 'READY'] } },
       data: { status: 'ACTIVE', startedAt: new Date() },
     });
+    if (claimed.count !== 1) {
+      return NextResponse.json({ error: 'Battle wurde bereits gestartet' }, { status: 409 });
+    }
 
     // Pre-compute all draws (no DB needed)
     type DrawOp = {

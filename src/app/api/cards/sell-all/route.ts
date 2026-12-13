@@ -105,23 +105,27 @@ export async function POST(request: NextRequest) {
 
     // PERFORMANCE: Execute all operations in a single transaction
     const pullIdsToDelete = pulls.map(p => p.id);
-    
-    const [, updatedUser] = await prisma.$transaction([
-      // Delete pulls by ID (more efficient than re-querying)
-      prisma.pull.deleteMany({
-        where: { id: { in: pullIdsToDelete } },
-      }),
-      // Add coins to user
-      prisma.user.update({
+
+    const updatedUser = await prisma.$transaction(async (tx) => {
+      const deleted = await tx.pull.deleteMany({
+        where: { id: { in: pullIdsToDelete }, userId: user.id },
+      });
+      if (deleted.count !== pullIdsToDelete.length) {
+        throw new Error('PULLS_CHANGED');
+      }
+
+      const userRow = await tx.user.update({
         where: { id: user.id },
         data: { coins: { increment: totalCoins } },
         select: { coins: true },
-      }),
-      // Create sale history entries for all cards
-      prisma.saleHistory.createMany({
-        data: saleHistoryData,
-      }),
-    ]);
+      });
+
+      if (saleHistoryData.length > 0) {
+        await tx.saleHistory.createMany({ data: saleHistoryData });
+      }
+
+      return userRow;
+    });
 
     const levelResult = await awardXp(user.id, 5, prisma);
 
@@ -135,6 +139,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid input', details: error.issues }, { status: 400 });
+    }
+    if (error instanceof Error && error.message === 'PULLS_CHANGED') {
+      return NextResponse.json({ error: 'Those cards were already sold. Refresh and try again.' }, { status: 409 });
     }
     console.error('Error selling cards:', error);
     return NextResponse.json({ error: 'Failed to sell cards' }, { status: 500 });

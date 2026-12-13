@@ -4,7 +4,9 @@ import { prisma } from '@/lib/prisma';
 import { awardXp } from '@/lib/level';
 import { isValidCronBearerFromHeader } from '@/lib/cron-auth';
 
-function drawRandomCard(cards: Array<{ id: string; name: string; coinValue: number; pullRate: number; imageUrlGatherer: string | null; imageUrlScryfall: string | null; rarity: string | null }>) {
+type DrawCard = { id: string; name: string; coinValue: number; pullRate: number; imageUrlGatherer: string | null; imageUrlScryfall: string | null; rarity: string | null; boxId: string };
+
+function drawRandomCard(cards: DrawCard[]) {
   const totalWeight = cards.reduce((sum, c) => sum + c.pullRate, 0);
   let roll = Math.random() * totalWeight;
   for (const card of cards) {
@@ -22,6 +24,10 @@ async function startBattleLogic(battleId: string) {
         include: { user: { select: { id: true, name: true, isBot: true } } },
       },
       box: { include: { cards: true } },
+      roundBoxes: {
+        include: { box: { include: { cards: true } } },
+        orderBy: { roundNumber: 'asc' },
+      },
     },
   });
 
@@ -46,22 +52,32 @@ async function startBattleLogic(battleId: string) {
     data: { isReady: true },
   });
 
-  await prisma.battle.update({
-    where: { id: battleId },
-    data: { status: 'ACTIVE', startedAt: new Date() },
-  });
+  const toDrawCards = (boxId: string, cards: Array<{ id: string; name: string; coinValue: unknown; pullRate: unknown; imageUrlGatherer: string | null; imageUrlScryfall: string | null; rarity: string | null }>): DrawCard[] =>
+    cards.map(c => ({
+      id: c.id,
+      name: c.name,
+      coinValue: Number(c.coinValue),
+      pullRate: Number(c.pullRate),
+      imageUrlGatherer: c.imageUrlGatherer,
+      imageUrlScryfall: c.imageUrlScryfall,
+      rarity: c.rarity,
+      boxId,
+    }));
 
-  const boxCards = (battle.box?.cards ?? []).map(c => ({
-    id: c.id,
-    name: c.name,
-    coinValue: Number(c.coinValue),
-    pullRate: Number(c.pullRate),
-    imageUrlGatherer: c.imageUrlGatherer,
-    imageUrlScryfall: c.imageUrlScryfall,
-    rarity: c.rarity,
-  }));
-
-  if (boxCards.length === 0) throw new Error('Box hat keine Karten');
+  const roundCardMap = new Map<number, DrawCard[]>();
+  if (battle.roundBoxes.length > 0) {
+    for (const rb of battle.roundBoxes) {
+      const cards = toDrawCards(rb.boxId, rb.box.cards);
+      if (cards.length === 0) throw new Error(`Box "${rb.box.name}" (Runde ${rb.roundNumber}) hat keine Karten`);
+      roundCardMap.set(rb.roundNumber, cards);
+    }
+  } else if (battle.box && battle.boxId) {
+    const cards = toDrawCards(battle.boxId, battle.box.cards);
+    if (cards.length === 0) throw new Error('Box hat keine Karten');
+    for (let r = 1; r <= battle.rounds; r++) roundCardMap.set(r, cards);
+  } else {
+    throw new Error('Keine Boxen für dieses Battle konfiguriert');
+  }
 
   const participantTotals: Record<string, number> = {};
   for (const p of battle.participants) {
@@ -71,17 +87,29 @@ async function startBattleLogic(battleId: string) {
   const pullOps: Array<{ pullData: any; participantId: string; round: number; card: any; coinValue: number }> = [];
 
   for (let round = 1; round <= battle.rounds; round++) {
+    const roundCards = roundCardMap.get(round);
+    if (!roundCards || roundCards.length === 0) {
+      throw new Error(`Runde ${round} hat keine Karten`);
+    }
     for (const participant of battle.participants) {
-      const card = drawRandomCard(boxCards);
+      const card = drawRandomCard(roundCards);
       participantTotals[participant.id] += card.coinValue;
       pullOps.push({
-        pullData: { boxId: battle.boxId!, userId: participant.userId, cardId: card.id, cardValue: card.coinValue },
+        pullData: { boxId: card.boxId, userId: participant.userId, cardId: card.id, cardValue: card.coinValue },
         participantId: participant.id,
         round,
         card,
         coinValue: card.coinValue,
       });
     }
+  }
+
+  const claimed = await prisma.battle.updateMany({
+    where: { id: battleId, status: { in: ['FULL', 'READY'] } },
+    data: { status: 'ACTIVE', startedAt: new Date() },
+  });
+  if (claimed.count !== 1) {
+    throw new Error('ALREADY_STARTED');
   }
 
   const createdPulls = await prisma.$transaction(async (tx) => {
@@ -230,6 +258,9 @@ export async function POST(
       message: result.isDraw ? 'Unentschieden!' : 'Battle abgeschlossen!',
     });
   } catch (error) {
+    if (error instanceof Error && error.message === 'ALREADY_STARTED') {
+      return NextResponse.json({ error: 'Battle wurde bereits gestartet' }, { status: 409 });
+    }
     console.error('Auto-start error:', error);
     return NextResponse.json({ error: 'Auto-Start fehlgeschlagen' }, { status: 500 });
   }

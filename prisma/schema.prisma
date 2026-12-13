@@ -873,6 +873,8 @@ model ShopBoxOrder {
   userId          String
   user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   status          ShopBoxOrderStatus    @default(PENDING)
+  // Set once, when delivery first credits the shop wallet.
+  shopWalletCredited Boolean             @default(false)
   // Card details (snapshot at order time)
   cardName        String
   cardImage       String?

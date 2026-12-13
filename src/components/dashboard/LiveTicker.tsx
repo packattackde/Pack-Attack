@@ -8,7 +8,6 @@ import { GiCardPlay, GiSpeaker, GiSpeakerOff } from 'react-icons/gi'
 
 interface TickerItem {
   pullId: string
-  userId: string
   userName: string
   cardId: string
   cardName: string

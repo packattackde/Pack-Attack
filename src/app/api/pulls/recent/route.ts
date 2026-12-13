@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
         timestamp: { gte: twentyFourHoursAgo },
       },
       include: {
-        user: { select: { id: true, name: true } },
+        user: { select: { name: true } },
         card: { select: { id: true, name: true, imageUrlGatherer: true, rarity: true, coinValue: true } },
         box: { select: { id: true, name: true } },
       },
@@ -36,7 +36,6 @@ export async function GET(request: NextRequest) {
       .filter(p => p.card && p.box)
       .map(pull => ({
         pullId: pull.id,
-        userId: pull.user.id,
         userName: pull.user.name || 'Anonymous',
         cardId: pull.card!.id,
         cardName: pull.card!.name,
