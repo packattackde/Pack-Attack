@@ -33,6 +33,9 @@ export async function GET(request: Request) {
   const includeBanStatus = searchParams.get('banStatus') === 'true';
 
   try {
+    const session = await getServerSession(authOptions);
+    const includeIdentity = Boolean(session?.user?.id);
+
     const messages = await prisma.chatMessage.findMany({
       take: limit,
       where: { deletedAt: null },
@@ -56,9 +59,7 @@ export async function GET(request: Request) {
 
     // Optionally include ban status for the current user
     let banStatus = null;
-    if (includeBanStatus) {
-      const session = await getServerSession(authOptions);
-      if (session?.user?.id) {
+    if (includeBanStatus && session?.user?.id) {
         const status = await getUserChatBanStatus(session.user.id);
         banStatus = {
           banned: status.banned,
@@ -66,7 +67,6 @@ export async function GET(request: Request) {
           expiresAt: status.expiresAt?.toISOString() || null,
           reason: status.reason,
         };
-      }
     }
 
     return NextResponse.json({
@@ -77,12 +77,11 @@ export async function GET(request: Request) {
         isDeleted: !!msg.deletedAt,
         createdAt: msg.createdAt.toISOString(),
         user: {
-          id: msg.user.id,
+          ...(includeIdentity ? { id: msg.user.id, role: msg.user.role } : {}),
           image: msg.user.image,
           name: msg.user.twitchUsername || msg.user.discordUsername || msg.user.name || 'Anonymous',
           isTwitch: !!msg.user.twitchUsername,
           isDiscord: !!msg.user.discordUsername && !msg.user.twitchUsername,
-          role: msg.user.role,
         },
       })),
       ...(banStatus !== null ? { banStatus } : {}),

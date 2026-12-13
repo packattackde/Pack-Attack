@@ -19,12 +19,12 @@ import {
 import { useTranslations } from 'next-intl';
 
 interface ChatUser {
-  id: string;
+  id?: string;
   name: string;
   image: string | null;
   isTwitch: boolean;
   isDiscord?: boolean;
-  role: string;
+  role?: string;
 }
 
 interface ChatMessage {
@@ -117,6 +117,7 @@ function AdminMessageMenu({
   const t = useTranslations('chat');
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const userId = message.user.id;
 
   // Close on outside click
   useEffect(() => {
@@ -152,10 +153,12 @@ function AdminMessageMenu({
             <Trash2 className="w-3.5 h-3.5" />
             {t('deleteMessage')}
           </button>
+          {userId && (
+          <>
           <div className="h-px bg-white/[0.06] my-1" />
           <button
             onClick={() => {
-              onTimeout(message.user.id, message.user.name, '1h');
+              onTimeout(userId, message.user.name, '1h');
               setOpen(false);
             }}
             className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-gray-300 hover:bg-white/[0.06] hover:text-yellow-400 transition-colors"
@@ -165,7 +168,7 @@ function AdminMessageMenu({
           </button>
           <button
             onClick={() => {
-              onTimeout(message.user.id, message.user.name, '1d');
+              onTimeout(userId, message.user.name, '1d');
               setOpen(false);
             }}
             className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-gray-300 hover:bg-white/[0.06] hover:text-yellow-400 transition-colors"
@@ -175,7 +178,7 @@ function AdminMessageMenu({
           </button>
           <button
             onClick={() => {
-              onTimeout(message.user.id, message.user.name, '1w');
+              onTimeout(userId, message.user.name, '1w');
               setOpen(false);
             }}
             className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-gray-300 hover:bg-white/[0.06] hover:text-yellow-400 transition-colors"
@@ -186,7 +189,7 @@ function AdminMessageMenu({
           <div className="h-px bg-white/[0.06] my-1" />
           <button
             onClick={() => {
-              onBan(message.user.id, message.user.name);
+              onBan(userId, message.user.name);
               setOpen(false);
             }}
             className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 transition-colors"
@@ -194,6 +197,8 @@ function AdminMessageMenu({
             <Ban className="w-3.5 h-3.5" />
             {t('banPermanently')}
           </button>
+          </>
+          )}
         </div>
       )}
     </div>

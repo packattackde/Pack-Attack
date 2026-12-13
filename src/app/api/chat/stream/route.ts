@@ -1,7 +1,12 @@
 import { prisma } from '@/lib/prisma';
+import { getCurrentSession } from '@/lib/auth';
 
-// SSE endpoint for real-time chat messages
+// SSE endpoint for real-time chat messages.
+// Account ids and roles go only to a signed-in viewer. The public stream
+// still shows the display name.
 export async function GET() {
+  const session = await getCurrentSession();
+  const includeIdentity = Boolean(session?.user?.id);
   const encoder = new TextEncoder();
   let lastMessageTime: Date | null = null;
   let knownDeletedIds = new Set<string>();
@@ -51,12 +56,11 @@ export async function GET() {
                 isDeleted: false,
                 createdAt: msg.createdAt.toISOString(),
                 user: {
-                  id: msg.user.id,
+                  ...(includeIdentity ? { id: msg.user.id, role: msg.user.role } : {}),
                   name: msg.user.twitchUsername || msg.user.discordUsername || msg.user.name || 'Anonymous',
                   image: msg.user.image,
                   isTwitch: !!msg.user.twitchUsername,
                   isDiscord: !!msg.user.discordUsername && !msg.user.twitchUsername,
-                  role: msg.user.role,
                 },
               });
               controller.enqueue(encoder.encode(`event: message\ndata: ${data}\n\n`));

@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
       'pack-open:findBox'
     );
 
-    if (!box) {
+    if (!box || !box.isActive) {
       return NextResponse.json({ error: 'Box not found' }, { status: 404 });
     }
 
@@ -119,48 +119,35 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Atomic transaction: deduct coins + create pulls together to prevent race conditions
+    // One conditional update locks the user row. A second open cannot pass
+    // the same balance check, and the response is only the rows this open created.
     const pulls = await prisma.$transaction(async (tx) => {
-      // Re-check balance inside the transaction to prevent double-spend
-      const freshUser = await tx.user.findUniqueOrThrow({
-        where: { id: user.id },
-        select: { coins: true },
+      const deducted = await tx.user.updateMany({
+        where: { id: user.id, coins: { gte: totalCost } },
+        data: { coins: { decrement: totalCost } },
       });
-
-      if (Number(freshUser.coins) < totalCost) {
+      if (deducted.count !== 1) {
         throw new Error('INSUFFICIENT_COINS');
       }
 
-      // Deduct coins atomically
-      await tx.user.update({
-        where: { id: user.id },
-        data: { coins: { decrement: totalCost } },
-      });
-
-      // Create all pulls
-      await tx.pull.createMany({
+      const createdRows = await tx.pull.createManyAndReturn({
         data: pullsData,
       });
-
-      // Fetch them back with card data
       const createdPulls = await tx.pull.findMany({
-        where: {
-          userId: user.id,
-          boxId: box.id,
-          timestamp: { gte: new Date(Date.now() - 5000) },
-        },
+        where: { id: { in: createdRows.map((row) => row.id) } },
         include: { card: true },
-        orderBy: { timestamp: 'desc' },
-        take: pullsData.length,
       });
+      const byId = new Map(createdPulls.map((pull) => [pull.id, pull]));
 
-      // Update box popularity
-      await tx.box.update({
-        where: { id: box.id },
+      const opened = await tx.box.updateMany({
+        where: { id: box.id, isActive: true },
         data: { popularity: { increment: quantity } },
       });
+      if (opened.count !== 1) {
+        throw new Error('BOX_UNAVAILABLE');
+      }
 
-      return createdPulls;
+      return createdRows.map((row) => byId.get(row.id)).filter((pull) => pull != null);
     });
 
     // Convert Decimal values to numbers for client
@@ -195,6 +182,9 @@ export async function POST(request: NextRequest) {
     }
     if (error instanceof Error && error.message === 'INSUFFICIENT_COINS') {
       return NextResponse.json({ error: 'Insufficient coins' }, { status: 400 });
+    }
+    if (error instanceof Error && error.message === 'BOX_UNAVAILABLE') {
+      return NextResponse.json({ error: 'Box not found' }, { status: 404 });
     }
     console.error('Error opening pack:', error);
     return NextResponse.json({ error: 'Failed to open pack' }, { status: 500 });

@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
 
     const uniqueBoxIds = [...new Set(data.boxIds)];
     const boxes = await prisma.box.findMany({
-      where: { id: { in: uniqueBoxIds } },
+      where: { id: { in: uniqueBoxIds }, isActive: true },
     });
 
     if (boxes.length !== uniqueBoxIds.length) {
@@ -126,12 +126,26 @@ export async function POST(request: NextRequest) {
     const lobbyExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
     const firstBoxId = data.boxIds[0];
 
-    const [, battle] = await prisma.$transaction([
-      prisma.user.update({
-        where: { id: user.id },
+    const battle = await prisma.$transaction(async (tx) => {
+      const deducted = await tx.user.updateMany({
+        where: { id: user.id, coins: { gte: entryFee } },
         data: { coins: { decrement: entryFee } },
-      }),
-      prisma.battle.create({
+      });
+      if (deducted.count !== 1) {
+        throw new Error('INSUFFICIENT_COINS');
+      }
+
+      const activeBattle = await tx.battleParticipant.findFirst({
+        where: {
+          userId: user.id,
+          battle: { status: { in: ['OPEN', 'FULL', 'READY', 'ACTIVE'] } },
+        },
+      });
+      if (activeBattle) {
+        throw new Error('ACTIVE_BATTLE');
+      }
+
+      return tx.battle.create({
         data: {
           creatorId: user.id,
           boxId: firstBoxId,
@@ -163,8 +177,8 @@ export async function POST(request: NextRequest) {
             include: { user: { select: { id: true, name: true, email: true } } },
           },
         },
-      }),
-    ]);
+      });
+    });
 
     const firstBox = boxMap.get(firstBoxId)!;
     sendBattleNotificationWebhook({
@@ -203,6 +217,14 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Ungültige Eingabe', details: error.issues }, { status: 400 });
+    }
+    if (error instanceof Error && error.message === 'INSUFFICIENT_COINS') {
+      return NextResponse.json({ error: 'Nicht genug Coins.' }, { status: 400 });
+    }
+    if (error instanceof Error && error.message === 'ACTIVE_BATTLE') {
+      return NextResponse.json({
+        error: 'Du bist bereits in einem aktiven Battle. Beende es zuerst.',
+      }, { status: 400 });
     }
     console.error('Battle creation error:', error);
     return NextResponse.json({ error: 'Battle konnte nicht erstellt werden' }, { status: 500 });
