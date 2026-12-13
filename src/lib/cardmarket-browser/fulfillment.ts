@@ -560,13 +560,14 @@ async function fillAddressModal(page: Page, address: ShippingAddressInput): Prom
   const modal = page.locator('.modal.show');
   await modal.waitFor({ state: 'visible', timeout: 15_000 });
 
-  await modal.locator('input[name="receiverName"]').fill(address.name);
+  // force: the open dialog's fields overlap, so a normal click-to-focus is intercepted and times out.
+  await modal.locator('input[name="receiverName"]').fill(address.name, { force: true });
   if (address.extra) {
-    await modal.locator('input[name="extra"]').fill(address.extra);
+    await modal.locator('input[name="extra"]').fill(address.extra, { force: true });
   }
-  await modal.locator('input[name="street"]').fill(address.street);
-  await modal.locator('input[name="city"]').fill(address.city);
-  await modal.locator('input[name="postCode"]').fill(address.zip);
+  await modal.locator('input[name="street"]').fill(address.street, { force: true });
+  await modal.locator('input[name="city"]').fill(address.city, { force: true });
+  await modal.locator('input[name="postCode"]').fill(address.zip, { force: true });
 
   const countryLabel = toCardmarketCountryLabel(address.country);
   const countrySelect = modal.locator('select[name="idCountry"]');

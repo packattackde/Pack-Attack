@@ -165,7 +165,28 @@ export async function preparePullforgeOrderInCardmarket(
       cart,
     };
   } catch (error) {
-    // Do not leave a half-filled cart behind: the next order (or a manual checkout) would pick it up.
+    // Cards are already in the cart: do not empty it. The human checks and pays.
+    // A later address click must not throw that work away.
+    if (lines.length > 0 && !(error instanceof CardmarketBotCheckError)) {
+      const detail = error instanceof Error ? error.message : String(error);
+      warnings.push(
+        `Cards are in the cart. The address step did not finish (${detail}). Check the address, then pay.`
+      );
+      const cart = await fulfillment.getCartSummary(game).catch(() => ({
+        itemCount: lines.length,
+        totalLabel: null,
+        url: cardmarketShoppingCartUrl({ game }),
+      }));
+      return {
+        cartUrl: cardmarketShoppingCartUrl({ game }),
+        game,
+        lines,
+        warnings,
+        shipTo: 'manual',
+        cart,
+      };
+    }
+    // Nothing was added. Drop a partial cart so the next order does not inherit it.
     if (!(error instanceof CardmarketBotCheckError)) {
       await fulfillment.emptyCart(game).catch(() => undefined);
     }
