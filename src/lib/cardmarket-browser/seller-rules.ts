@@ -205,7 +205,18 @@ export function parseItemLocation(tooltipTexts: string[]): string | null {
 
 export function parsePriceEur(label: string | null | undefined): number | null {
   if (!label) return null;
-  const normalized = label.replace(/\u00a0/g, ' ').replace(/[^\d,.]/g, '').replace(',', '.');
+  const raw = label.replace(/\u00a0/g, ' ').replace(/[^\d,.]/g, '');
+  if (!raw) return null;
+  const lastComma = raw.lastIndexOf(',');
+  const lastDot = raw.lastIndexOf('.');
+  let normalized = raw;
+  if (lastComma !== -1 && lastDot !== -1) {
+    normalized = lastComma > lastDot
+      ? raw.replace(/\./g, '').replace(',', '.')
+      : raw.replace(/,/g, '');
+  } else if (lastComma !== -1) {
+    normalized = raw.replace(',', '.');
+  }
   const value = Number.parseFloat(normalized);
   return Number.isFinite(value) ? value : null;
 }

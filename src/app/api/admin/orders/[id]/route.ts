@@ -1,7 +1,29 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { sendShopOrderNotificationEmail, ShopOrderItem, ShopOrderShipping } from '@/lib/email';
+
+async function releaseCreditedShopOrders(tx: Prisma.TransactionClient, sourceOrderId: string) {
+  const previous = await tx.shopBoxOrder.findMany({ where: { sourceOrderId } });
+  if (previous.some((order) => order.payoutId || order.status === 'PAYOUT_REQUESTED' || order.status === 'PAID_OUT')) {
+    throw new Error('PAYOUT_LOCKED');
+  }
+  const byShop = new Map<string, number>();
+  for (const order of previous) {
+    if (!order.shopWalletCredited) continue;
+    byShop.set(order.shopId, (byShop.get(order.shopId) ?? 0) + Number(order.cardValue));
+  }
+  for (const [shopId, amount] of byShop) {
+    if (amount <= 0) continue;
+    const reversed = await tx.shop.updateMany({
+      where: { id: shopId, coinBalance: { gte: amount } },
+      data: { coinBalance: { decrement: amount } },
+    });
+    if (reversed.count !== 1) throw new Error('SHOP_BALANCE');
+  }
+  await tx.shopBoxOrder.deleteMany({ where: { sourceOrderId } });
+}
 
 // GET single order
 export async function GET(
@@ -129,9 +151,9 @@ export async function PATCH(
 
       if (assignedShopId === null || assignedShopId === '') {
         // Unassign: remove ShopBoxOrder entries created from this order
-        await prisma.$transaction([
-          prisma.shopBoxOrder.deleteMany({ where: { sourceOrderId: id } }),
-          prisma.order.update({
+        await prisma.$transaction(async (tx) => {
+          await releaseCreditedShopOrders(tx, id);
+          await tx.order.update({
             where: { id },
             data: {
               ...updateData,
@@ -139,16 +161,13 @@ export async function PATCH(
               assignedAt: null,
               fulfillmentChannel: null,
             },
-          }),
-        ]);
+          });
+        });
       } else {
         const shop = await prisma.shop.findUnique({ where: { id: assignedShopId } });
         if (!shop) {
           return NextResponse.json({ error: 'Shop not found' }, { status: 404 });
         }
-
-        // Remove any previous ShopBoxOrder entries if re-assigning to a different shop
-        await prisma.shopBoxOrder.deleteMany({ where: { sourceOrderId: id } });
 
         // Create one ShopBoxOrder per OrderItem — the shop sees each card as a separate order line
         const shopBoxOrders = existingOrder.items.map((item) => ({
@@ -172,6 +191,7 @@ export async function PATCH(
         }));
 
         const createdShopOrders = await prisma.$transaction(async (tx) => {
+          await releaseCreditedShopOrders(tx, id);
           const created = [];
           for (const data of shopBoxOrders) {
             created.push(await tx.shopBoxOrder.create({ data }));
@@ -266,6 +286,12 @@ export async function PATCH(
       },
     });
   } catch (error) {
+    if (error instanceof Error && error.message === 'PAYOUT_LOCKED') {
+      return NextResponse.json({ error: 'This order is already in a shop payout and cannot be reassigned' }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === 'SHOP_BALANCE') {
+      return NextResponse.json({ error: 'The previous shop balance could not be reversed' }, { status: 409 });
+    }
     console.error('Error updating order:', error);
     return NextResponse.json({ error: 'Failed to update order' }, { status: 500 });
   }

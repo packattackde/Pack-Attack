@@ -125,6 +125,13 @@ export async function POST(request: Request) {
 
     // Create orders (one per shop) in a transaction
     const orders = await prisma.$transaction(async (tx) => {
+      const removed = await tx.shopCartItem.deleteMany({
+        where: { id: { in: cart.items.map((item) => item.id) }, cartId: cart.id },
+      });
+      if (removed.count !== cart.items.length) {
+        throw new Error('CART_CHANGED');
+      }
+
       const createdOrders = [];
 
       for (const [shopId, items] of itemsByShop) {
@@ -167,21 +174,18 @@ export async function POST(request: Request) {
           },
         });
 
-        // Decrease stock
         for (const item of items) {
-          await tx.shopProduct.update({
-            where: { id: item.productId },
+          const stocked = await tx.shopProduct.updateMany({
+            where: { id: item.productId, stock: { gte: item.quantity } },
             data: { stock: { decrement: item.quantity } },
           });
+          if (stocked.count !== 1) {
+            throw new Error('OUT_OF_STOCK');
+          }
         }
 
         createdOrders.push(order);
       }
-
-      // Clear cart
-      await tx.shopCartItem.deleteMany({
-        where: { cartId: cart.id },
-      });
 
       return createdOrders;
     });
@@ -203,6 +207,12 @@ export async function POST(request: Request) {
       orders: serializedOrders,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === 'CART_CHANGED') {
+      return NextResponse.json({ error: 'Cart changed. Please try again.' }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === 'OUT_OF_STOCK') {
+      return NextResponse.json({ error: 'Not enough stock for one of these items.' }, { status: 409 });
+    }
     console.error('Error creating order:', error);
     return NextResponse.json({ error: 'Failed to create order' }, { status: 500 });
   }

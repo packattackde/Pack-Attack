@@ -15,6 +15,30 @@ function drawRandomCard(cards: DrawCard[]) {
   return cards[cards.length - 1];
 }
 
+async function cancelClaimedBattle(
+  battle: { entryFee: unknown; participants: Array<{ userId: string; user?: { isBot: boolean } | null }> },
+  battleId: string,
+  message: string,
+) {
+  const cancelled = await prisma.battle.updateMany({
+    where: { id: battleId, status: 'ACTIVE' },
+    data: { status: 'CANCELLED', finishedAt: new Date() },
+  });
+  if (cancelled.count === 1) {
+    const refund = Number(battle.entryFee);
+    if (refund > 0) {
+      for (const participant of battle.participants) {
+        if (participant.user?.isBot) continue;
+        await prisma.user.update({
+          where: { id: participant.userId },
+          data: { coins: { increment: refund } },
+        });
+      }
+    }
+  }
+  return { status: 'cancelled', message };
+}
+
 async function startBattle(battleId: string): Promise<{ status: string; message: string }> {
   const battle = await prisma.battle.findUnique({
     where: { id: battleId },
@@ -54,21 +78,18 @@ async function startBattle(battleId: string): Promise<{ status: string; message:
     for (const rb of battle.roundBoxes) {
       const cards = toDrawCards(rb.boxId, rb.box.cards);
       if (cards.length === 0) {
-        await prisma.battle.update({ where: { id: battleId }, data: { status: 'CANCELLED', finishedAt: new Date() } });
-        return { status: 'cancelled', message: `Box "${rb.box.name}" (Runde ${rb.roundNumber}) hat keine Karten` };
+        return cancelClaimedBattle(battle, battleId, `Box "${rb.box.name}" (Runde ${rb.roundNumber}) hat keine Karten`);
       }
       roundCardMap.set(rb.roundNumber, cards);
     }
   } else if (battle.box && battle.boxId) {
     const cards = toDrawCards(battle.boxId, battle.box.cards);
     if (cards.length === 0) {
-      await prisma.battle.update({ where: { id: battleId }, data: { status: 'CANCELLED', finishedAt: new Date() } });
-      return { status: 'cancelled', message: 'Box hat keine Karten' };
+      return cancelClaimedBattle(battle, battleId, 'Box hat keine Karten');
     }
     for (let r = 1; r <= battle.rounds; r++) roundCardMap.set(r, cards);
   } else {
-    await prisma.battle.update({ where: { id: battleId }, data: { status: 'CANCELLED', finishedAt: new Date() } });
-    return { status: 'cancelled', message: 'Keine Boxen für dieses Battle konfiguriert' };
+    return cancelClaimedBattle(battle, battleId, 'Keine Boxen für dieses Battle konfiguriert');
   }
 
   const participantTotals: Record<string, number> = {};
@@ -78,8 +99,7 @@ async function startBattle(battleId: string): Promise<{ status: string; message:
   for (let round = 1; round <= battle.rounds; round++) {
     const roundCards = roundCardMap.get(round);
     if (!roundCards || roundCards.length === 0) {
-      await prisma.battle.update({ where: { id: battleId }, data: { status: 'CANCELLED', finishedAt: new Date() } });
-      return { status: 'cancelled', message: `Runde ${round} hat keine Karten` };
+      return cancelClaimedBattle(battle, battleId, `Runde ${round} hat keine Karten`);
     }
     for (const p of battle.participants) {
       const card = drawRandomCard(roundCards);
@@ -112,6 +132,18 @@ async function startBattle(battleId: string): Promise<{ status: string; message:
     }
     return results;
   });
+
+  if (battle.winCondition === 'SHARE_MODE') {
+    const allPulls = [...createdPulls].sort((a, b) => a.coinValue - b.coinValue);
+    const participantIds = battle.participants.map((p) => p.userId);
+    for (let i = 0; i < allPulls.length; i++) {
+      const targetUserId = participantIds[i % participantIds.length];
+      await prisma.pull.update({ where: { id: allPulls[i].pullId }, data: { userId: targetUserId } });
+      await prisma.battlePull.updateMany({ where: { pullId: allPulls[i].pullId }, data: { transferredToUserId: targetUserId } });
+    }
+    await prisma.battle.update({ where: { id: battleId }, data: { status: 'FINISHED_DRAW', finishedAt: new Date() } });
+    return { status: 'draw', message: 'Karten wurden aufgeteilt' };
+  }
 
   const useLowest = battle.winCondition === 'LOWEST';
   const sorted = battle.participants.map(p => ({ ...p, total: participantTotals[p.id] })).sort((a, b) => useLowest ? a.total - b.total : b.total - a.total);
@@ -173,24 +205,24 @@ export async function POST(request: NextRequest) {
           { lobbyExpiresAt: null },
         ],
       },
-      include: { participants: true },
+      include: { participants: { include: { user: { select: { isBot: true } } } } },
     });
 
     for (const battle of expiredBattles) {
-      // Refund entry fees to all participants
-      for (const p of battle.participants) {
-        const refund = Number(battle.entryFee);
-        if (refund > 0) {
-          await prisma.user.update({
-            where: { id: p.userId },
-            data: { coins: { increment: refund } },
-          });
-        }
-      }
-      await prisma.battle.update({
-        where: { id: battle.id },
+      const cancelled = await prisma.battle.updateMany({
+        where: { id: battle.id, status: 'OPEN' },
         data: { status: 'CANCELLED', finishedAt: now },
       });
+      if (cancelled.count !== 1) continue;
+      const refund = Number(battle.entryFee);
+      if (refund <= 0) continue;
+      for (const participant of battle.participants) {
+        if (participant.user?.isBot) continue;
+        await prisma.user.update({
+          where: { id: participant.userId },
+          data: { coins: { increment: refund } },
+        });
+      }
     }
 
     // 2. Auto-start full battles past autoStartAt

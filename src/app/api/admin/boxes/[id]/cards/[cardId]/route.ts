@@ -7,7 +7,7 @@ import { invalidateBoxCache } from '@/lib/cache';
 
 const updateCardSchema = z.object({
   pullRate: z.number().min(0.001).max(100).optional(),
-  coinValue: z.number().min(0.01).optional(),
+  coinValue: z.number().min(0.01).max(100000).optional(),
 });
 
 // PATCH /api/admin/boxes/[id]/cards/[cardId] - Update card values

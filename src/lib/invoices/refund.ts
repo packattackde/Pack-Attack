@@ -51,16 +51,6 @@ export async function processInvoiceRefund(params: {
 
   if (amount <= 0) throw new Error('INVALID_AMOUNT');
 
-  if (!params.skipProvider && invoice.paymentProvider === 'STRIPE' && invoice.providerReference) {
-    const pi = await resolveStripePaymentIntent(invoice.providerReference);
-    if (!pi) throw new Error('STRIPE_PI_NOT_FOUND');
-    await createStripeRefund(pi, amount, params.reason);
-  } else if (!params.skipProvider && invoice.paymentProvider === 'PAYPAL' && invoice.providerReference) {
-    const captureId = await resolvePayPalCaptureId(invoice.providerReference);
-    if (!captureId) throw new Error('PAYPAL_CAPTURE_NOT_FOUND');
-    await refundPayPalCapture(captureId, amount, params.reason);
-  }
-
   const newRefunded = Number(invoice.refundedAmount) + amount;
   const gross = Number(invoice.grossAmount);
   const newStatus =
@@ -68,39 +58,47 @@ export async function processInvoiceRefund(params: {
       ? 'REFUNDED'
       : 'PARTIALLY_REFUNDED';
 
-  await prisma.$transaction(async (tx) => {
-    await tx.invoice.update({
-      where: { id: invoice.id },
-      data: {
-        refundedAmount: newRefunded,
-        status: newStatus,
-      },
-    });
+  const reserved = await prisma.invoice.updateMany({
+    where: { id: invoice.id, refundedAmount: invoice.refundedAmount },
+    data: { refundedAmount: newRefunded, status: newStatus },
+  });
+  if (reserved.count !== 1) throw new Error('ALREADY_REFUNDED');
 
-    if (
-      params.full &&
-      invoice.transactionId &&
-      invoice.transaction &&
-      invoice.type === 'COIN_PURCHASE'
-    ) {
-      const tr = invoice.transaction;
-      const coinsToRemove = Number(tr.coins);
-      const user = await tx.user.findUnique({ where: { id: tr.userId } });
-      if (user) {
-        const deduct = Math.min(coinsToRemove, Number(user.coins));
-        if (deduct > 0) {
-          await tx.user.update({
-            where: { id: tr.userId },
-            data: { coins: { decrement: deduct } },
-          });
-        }
-      }
-      await tx.transaction.update({
-        where: { id: tr.id },
+  try {
+    if (!params.skipProvider && invoice.paymentProvider === 'STRIPE' && invoice.providerReference) {
+      const pi = await resolveStripePaymentIntent(invoice.providerReference);
+      if (!pi) throw new Error('STRIPE_PI_NOT_FOUND');
+      await createStripeRefund(pi, amount, params.reason);
+    } else if (!params.skipProvider && invoice.paymentProvider === 'PAYPAL' && invoice.providerReference) {
+      const captureId = await resolvePayPalCaptureId(invoice.providerReference);
+      if (!captureId) throw new Error('PAYPAL_CAPTURE_NOT_FOUND');
+      await refundPayPalCapture(captureId, amount, params.reason);
+    }
+  } catch (error) {
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: { refundedAmount: invoice.refundedAmount, status: invoice.status },
+    });
+    throw error;
+  }
+
+  if (newStatus === 'REFUNDED' && invoice.transaction && invoice.type === 'COIN_PURCHASE') {
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.transaction.updateMany({
+        where: { id: invoice.transaction!.id, status: 'COMPLETED' },
         data: { status: 'REFUNDED' },
       });
-    }
-  });
+      if (claimed.count !== 1) return;
+      const user = await tx.user.findUnique({ where: { id: invoice.transaction!.userId } });
+      const deduct = Math.min(Number(invoice.transaction!.coins), Number(user?.coins ?? 0));
+      if (deduct > 0) {
+        await tx.user.updateMany({
+          where: { id: invoice.transaction!.userId, coins: { gte: deduct } },
+          data: { coins: { decrement: deduct } },
+        });
+      }
+    });
+  }
 
   const kind = params.full || amount >= remaining - 0.001 ? 'REFUND_FULL' : 'REFUND_PARTIAL';
   await appendEvent(

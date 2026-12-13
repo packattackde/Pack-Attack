@@ -81,22 +81,30 @@ export function PayoutsAdminClient({ initialPayouts }: { initialPayouts: Payout[
     }
   };
 
+  const escapeHtml = (value: string) =>
+    value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   const handlePrint = (payout: Payout) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
 
     const itemsHtml = payout.items.map(item => `
       <tr>
-        <td style="padding:6px 8px;border-bottom:1px solid #eee">${item.cardName}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #eee">${item.cardRarity || '-'}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #eee">#${item.orderNumber.slice(-8)}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #eee">${item.user.name || item.user.email}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eee">${escapeHtml(item.cardName)}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eee">${escapeHtml(item.cardRarity || '-')}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eee">#${escapeHtml(item.orderNumber.slice(-8))}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eee">${escapeHtml(item.user.name || item.user.email)}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold">${item.cardValue.toFixed(2)}</td>
       </tr>
     `).join('');
 
     printWindow.document.write(`
-      <html><head><title>Payout Slip - ${payout.shop.name}</title>
+      <html><head><title>Payout Slip - ${escapeHtml(payout.shop.name)}</title>
       <style>
         body { font-family: Arial, sans-serif; padding: 40px; color: #333; }
         h1 { font-size: 24px; margin-bottom: 5px; }
@@ -121,10 +129,10 @@ export function PayoutsAdminClient({ initialPayouts }: { initialPayouts: Payout[
       <h2>Payout #${payout.id.slice(-8).toUpperCase()}</h2>
       <div class="section">
         <h3>Shop Details</h3>
-        <div class="row"><span class="label">Shop Name:</span><span class="value">${payout.shop.name}</span></div>
-        <div class="row"><span class="label">Owner:</span><span class="value">${payout.shop.owner.name || payout.shop.owner.email}</span></div>
-        <div class="row"><span class="label">Email:</span><span class="value">${payout.shop.owner.email}</span></div>
-        ${payout.shop.taxId ? `<div class="row"><span class="label">Tax ID:</span><span class="value">${payout.shop.taxId}</span></div>` : ''}
+        <div class="row"><span class="label">Shop Name:</span><span class="value">${escapeHtml(payout.shop.name)}</span></div>
+        <div class="row"><span class="label">Owner:</span><span class="value">${escapeHtml(payout.shop.owner.name || payout.shop.owner.email)}</span></div>
+        <div class="row"><span class="label">Email:</span><span class="value">${escapeHtml(payout.shop.owner.email)}</span></div>
+        ${payout.shop.taxId ? `<div class="row"><span class="label">Tax ID:</span><span class="value">${escapeHtml(payout.shop.taxId)}</span></div>` : ''}
       </div>
       <div class="section">
         <h3>Payout Details</h3>
@@ -146,7 +154,7 @@ export function PayoutsAdminClient({ initialPayouts }: { initialPayouts: Payout[
         <span class="euros">${payout.euroAmount.toFixed(2)} EUR</span>
         <div style="font-size:12px;color:#999;margin-top:5px;">Exchange rate: 5 Coins = 1 EUR &bull; ${payout.items.length} items</div>
       </div>
-      ${payout.adminNotes ? `<div class="section" style="margin-top:20px"><h3>Notes</h3><p>${payout.adminNotes}</p></div>` : ''}
+      ${payout.adminNotes ? `<div class="section" style="margin-top:20px"><h3>Notes</h3><p>${escapeHtml(payout.adminNotes)}</p></div>` : ''}
       <div class="signature">
         <div>Shop Owner Signature</div>
         <div>Admin Signature</div>

@@ -87,8 +87,20 @@ export async function PATCH(
 
     if (data.name !== undefined) updateData.name = data.name;
     if (data.description !== undefined) updateData.description = data.description;
-    if (data.price !== undefined) updateData.price = parseFloat(data.price);
-    if (data.cardsPerPack !== undefined) updateData.cardsPerPack = parseInt(data.cardsPerPack);
+    if (data.price !== undefined) {
+      const priceNumber = Number(data.price);
+      if (!Number.isFinite(priceNumber) || priceNumber <= 0 || priceNumber > 100000) {
+        return NextResponse.json({ error: 'Price must be between 0 and 100000 coins' }, { status: 400 });
+      }
+      updateData.price = priceNumber;
+    }
+    if (data.cardsPerPack !== undefined) {
+      const packSize = Number.parseInt(String(data.cardsPerPack), 10);
+      if (!Number.isInteger(packSize) || packSize < 1 || packSize > 50) {
+        return NextResponse.json({ error: 'Cards per pack must be between 1 and 50' }, { status: 400 });
+      }
+      updateData.cardsPerPack = packSize;
+    }
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
     if (data.imageUrl !== undefined) updateData.imageUrl = data.imageUrl;
 

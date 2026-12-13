@@ -64,22 +64,42 @@ export async function POST(request: Request) {
         break;
 
       case 'PAYMENT.CAPTURE.DENIED':
-      case 'PAYMENT.CAPTURE.REFUNDED':
-        // Handle denied or refunded payments
+      case 'PAYMENT.CAPTURE.REFUNDED': {
         const failedOrderId = event.resource.supplementary_data?.related_ids?.order_id;
-        
-        if (failedOrderId) {
+        if (!failedOrderId) break;
+
+        if (eventType === 'PAYMENT.CAPTURE.REFUNDED') {
+          await prisma.$transaction(async (tx) => {
+            const claimed = await tx.transaction.updateMany({
+              where: { paypalOrderId: failedOrderId, status: 'COMPLETED' },
+              data: { status: 'REFUNDED' },
+            });
+            if (claimed.count !== 1) {
+              await tx.transaction.updateMany({
+                where: { paypalOrderId: failedOrderId, status: 'PENDING' },
+                data: { status: 'REFUNDED' },
+              });
+              return;
+            }
+            const purchase = await tx.transaction.findUnique({ where: { paypalOrderId: failedOrderId } });
+            if (!purchase) return;
+            const user = await tx.user.findUnique({ where: { id: purchase.userId }, select: { coins: true } });
+            const deduct = Math.min(Number(purchase.coins), Number(user?.coins ?? 0));
+            if (deduct > 0) {
+              await tx.user.updateMany({
+                where: { id: purchase.userId, coins: { gte: deduct } },
+                data: { coins: { decrement: deduct } },
+              });
+            }
+          });
+        } else {
           await prisma.transaction.updateMany({
-            where: { 
-              paypalOrderId: failedOrderId,
-              status: 'PENDING',
-            },
-            data: { 
-              status: eventType === 'PAYMENT.CAPTURE.REFUNDED' ? 'REFUNDED' : 'FAILED' 
-            },
+            where: { paypalOrderId: failedOrderId, status: 'PENDING' },
+            data: { status: 'FAILED' },
           });
         }
         break;
+      }
 
       default:
         console.log('Unhandled PayPal event type:', eventType);

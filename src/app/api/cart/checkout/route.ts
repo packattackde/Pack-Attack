@@ -39,7 +39,6 @@ export async function POST(request: NextRequest) {
       shippingCountry, 
       notes,
       shippingMethod = 'COINS',
-      shippingCost = SHIPPING_COST_COINS,
     } = body;
 
     // Validate required fields
@@ -90,6 +89,17 @@ export async function POST(request: NextRequest) {
     const upsellCoinCost = cart.upsellItems
       .filter(ui => ui.payWithCoins)
       .reduce((sum, ui) => sum + Number(ui.upsellItem.coinPrice) * ui.quantity, 0);
+    const euroUpsellTotal = cart.upsellItems
+      .filter(ui => !ui.payWithCoins)
+      .reduce((sum, ui) => sum + Number(ui.upsellItem.price) * ui.quantity, 0);
+    if (shippingMethod === 'COINS' && euroUpsellTotal > 0) {
+      return NextResponse.json({
+        error: 'Add-ons priced in euros must be switched to coins, or choose euro shipping.',
+      }, { status: 400 });
+    }
+    const shippingCost = shippingMethod === 'EUROS'
+      ? SHIPPING_COST_COINS + euroUpsellTotal
+      : SHIPPING_COST_COINS;
 
     // Build upsell items note if any
     const upsellNote = cart.upsellItems.length > 0

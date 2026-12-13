@@ -95,7 +95,7 @@ export default async function ShopDashboard({
       prisma.shopBoxOrder.findMany({
         take: 5,
         orderBy: { createdAt: 'desc' },
-        include: { user: true, box: true },
+        include: { user: { select: { id: true, name: true, email: true } }, box: true },
       }),
       prisma.order.count({ where: { assignedShopId: { not: null } } }),
       prisma.order.count({ where: { assignedShopId: { not: null }, status: 'PENDING' } }),
@@ -146,7 +146,7 @@ export default async function ShopDashboard({
         where: { shopId: shop.id },
         take: 5,
         orderBy: { createdAt: 'desc' },
-        include: { user: true, box: true },
+        include: { user: { select: { id: true, name: true, email: true } }, box: true },
       }),
       prisma.order.count({ where: { assignedShopId: shop.id } }),
       prisma.order.count({ where: { assignedShopId: shop.id, status: 'PENDING' } }),

@@ -1,0 +1,21 @@
+-- Keep orders, battles, and pulled cards when a user or a box is deleted.
+ALTER TABLE "Pull" DROP CONSTRAINT "Pull_userId_fkey";
+ALTER TABLE "Pull" ADD CONSTRAINT "Pull_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "Pull" DROP CONSTRAINT "Pull_boxId_fkey";
+ALTER TABLE "Pull" ADD CONSTRAINT "Pull_boxId_fkey" FOREIGN KEY ("boxId") REFERENCES "Box"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "Battle" DROP CONSTRAINT "Battle_creatorId_fkey";
+ALTER TABLE "Battle" ADD CONSTRAINT "Battle_creatorId_fkey" FOREIGN KEY ("creatorId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "Battle" DROP CONSTRAINT "Battle_boxId_fkey";
+ALTER TABLE "Battle" ADD CONSTRAINT "Battle_boxId_fkey" FOREIGN KEY ("boxId") REFERENCES "Box"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "Order" DROP CONSTRAINT "Order_userId_fkey";
+ALTER TABLE "Order" ADD CONSTRAINT "Order_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "ShopOrder" DROP CONSTRAINT "ShopOrder_userId_fkey";
+ALTER TABLE "ShopOrder" ADD CONSTRAINT "ShopOrder_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "ShopBoxOrder" DROP CONSTRAINT "ShopBoxOrder_userId_fkey";
+ALTER TABLE "ShopBoxOrder" ADD CONSTRAINT "ShopBoxOrder_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

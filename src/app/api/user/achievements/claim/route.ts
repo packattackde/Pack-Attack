@@ -163,20 +163,26 @@ export async function PUT(request: NextRequest) {
     }
 
     // Update user coins and mark all rewards as claimed
-    const results = await prisma.$transaction([
-      prisma.user.update({
-        where: { id: user.id },
-        data: { coins: { increment: totalCoins } },
-      }),
-      ...unclaimedAchievements.map(ua =>
-        prisma.userAchievement.update({
-          where: { id: ua.id },
+    const { updatedUser, awarded } = await prisma.$transaction(async (tx) => {
+      let awardedCoins = 0;
+      for (const ua of unclaimedAchievements) {
+        const claimed = await tx.userAchievement.updateMany({
+          where: { id: ua.id, userId: user.id, rewardClaimed: false },
           data: { rewardClaimed: true },
-        })
-      ),
-    ]);
-
-    const updatedUser = results[0];
+        });
+        if (claimed.count === 1) {
+          awardedCoins += Number(ua.achievement.coinReward);
+        }
+      }
+      if (awardedCoins <= 0) {
+        throw new Error('ALREADY_CLAIMED');
+      }
+      const updatedUserRow = await tx.user.update({
+        where: { id: user.id },
+        data: { coins: { increment: awardedCoins } },
+      });
+      return { updatedUser: updatedUserRow, awarded: awardedCoins };
+    });
 
     // Verify the transaction succeeded
     if (!updatedUser) {
@@ -189,10 +195,13 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({
       success: true,
       achievementsClaimed: unclaimedAchievements.length,
-      coinsAwarded: totalCoins,
+      coinsAwarded: awarded,
       newBalance: Number(updatedUser.coins),
     });
   } catch (error) {
+    if (error instanceof Error && error.message === 'ALREADY_CLAIMED') {
+      return NextResponse.json({ error: 'Reward already claimed' }, { status: 409 });
+    }
     console.error('Error claiming all rewards:', error);
     return NextResponse.json({ error: 'Failed to claim rewards' }, { status: 500 });
   }

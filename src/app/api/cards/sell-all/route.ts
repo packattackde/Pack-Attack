@@ -92,6 +92,9 @@ export async function POST(request: NextRequest) {
     for (const pull of pulls) {
       if (pull.card) {
         const coinValue = Number(pull.card.coinValue);
+        if (!Number.isFinite(coinValue) || coinValue < 0 || coinValue > 100000) {
+          return NextResponse.json({ error: 'One of these cards cannot be sold' }, { status: 400 });
+        }
         totalCoins += coinValue;
         saleHistoryData.push({
           userId: user.id,

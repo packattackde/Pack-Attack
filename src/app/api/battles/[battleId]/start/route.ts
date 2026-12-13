@@ -188,19 +188,21 @@ export async function POST(
 
     try {
       for (const op of drawOps) {
-        const pull = await prisma.pull.create({ data: op.pullData });
-
-        await prisma.battlePull.create({
-          data: {
-            battleId,
-            participantId: op.participantId,
-            pullId: pull.id,
-            roundNumber: op.round,
-            coinValue: op.coinValue,
-            itemName: op.card.name,
-            itemImage: op.card.imageUrlGatherer || op.card.imageUrlScryfall,
-            itemRarity: op.card.rarity,
-          },
+        const pull = await prisma.$transaction(async (tx) => {
+          const created = await tx.pull.create({ data: op.pullData });
+          await tx.battlePull.create({
+            data: {
+              battleId,
+              participantId: op.participantId,
+              pullId: created.id,
+              roundNumber: op.round,
+              coinValue: op.coinValue,
+              itemName: op.card.name,
+              itemImage: op.card.imageUrlGatherer || op.card.imageUrlScryfall,
+              itemRarity: op.card.rarity,
+            },
+          });
+          return created;
         });
 
         createdPulls.push({
@@ -330,7 +332,7 @@ export async function POST(
         winner: { select: { id: true, name: true, email: true } },
         pulls: {
           include: {
-            participant: { include: { user: true } },
+            participant: { include: { user: { select: { id: true, name: true, isBot: true } } } },
             pull: { include: { card: true } },
           },
           orderBy: [{ roundNumber: 'asc' }, { pulledAt: 'asc' }],

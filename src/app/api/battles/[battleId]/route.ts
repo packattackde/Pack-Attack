@@ -28,7 +28,7 @@ export async function GET(
         pulls: {
           include: {
             participant: {
-              include: { user: true },
+              include: { user: { select: { id: true, name: true, isBot: true } } },
             },
             pull: {
               include: { card: true },

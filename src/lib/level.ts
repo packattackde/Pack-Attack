@@ -83,7 +83,9 @@ export async function awardXp(
   xpAmount: number,
   prismaClient: PrismaClient
 ): Promise<AwardXpResult> {
-  return prismaClient.$transaction(async (tx) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await prismaClient.$transaction(async (tx) => {
     const user = await tx.user.findUnique({
       where: { id: userId },
       select: {
@@ -149,9 +151,14 @@ export async function awardXp(
       }
     }
 
-    // Persist
-    await tx.user.update({
-      where: { id: userId },
+    const saved = await tx.user.updateMany({
+      where: {
+        id: userId,
+        xp: user.xp,
+        level: user.level,
+        levelCoinsPending: user.levelCoinsPending,
+        levelCoinsEarnedThisMonth: user.levelCoinsEarnedThisMonth,
+      },
       data: {
         xp: newTotalXp,
         level: newLevel,
@@ -161,6 +168,9 @@ export async function awardXp(
         levelCoinsMonthStart: isNewMonth ? now : undefined,
       },
     });
+    if (saved.count !== 1) {
+      throw new Error('XP_CONFLICT');
+    }
 
     return {
       newLevel,
@@ -168,5 +178,13 @@ export async function awardXp(
       coinsAwarded: coinsToCredit,
       leveledUp: levelsGained > 0,
     };
-  });
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'XP_CONFLICT' && attempt < 2) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error('XP_CONFLICT');
 }

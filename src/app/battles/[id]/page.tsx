@@ -28,7 +28,7 @@ async function getBattle(id: string) {
       winner: { select: { id: true, name: true, email: true } },
       pulls: {
         include: {
-          participant: { include: { user: true } },
+          participant: { include: { user: { select: { id: true, name: true, isBot: true } } } },
           pull: { include: { card: true } },
         },
         orderBy: [{ roundNumber: 'asc' }, { pulledAt: 'asc' }],
@@ -96,6 +96,11 @@ export default async function BattlePage({ params }: { params: Promise<{ id: str
 
   const role = session?.user?.role;
   const isAdmin = role === 'ADMIN';
+
+  if (battle.privacy === 'PRIVATE' && !isAdmin) {
+    const isParticipant = battle.participants.some((p: { userId: string }) => p.userId === currentUserId);
+    if (battle.creatorId !== currentUserId && !isParticipant) notFound();
+  }
 
   // OPEN, FULL, READY, ACTIVE -> live lobby/game view
   if (['OPEN', 'FULL', 'READY', 'ACTIVE'].includes(battle.status)) {

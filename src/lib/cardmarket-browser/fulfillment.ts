@@ -457,7 +457,7 @@ export class CardmarketBrowserFulfillment {
     shipping: ShippingAddressInput;
   }): Promise<PrepareCartResult> {
     await this.ensureLoggedIn();
-    if (options.resetCart !== false) {
+    if (options.resetCart === true) {
       await this.emptyCart();
     }
 

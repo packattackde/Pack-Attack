@@ -196,9 +196,9 @@ model Card {
 model Pull {
   id         String      @id @default(cuid())
   userId     String
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   boxId      String
-  box        Box         @relation(fields: [boxId], references: [id], onDelete: Cascade)
+  box        Box         @relation(fields: [boxId], references: [id], onDelete: Restrict)
   cardId     String?
   card       Card?       @relation(fields: [cardId], references: [id], onDelete: SetNull)
   cardValue  Decimal?    @db.Decimal(10, 2)
@@ -295,9 +295,9 @@ enum PaymentStatus {
 model Battle {
   id              String              @id @default(cuid())
   creatorId       String
-  creator         User                @relation("BattleCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  creator         User                @relation("BattleCreator", fields: [creatorId], references: [id], onDelete: Restrict)
   boxId           String?
-  box             Box?                @relation(fields: [boxId], references: [id], onDelete: Cascade)
+  box             Box?                @relation(fields: [boxId], references: [id], onDelete: Restrict)
   roundBoxes      BattleRoundBox[]
   entryFee        Int                 @default(0)
   maxParticipants Int                 @default(2)
@@ -548,7 +548,7 @@ enum OrderFulfillmentChannel {
 model Order {
   id              String                @id @default(cuid())
   userId          String
-  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
   status          OrderStatus           @default(PENDING)
   totalCoins      Decimal               @db.Decimal(10, 2)
   shippingName    String
@@ -796,7 +796,7 @@ model ShopOrder {
   id              String          @id @default(cuid())
   orderNumber     String          @unique @default(cuid())
   userId          String
-  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Restrict)
   shopId          String
   shop            Shop            @relation(fields: [shopId], references: [id])
   status          ShopOrderStatus @default(PENDING)
@@ -871,7 +871,7 @@ model ShopBoxOrder {
   box             Box?                  @relation(fields: [boxId], references: [id])
   // The user who placed the order
   userId          String
-  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
   status          ShopBoxOrderStatus    @default(PENDING)
   // Set once, when delivery first credits the shop wallet.
   shopWalletCredited Boolean             @default(false)

@@ -51,6 +51,10 @@ export async function POST(
       return NextResponse.json({ error: 'Battle nicht gefunden' }, { status: 404 });
     }
 
+    if (user.role !== 'ADMIN' && battle.creatorId !== user.id) {
+      return NextResponse.json({ error: 'Nur der Ersteller oder ein Admin kann Bots hinzufügen' }, { status: 403 });
+    }
+
     if (battle.status !== 'OPEN') {
       return NextResponse.json({ error: 'Bots können nur offenen Battles beitreten' }, { status: 400 });
     }

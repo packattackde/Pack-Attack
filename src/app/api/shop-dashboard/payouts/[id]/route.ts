@@ -102,7 +102,7 @@ export async function PATCH(
 
     const txResult = await prisma.$transaction(async (tx) => {
       const deliveredOrders = await tx.shopBoxOrder.findMany({
-        where: { shopId: payout.shopId, status: 'DELIVERED' },
+        where: { shopId: payout.shopId, status: 'DELIVERED', payoutId: null },
       });
 
       if (deliveredOrders.length === 0) {
@@ -121,15 +121,21 @@ export async function PATCH(
         throw new Error('INSUFFICIENT_BALANCE');
       }
 
-      await tx.shopBoxOrder.updateMany({
-        where: { id: { in: deliveredOrders.map(o => o.id) } },
+      const reserved = await tx.shopBoxOrder.updateMany({
+        where: { id: { in: deliveredOrders.map(o => o.id) }, status: 'DELIVERED', payoutId: null },
         data: { status: 'PAYOUT_REQUESTED', payoutId: payout.id },
       });
+      if (reserved.count !== deliveredOrders.length) {
+        throw new Error('ORDERS_CHANGED');
+      }
 
-      await tx.shop.update({
-        where: { id: payout.shopId },
+      const deducted = await tx.shop.updateMany({
+        where: { id: payout.shopId, coinBalance: { gte: totalCoins } },
         data: { coinBalance: { decrement: totalCoins } },
       });
+      if (deducted.count !== 1) {
+        throw new Error('INSUFFICIENT_BALANCE');
+      }
 
       const updated = await tx.shopPayout.update({
         where: { id },
@@ -158,6 +164,9 @@ export async function PATCH(
     }
     if (error.message === 'INSUFFICIENT_BALANCE') {
       return NextResponse.json({ error: 'Insufficient coin balance for payout' }, { status: 400 });
+    }
+    if (error.message === 'ORDERS_CHANGED') {
+      return NextResponse.json({ error: 'Those orders changed. Refresh and try again.' }, { status: 409 });
     }
     console.error('Error resubmitting payout:', error);
     return NextResponse.json({ error: 'Failed to resubmit payout' }, { status: 500 });

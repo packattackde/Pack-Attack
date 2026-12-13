@@ -312,7 +312,7 @@ async function runJob(job: Job): Promise<void> {
       const message =
         error instanceof JobTimeoutError
           ? `Filling the cart took longer than ${Math.round(JOB_TIMEOUT_MS / 60_000)} minutes and was stopped. ` +
-            'The Cardmarket cart may hold some of the items; it is emptied when the next order runs.'
+            'Any cards already in the cart were left there. The cart is not emptied.'
           : errorMessage(error);
       await reportResult({ ...ref, success: false, error: message });
       log(`Order ${job.orderId}: failed — ${message}`);

@@ -139,6 +139,24 @@ async function startBattleLogic(battleId: string) {
     return results;
   });
 
+  if (battle.winCondition === 'SHARE_MODE') {
+    const allPulls = [...createdPulls].sort((a, b) => a.coinValue - b.coinValue);
+    const participantIds = battle.participants.map((p) => p.userId);
+    for (let i = 0; i < allPulls.length; i++) {
+      const targetUserId = participantIds[i % participantIds.length];
+      await prisma.pull.update({ where: { id: allPulls[i].pullId }, data: { userId: targetUserId } });
+      await prisma.battlePull.updateMany({ where: { pullId: allPulls[i].pullId }, data: { transferredToUserId: targetUserId } });
+    }
+    await prisma.battle.update({
+      where: { id: battleId },
+      data: { status: 'FINISHED_DRAW', finishedAt: new Date() },
+    });
+    for (const participant of battle.participants) {
+      try { await awardXp(participant.userId, 20, prisma as any); } catch {}
+    }
+    return { battleId, isDraw: true, winnerId: null };
+  }
+
   const useLowest = battle.winCondition === 'LOWEST';
   const sorted = battle.participants
     .map(p => ({ ...p, total: participantTotals[p.id] }))

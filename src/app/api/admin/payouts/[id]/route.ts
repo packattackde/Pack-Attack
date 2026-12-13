@@ -133,25 +133,30 @@ export async function PATCH(
 
       const itemIds = payout.items.map((item: any) => item.id);
 
-      await prisma.$transaction([
-        prisma.shopBoxOrder.updateMany({
-          where: { id: { in: itemIds } },
-          data: { status: 'DELIVERED', payoutId: null },
-        }),
-        prisma.shop.update({
-          where: { id: payout.shopId },
-          data: { coinBalance: { increment: payout.coinAmount } },
-        }),
-        prisma.shopPayout.update({
-          where: { id },
+      const rejected = await prisma.$transaction(async (tx) => {
+        const marked = await tx.shopPayout.updateMany({
+          where: { id, status: { in: ['REQUESTED', 'PROCESSING'] } },
           data: {
             status: 'REJECTED',
             processedById: admin.id,
             processedAt: new Date(),
             ...(adminNotes !== undefined ? { adminNotes } : {}),
           },
-        }),
-      ]);
+        });
+        if (marked.count !== 1) return false;
+        await tx.shopBoxOrder.updateMany({
+          where: { id: { in: itemIds } },
+          data: { status: 'DELIVERED', payoutId: null },
+        });
+        await tx.shop.update({
+          where: { id: payout.shopId },
+          data: { coinBalance: { increment: payout.coinAmount } },
+        });
+        return true;
+      });
+      if (!rejected) {
+        return NextResponse.json({ error: 'This payout was already handled' }, { status: 409 });
+      }
 
       const updated = await prisma.shopPayout.findUnique({
         where: { id },

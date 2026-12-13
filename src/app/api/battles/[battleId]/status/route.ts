@@ -42,7 +42,7 @@ export async function GET(
           pulls: {
             include: {
               participant: {
-                include: { user: true },
+                include: { user: { select: { id: true, name: true, isBot: true } } },
               },
               pull: {
                 include: { card: true },
@@ -60,6 +60,23 @@ export async function GET(
 
     if (!battle) {
       return NextResponse.json({ error: 'Battle nicht gefunden' }, { status: 404 });
+    }
+
+    if (battle.privacy === 'PRIVATE' && !isAdmin) {
+      let allowed = false;
+      if (session?.user?.email) {
+        const viewer = await prisma.user.findUnique({
+          where: { email: session.user.email },
+          select: { id: true },
+        });
+        allowed = Boolean(
+          viewer &&
+            (battle.creatorId === viewer.id || battle.participants.some((p) => p.userId === viewer.id))
+        );
+      }
+      if (!allowed) {
+        return NextResponse.json({ error: 'Battle nicht gefunden' }, { status: 404 });
+      }
     }
 
     const allReady = battle.participants.length === battle.maxParticipants &&

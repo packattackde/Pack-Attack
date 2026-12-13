@@ -127,16 +127,16 @@ export async function POST(request: NextRequest) {
 
     const shopId = result.shopId;
 
-    const hasPending = await prisma.shopPayout.findFirst({
-      where: { shopId, status: { in: ['REQUESTED', 'PROCESSING'] } },
-    });
-    if (hasPending) {
-      return NextResponse.json({ error: 'There is already a pending payout request for this shop' }, { status: 400 });
-    }
-
     const txResult = await prisma.$transaction(async (tx) => {
+      const hasPending = await tx.shopPayout.findFirst({
+        where: { shopId, status: { in: ['REQUESTED', 'PROCESSING'] } },
+      });
+      if (hasPending) {
+        throw new Error('PENDING_PAYOUT');
+      }
+
       const deliveredOrders = await tx.shopBoxOrder.findMany({
-        where: { shopId, status: 'DELIVERED' },
+        where: { shopId, status: 'DELIVERED', payoutId: null },
       });
 
       if (deliveredOrders.length === 0) {
@@ -164,20 +164,28 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      await tx.shopBoxOrder.updateMany({
+      const reserved = await tx.shopBoxOrder.updateMany({
         where: {
           id: { in: deliveredOrders.map(o => o.id) },
+          status: 'DELIVERED',
+          payoutId: null,
         },
         data: {
           status: 'PAYOUT_REQUESTED',
           payoutId: payout.id,
         },
       });
+      if (reserved.count !== deliveredOrders.length) {
+        throw new Error('ORDERS_CHANGED');
+      }
 
-      await tx.shop.update({
-        where: { id: shopId },
+      const deducted = await tx.shop.updateMany({
+        where: { id: shopId, coinBalance: { gte: totalCoins } },
         data: { coinBalance: { decrement: totalCoins } },
       });
+      if (deducted.count !== 1) {
+        throw new Error('INSUFFICIENT_BALANCE');
+      }
 
       const payoutWithItems = await tx.shopPayout.findUnique({
         where: { id: payout.id },
@@ -220,6 +228,12 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     if (error.message === 'NO_ELIGIBLE_ORDERS') {
       return NextResponse.json({ error: 'No delivered orders eligible for payout' }, { status: 400 });
+    }
+    if (error.message === 'PENDING_PAYOUT') {
+      return NextResponse.json({ error: 'There is already a pending payout request for this shop' }, { status: 400 });
+    }
+    if (error.message === 'ORDERS_CHANGED') {
+      return NextResponse.json({ error: 'Those orders changed. Refresh and try again.' }, { status: 409 });
     }
     if (error.message === 'INSUFFICIENT_BALANCE') {
       return NextResponse.json({ error: 'Insufficient coin balance for payout' }, { status: 400 });

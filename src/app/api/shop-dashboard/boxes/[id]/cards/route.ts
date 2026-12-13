@@ -43,6 +43,13 @@ export async function POST(
 
     // PERFORMANCE: Batch create all cards at once using createMany
     try {
+      for (const card of cards as Array<Record<string, unknown>>) {
+        const coinValue = Number(card.coinValue);
+        if (!Number.isFinite(coinValue) || coinValue < 0 || coinValue > 100000) {
+          return NextResponse.json({ error: 'Card value must be between 0 and 100000 coins' }, { status: 400 });
+        }
+      }
+
       const cardDataToCreate = cards.map((card: Record<string, unknown>, index: number) => ({
         // Generate a unique scryfallId if not provided
         scryfallId: (card.scryfallId as string) || `shop-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
@@ -56,7 +63,7 @@ export async function POST(
         colors: (card.colors as string[]) || [],
         type: (card.type as string) || 'Unknown',
         pullRate: parseFloat(String(card.pullRate)) || 0,
-        coinValue: parseFloat(String(card.coinValue)) || 1,
+        coinValue: Number(card.coinValue),
         sourceGame: ((card.sourceGame as string) || 'MAGIC_THE_GATHERING') as CardGame,
         language: cardmarketLanguageName(typeof card.language === 'string' ? card.language : null),
         boxId,

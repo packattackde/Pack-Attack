@@ -70,6 +70,9 @@ export async function POST(request: NextRequest) {
     }
 
     const coinValue = Number(pull.card.coinValue);
+    if (!Number.isFinite(coinValue) || coinValue < 0 || coinValue > 100000) {
+      return NextResponse.json({ error: 'This card cannot be sold' }, { status: 400 });
+    }
     const cardName = pull.card.name;
     const cardImage = pull.card.imageUrlGatherer || pull.card.imageUrlScryfall || null;
     const cardId = pull.card.id;

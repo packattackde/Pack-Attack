@@ -99,23 +99,9 @@ export async function preparePullforgeOrderInCardmarket(
   // A cart that already has cards belongs to the person who pays. Never clear it.
   const existing = await fulfillment.getCartSummary(game);
   if (existing.itemCount > 0) {
-    warnings.push(
-      `The cart already has ${existing.itemCount} item(s). Leaving them for you to pay. The worker did not empty the cart.`
+    throw new Error(
+      `The Cardmarket cart already has ${existing.itemCount} item(s). They were left in place and this order was not added. Pay or finish that cart, then retry.`
     );
-    return {
-      cartUrl: cardmarketShoppingCartUrl({ game }),
-      game,
-      lines: order.items.map((item) => ({
-        itemId: item.itemId,
-        cardName: item.cardName,
-        seller: null,
-        salesCount: null,
-        priceLabel: null,
-      })),
-      warnings,
-      shipTo: 'manual',
-      cart: existing,
-    };
   }
 
 
@@ -267,7 +253,7 @@ export async function preparePullforgeOrderInCardmarket(
   } catch (error) {
     // Cards are already in the cart: do not empty it. The human checks and pays.
     // A later address click must not throw that work away.
-    if (lines.length > 0 && !(error instanceof CardmarketBotCheckError)) {
+    if (lines.length > 0 && lines.length === order.items.length && !(error instanceof CardmarketBotCheckError)) {
       const detail = error instanceof Error ? error.message : String(error);
       warnings.push(
         `Cards are in the cart. The address step did not finish (${detail}). Check the address, then pay.`

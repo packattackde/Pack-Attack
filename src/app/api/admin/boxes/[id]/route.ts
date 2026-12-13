@@ -11,8 +11,8 @@ const boxUpdateSchema = z.object({
   description: z.string().min(1).optional(),
   imageUrl: z.string().min(1).optional(),
   cardBackUrl: z.string().optional().nullable(),
-  price: z.number().positive().optional(),
-  cardsPerPack: z.number().int().positive().optional(),
+  price: z.number().positive().max(100000).optional(),
+  cardsPerPack: z.number().int().positive().max(50).optional(),
   isActive: z.boolean().optional(),
 });
 

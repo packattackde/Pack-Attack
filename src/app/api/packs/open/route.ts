@@ -82,6 +82,12 @@ export async function POST(request: NextRequest) {
     }
 
     const boxPrice = Number(box.price);
+    if (!Number.isFinite(boxPrice) || boxPrice <= 0 || box.cardsPerPack < 1 || box.cardsPerPack > 50) {
+      return NextResponse.json({ error: 'Box not found' }, { status: 404 });
+    }
+    if (box.cards.some((card) => Number(card.coinValue) < 0 || Number(card.coinValue) > 100000)) {
+      return NextResponse.json({ error: 'Box not found' }, { status: 404 });
+    }
     const userCoins = Number(user.coins);
     const totalCost = boxPrice * quantity;
     if (userCoins < totalCost) {

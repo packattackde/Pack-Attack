@@ -76,8 +76,13 @@ export async function POST(req: NextRequest) {
 
     const { name, description, price, cardsPerPack, games, imageUrl } = await req.json();
 
-    if (!name || !description || !price || !cardsPerPack) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    const priceNumber = Number(price);
+    const packSize = Number.parseInt(String(cardsPerPack), 10);
+    if (!name || !description || !Number.isFinite(priceNumber) || priceNumber <= 0 || priceNumber > 100000) {
+      return NextResponse.json({ error: 'Price must be between 0 and 100000 coins' }, { status: 400 });
+    }
+    if (!Number.isInteger(packSize) || packSize < 1 || packSize > 50) {
+      return NextResponse.json({ error: 'Cards per pack must be between 1 and 50' }, { status: 400 });
     }
 
     // Create the box with shop association
@@ -85,8 +90,8 @@ export async function POST(req: NextRequest) {
       data: {
         name,
         description,
-        price: parseFloat(price),
-        cardsPerPack: parseInt(cardsPerPack),
+        price: priceNumber,
+        cardsPerPack: packSize,
         games: games || ['MAGIC_THE_GATHERING'],
         imageUrl: imageUrl || '',
         isActive: true,
