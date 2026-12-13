@@ -10,7 +10,12 @@ import {
   withListingFilters,
   parseSalesFromTooltip,
   pickCheapestMatchingListing,
+  chooseOffersIncludingShipping,
+  confirmedOfferPlan,
+  totalWithShipping,
+  cardmarketLanguageName,
   DEFAULT_SELLER_RULES,
+  CARDMARKET_SHIPPING_PER_SELLER_EUR,
 } from '../../src/lib/cardmarket-browser/seller-rules';
 
 describe('cardmarket seller rules', () => {
@@ -102,6 +107,20 @@ describe('cardmarket seller rules', () => {
     assert.equal(pick?.seller, 'en');
   });
 
+  it('buys the cheapest copy in the card language', () => {
+    const rows = [
+      german({ seller: 'KEEPSEVEN', priceEur: 42.98, condition: 'Near Mint', language: 'German' }),
+      german({ seller: 'guichBR', priceEur: 50, condition: 'Near Mint', language: 'English', rowIndex: 1 }),
+    ];
+    assert.equal(pickCheapestMatchingListing(rows, DEFAULT_SELLER_RULES)?.seller, 'guichBR');
+    assert.equal(
+      pickCheapestMatchingListing(rows, { ...DEFAULT_SELLER_RULES, languages: ['German'] })?.seller,
+      'KEEPSEVEN'
+    );
+    assert.equal(cardmarketLanguageName('de'), 'German');
+    assert.equal(cardmarketLanguageName(null), 'English');
+  });
+
   it('condition and language rules can be switched off', () => {
     const rules = { ...DEFAULT_SELLER_RULES, minCondition: null, languages: [] };
     assert.ok(listingMatchesRules(german({ condition: 'Poor', language: 'Japanese' }), rules));
@@ -125,6 +144,52 @@ describe('cardmarket seller rules', () => {
       url,
       'https://www.cardmarket.com/en/Pokemon/Products/Singles/Obsidian-Flames/Charizard-ex-V1-OBF125?sellerCountry=7&minCondition=2&language=1'
     );
+    assert.equal(
+      cardmarketListingFilterParams({ ...DEFAULT_SELLER_RULES, languages: ['German'] }).language,
+      '3'
+    );
+  });
+
+  const offer = (seller: string, priceEur: number) =>
+    german({ seller, priceEur, priceLabel: `${priceEur} €`, condition: 'Near Mint', language: 'German' });
+
+  it('uses one seller for both cards when the extra card price is less than a second shipment', () => {
+    assert.equal(CARDMARKET_SHIPPING_PER_SELLER_EUR, 8);
+    // Card A is 1 € at X and 5 € at Y. Only Y also has card B.
+    const plan = confirmedOfferPlan([
+      [offer('X', 1), offer('Y', 5)],
+      [offer('Y', 10), offer('Z', 10)],
+    ]);
+    assert.deepEqual(
+      plan.map((row) => row.seller),
+      ['Y', 'Y']
+    );
+    // 5 + 10 + 8 = 23, against 1 + 10 + 16 = 27
+    assert.equal(totalWithShipping(plan), 23);
+  });
+
+  it('keeps the separate cheap sellers when a shared seller is too expensive', () => {
+    const plan = chooseOffersIncludingShipping([
+      [offer('X', 1), offer('Y', 5)],
+      [offer('Y', 20), offer('Z', 10)],
+    ]);
+    assert.deepEqual(
+      plan.map((row) => row.seller),
+      ['X', 'Z']
+    );
+    assert.equal(totalWithShipping(plan), 27);
+  });
+
+  it('does not invent a shared seller who is missing one of the cards', () => {
+    const plan = confirmedOfferPlan([
+      [offer('X', 1)],
+      [offer('Z', 4)],
+    ]);
+    assert.deepEqual(
+      plan.map((row) => row.seller),
+      ['X', 'Z']
+    );
+    assert.equal(totalWithShipping(plan), 21);
   });
 
   it('does not send a page filter it is not sure about', () => {

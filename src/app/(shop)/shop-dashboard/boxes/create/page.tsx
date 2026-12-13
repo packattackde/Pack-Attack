@@ -24,6 +24,7 @@ type CardData = {
   coinValue: number;
   sourceGame: 'MAGIC_THE_GATHERING' | 'ONE_PIECE' | 'POKEMON' | 'LORCANA' | 'YUGIOH' | 'FLESH_AND_BLOOD';
   scryfallId?: string;
+  language?: string;
 };
 
 export default function CreateShopBoxPage() {
@@ -171,6 +172,7 @@ export default function CreateShopBoxPage() {
       coinValue: 1,
       sourceGame: selectedGame,
       scryfallId: card.id,
+      language: card.language || card.lang,
     };
     setBoxCards([...boxCards, newCard]);
   };
@@ -278,6 +280,7 @@ export default function CreateShopBoxPage() {
             pullRate: card.pullRate,
             coinValue: card.coinValue,
             sourceGame: card.sourceGame,
+            language: card.language || null,
           })),
         }),
       });

@@ -7,6 +7,12 @@ import type { ShippingAddressInput } from './types';
 import { cardmarketShoppingCartUrl } from './links';
 import { assertSingleCardmarketGameForLines } from './cardmarket-game';
 import { resolveShipToForCardmarket } from './ship-to';
+import {
+  CARDMARKET_SHIPPING_PER_SELLER_EUR,
+  cardmarketLanguageName,
+  confirmedOfferPlan,
+  type ParsedListing,
+} from './seller-rules';
 
 export type PullforgeOrderLine = {
   /** OrderItem id (absent in old callers that only know the name). */
@@ -17,6 +23,8 @@ export type PullforgeOrderLine = {
   setName?: string | null;
   setCode?: string | null;
   collectorNumber?: string | null;
+  /** Printing language (Cardmarket name or Scryfall code). Missing means English. */
+  language?: string | null;
   /** Admin-chosen Cardmarket product page; skips the search. */
   cardmarketProductUrl?: string | null;
 };
@@ -92,9 +100,17 @@ export async function preparePullforgeOrderInCardmarket(
   const warnings: string[] = [];
   const lines: PreparedCartLine[] = [];
   try {
+    const extraEur = CARDMARKET_SHIPPING_PER_SELLER_EUR * Math.max(0, order.items.length - 1);
+    const opened: Array<{
+      item: (typeof order.items)[number];
+      productUrl: string;
+      matchedBy: string;
+      listings: ParsedListing[];
+    }> = [];
+
     for (const item of order.items) {
       try {
-        const added = await fulfillment.addPrinting(
+        const found = await fulfillment.listPrintingOffers(
           {
             cardName: item.cardName,
             setName: item.setName,
@@ -102,33 +118,96 @@ export async function preparePullforgeOrderInCardmarket(
             collectorNumber: item.collectorNumber,
             productUrl: item.cardmarketProductUrl,
           },
-          game
+          game,
+          extraEur,
+          item.language
         );
-        if (added.matchedBy === 'set-approx') {
-          warnings.push(
-            `${lineLabel(item)}: the set name only matched approximately — check the printing in the cart (${added.productUrl}).`
-          );
-        } else if (added.matchedBy === 'only-result') {
-          warnings.push(
-            `${lineLabel(item)}: no set stored on this order line; took the only Cardmarket result (${added.productUrl}).`
+        if (found.listings.length === 0) {
+          throw new Error(
+            'No buyable listing from a German seller with enough sales in Near Mint or better.'
           );
         }
-        if (added.selectedListing.condition == null || added.selectedListing.language == null) {
+        opened.push({
+          item,
+          productUrl: found.productUrl,
+          matchedBy: found.matchedBy,
+          listings: found.listings,
+        });
+      } catch (error) {
+        if (error instanceof Error && !(error instanceof CardmarketBotCheckError)) {
+          error.message = `${lineLabel(item)}: ${error.message}`;
+        }
+        throw error;
+      }
+    }
+
+    // Second read of every product, then a plan that is checked three ways
+    // (each card at its own lowest price, one seller for the whole order, and the same choice again).
+    for (const row of opened) {
+      try {
+        const fresh = await fulfillment.reloadPrintingOffers(row.productUrl, extraEur, row.item.language);
+        if (fresh.length === 0) {
+          throw new Error(
+            'No buyable listing from a German seller with enough sales in Near Mint or better.'
+          );
+        }
+        row.listings = fresh;
+      } catch (error) {
+        if (error instanceof Error && !(error instanceof CardmarketBotCheckError)) {
+          error.message = `${lineLabel(row.item)}: ${error.message}`;
+        }
+        throw error;
+      }
+    }
+
+    const plan = confirmedOfferPlan(opened.map((row) => row.listings));
+
+    for (let i = 0; i < opened.length; i++) {
+      const row = opened[i]!;
+      const pick = plan[i]!;
+      const item = row.item;
+      try {
+        const added = await fulfillment.addPlannedListing(row.productUrl, pick, item.language);
+        const cheapest = row.listings.reduce(
+          (min, listing) => Math.min(min, listing.priceEur ?? Number.POSITIVE_INFINITY),
+          Number.POSITIVE_INFINITY
+        );
+        if (row.matchedBy === 'set-approx') {
+          warnings.push(
+            `${lineLabel(item)}: the set name only matched approximately — check the printing in the cart (${row.productUrl}).`
+          );
+        } else if (row.matchedBy === 'only-result') {
+          warnings.push(
+            `${lineLabel(item)}: no set stored on this order line; took the only Cardmarket result (${row.productUrl}).`
+          );
+        }
+        if (added.condition == null || added.language == null) {
           warnings.push(
             `${lineLabel(item)}: could not read condition/language from the listing row — check them in the cart.`
+          );
+        }
+        const wantedLanguage = cardmarketLanguageName(item.language);
+        if (added.language && added.language.toLowerCase() !== wantedLanguage.toLowerCase()) {
+          warnings.push(
+            `${lineLabel(item)}: wanted ${wantedLanguage} but the listing row reads ${added.language}. Check the cart.`
+          );
+        }
+        if ((added.priceEur ?? 0) > cheapest + 0.02) {
+          warnings.push(
+            `${lineLabel(item)}: paying ${added.priceLabel} at ${added.seller} because shipping is ${CARDMARKET_SHIPPING_PER_SELLER_EUR} € per seller and this seller has another card from the order.`
           );
         }
         lines.push({
           itemId: item.itemId,
           cardName: item.cardName,
-          productUrl: added.productUrl,
-          matchedBy: added.matchedBy,
-          seller: added.selectedListing.seller,
-          itemLocation: added.selectedListing.itemLocation,
-          salesCount: added.selectedListing.salesCount,
-          priceLabel: added.selectedListing.priceLabel,
-          condition: added.selectedListing.condition ?? null,
-          language: added.selectedListing.language ?? null,
+          productUrl: row.productUrl,
+          matchedBy: row.matchedBy,
+          seller: added.seller,
+          itemLocation: added.itemLocation,
+          salesCount: added.salesCount,
+          priceLabel: added.priceLabel,
+          condition: added.condition ?? null,
+          language: added.language ?? null,
         });
       } catch (error) {
         if (error instanceof Error && !(error instanceof CardmarketBotCheckError)) {
@@ -208,6 +287,7 @@ export function pullforgeOrderToShipment(order: {
     setName?: string | null;
     setCode?: string | null;
     collectorNumber?: string | null;
+    language?: string | null;
     cardmarketProductUrl?: string | null;
   }>;
 }): PullforgeOrderShipment {
@@ -227,6 +307,7 @@ export function pullforgeOrderToShipment(order: {
       setName: i.setName ?? null,
       setCode: i.setCode ?? null,
       collectorNumber: i.collectorNumber ?? null,
+      language: i.language ?? null,
       cardmarketProductUrl: i.cardmarketProductUrl ?? null,
     })),
   };

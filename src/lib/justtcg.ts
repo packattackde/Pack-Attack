@@ -29,6 +29,7 @@ export interface JustTCGCard {
   tcgplayerId: string | null;
   price: number | null;
   type: string;
+  language?: string | null;
 }
 
 export interface JustTCGResponse {
@@ -163,6 +164,7 @@ export async function searchJustTCG(
         tcgplayerId,
         price,
         type: game,
+        language: card.language || card.lang || null,
       };
     });
 

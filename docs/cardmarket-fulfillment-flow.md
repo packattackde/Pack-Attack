@@ -63,15 +63,22 @@ Columns on `Order`: `cardmarketQueuedAt`, `cardmarketStartedAt`, `cardmarketPrep
 
 ## Seller rules
 
-Defaults: seller in **Germany**, **≥ 100 sales**, condition **Near Mint or better**, language
-**English**, cheapest offer that fits. Do not weaken them without the owner's explicit approval.
+Defaults: seller in **Germany**, **≥ 100 sales**, condition **Near Mint or better**, and the
+**language of that card** (English when the card has none stored), cheapest offer that fits.
+A German card in the pack is bought in German; an English card is bought in English. Do not
+weaken the country, sales, or condition rules without the owner's explicit approval.
+
+On an order with several cards, shipping is **8 € per seller**. The worker buys both cards from
+one seller only when that seller actually lists every card in the right language and the total,
+including that one shipment, is lower than buying each card at its own lowest price (two
+shipments would be 16 €).
 
 | Env | Default | |
 |-----|---------|-|
 | `CARDMARKET_SELLER_COUNTRIES` | `Germany` | comma-separated |
 | `CARDMARKET_MIN_SELLER_SALES` | `100` | |
 | `CARDMARKET_MIN_CONDITION` | `Near Mint` | `Mint` … `Poor`, or `any` |
-| `CARDMARKET_LANGUAGES` | `English` | comma-separated Cardmarket names, or `any` |
+| `CARDMARKET_LANGUAGES` | `English` | fallback when a card has no language; the card's own language wins |
 
 The rules are applied twice: as a filter on the product page and again on the offer row that is
 about to be bought. If a row does not show its condition or language, the result carries a warning

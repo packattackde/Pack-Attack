@@ -1,12 +1,15 @@
 import type { Page } from 'playwright';
+import { gotoCardmarket } from './bot-guard';
 import {
   CARDMARKET_GERMANY_COUNTRY_INPUT,
+  listingMatchesRules,
   parseConditionFromRow,
   parseItemLocation,
   parseLanguageFromTooltips,
   parsePriceEur,
   parseSalesFromTooltip,
   pickCheapestMatchingListing,
+  sellerKey,
   type ParsedListing,
   type SellerRules,
 } from './seller-rules';
@@ -75,10 +78,11 @@ export async function scrapeProductListings(page: Page): Promise<ParsedListing[]
       const seller =
         row.querySelector('a[href*="/Users/"]')?.textContent?.trim() ?? null;
       const btn = row.querySelector('button[aria-label="Put in shopping cart"]');
+      const bold = row.querySelector('.price-container .fw-bold');
       const priceLabel =
-        row.querySelector('.btn-price')?.textContent?.trim() ??
-        row.querySelector('.price-container')?.textContent?.trim() ??
-        row.querySelector('.col-offer .price')?.textContent?.trim() ??
+        bold?.textContent?.trim() ||
+        row.querySelector('.price-container')?.textContent?.trim() ||
+        row.querySelector('.col-offer .price')?.textContent?.trim() ||
         null;
       const buyable = Boolean(btn && !(btn as HTMLButtonElement).disabled);
       const conditionBadge =
@@ -125,6 +129,132 @@ export async function findCheapestListingMatchingRules(
     );
   }
   return pick;
+}
+
+const MAX_LISTING_PAGES = 4;
+
+function listingPageUrl(currentUrl: string, href: string | null): string | null {
+  if (!href || href === '#') return null;
+  try {
+    return new URL(href, currentUrl).toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every offer still worth considering. Pages after the first are read only while they can
+ * beat the cheapest eligible offer by less than `extraEur` (the most a shared seller can save).
+ */
+export async function scrapeEligibleListings(
+  page: Page,
+  rules: SellerRules,
+  extraEur: number
+): Promise<ParsedListing[]> {
+  await applySellerCountryFilters(page, rules);
+  const collected: ParsedListing[] = [];
+  let floor = Number.POSITIVE_INFINITY;
+
+  for (let site = 1; site <= MAX_LISTING_PAGES; site++) {
+    if (site > 1) {
+      const href = await page
+        .locator('a[aria-label="Next page"]')
+        .first()
+        .getAttribute('href')
+        .catch(() => null);
+      const next = listingPageUrl(page.url(), href);
+      if (!next || next === page.url()) break;
+      await gotoCardmarket(page, next);
+    }
+
+    const rows = await scrapeProductListings(page);
+    collected.push(...rows);
+    for (const row of rows) {
+      if (listingMatchesRules(row, rules) && row.priceEur != null && row.priceEur < floor) {
+        floor = row.priceEur;
+      }
+    }
+    const pageMin = rows.reduce(
+      (min, row) => (row.priceEur != null && row.priceEur < min ? row.priceEur : min),
+      Number.POSITIVE_INFINITY
+    );
+    if (Number.isFinite(floor) && pageMin > floor + extraEur + 0.001) break;
+    const href = await page
+      .locator('a[aria-label="Next page"]')
+      .first()
+      .getAttribute('href')
+      .catch(() => null);
+    if (!listingPageUrl(page.url(), href)) break;
+  }
+
+  return collected;
+}
+
+/**
+ * Put one already-chosen offer in the cart. The row is read again at the moment of the click:
+ * the seller must match, and the price must still be at or under the confirmed price.
+ */
+export async function addListingFromSeller(
+  page: Page,
+  rules: SellerRules,
+  chosen: ParsedListing
+): Promise<ParsedListing> {
+  const wantedSeller = sellerKey(chosen.seller);
+  const ceiling = (chosen.priceEur ?? Number.POSITIVE_INFINITY) + 0.02;
+  if (!wantedSeller || !Number.isFinite(ceiling)) {
+    throw new Error('The chosen offer has no seller or price.');
+  }
+
+  for (let site = 1; site <= MAX_LISTING_PAGES; site++) {
+    if (site > 1) {
+      const href = await page
+        .locator('a[aria-label="Next page"]')
+        .first()
+        .getAttribute('href')
+        .catch(() => null);
+      const next = listingPageUrl(page.url(), href);
+      if (!next || next === page.url()) break;
+      await gotoCardmarket(page, next);
+    }
+
+    const rows = await scrapeProductListings(page);
+    const mine = rows
+      .filter((row) => sellerKey(row.seller) === wantedSeller && listingMatchesRules(row, rules))
+      .sort((a, b) => (a.priceEur ?? Number.POSITIVE_INFINITY) - (b.priceEur ?? Number.POSITIVE_INFINITY));
+    const match = mine[0];
+    if (!match || (match.priceEur ?? Number.POSITIVE_INFINITY) > ceiling) {
+      const href = await page
+        .locator('a[aria-label="Next page"]')
+        .first()
+        .getAttribute('href')
+        .catch(() => null);
+      if (!listingPageUrl(page.url(), href)) break;
+      continue;
+    }
+
+    const row = page.locator('.article-row').nth(match.rowIndex);
+    const sellerText = (await row.locator('a[href*="/Users/"]').first().textContent())?.trim() ?? '';
+    if (sellerKey(sellerText) !== wantedSeller) {
+      throw new Error(`Refusing to click: that row is ${sellerText || 'unknown'}, not ${chosen.seller}.`);
+    }
+    const priceText = (await row.locator('.price-container .fw-bold').first().textContent())?.trim() ?? '';
+    const price = parsePriceEur(priceText);
+    if (price == null || price > ceiling) {
+      throw new Error(
+        `Refusing to buy ${chosen.seller} at ${priceText || 'an unknown price'}. The confirmed price was ${chosen.priceLabel}.`
+      );
+    }
+
+    const { enforceSingleTab } = await import('./single-tab');
+    await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
+    await page.waitForTimeout(600);
+    await enforceSingleTab(page);
+    return { ...match, priceEur: price, priceLabel: priceText || match.priceLabel };
+  }
+
+  throw new Error(
+    `${chosen.seller} at ${chosen.priceLabel} is no longer available at that price. Not buying a more expensive copy.`
+  );
 }
 
 export async function addCheapestListingMatchingRules(

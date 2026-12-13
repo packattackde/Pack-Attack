@@ -31,6 +31,7 @@ type CardData = {
   sourceGame: 'MAGIC_THE_GATHERING' | 'ONE_PIECE' | 'POKEMON' | 'LORCANA' | 'YUGIOH' | 'FLESH_AND_BLOOD';
   scryfallId?: string;
   shopId?: string;
+  language?: string;
 };
 
 export default function CreateBoxPage() {
@@ -211,6 +212,7 @@ export default function CreateBoxPage() {
       coinValue: 1,
       sourceGame: selectedGame,
       scryfallId: card.id,
+      language: card.language || card.lang,
     };
     setBoxCards([...boxCards, newCard]);
     // DON'T clear search results - allow adding multiple cards!
@@ -271,6 +273,7 @@ export default function CreateBoxPage() {
       coinValue: card.coinValue,
       sourceGame: card.sourceGame,
       scryfallId: card.scryfallId,
+      language: card.language,
     }));
 
     setBoxCards(cards);
@@ -357,6 +360,7 @@ export default function CreateBoxPage() {
             coinValue: card.coinValue,
             sourceGame: card.sourceGame,
             shopId: card.shopId || null,
+            language: card.language || null,
           })),
         }),
       });

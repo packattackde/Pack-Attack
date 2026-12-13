@@ -80,6 +80,7 @@ export async function GET(request: Request) {
       cmc: card.cmc,
       priceUsd: card.prices?.usd || null,
       priceEur: card.prices?.eur || null,
+      language: card.lang || null,
     })).filter((card: any) => card.imageUrl) || [];
 
     return NextResponse.json({ success: true, cards, total: data.total_cards || cards.length });

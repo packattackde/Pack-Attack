@@ -28,6 +28,7 @@ type CardData = {
   sourceGame: 'MAGIC_THE_GATHERING' | 'ONE_PIECE' | 'POKEMON' | 'LORCANA' | 'YUGIOH' | 'FLESH_AND_BLOOD';
   scryfallId?: string;
   shopId?: string;
+  language?: string;
 };
 
 type BoxCard = {
@@ -332,6 +333,7 @@ export function CardManager({ boxId, existingCards, onCardsChange }: CardManager
       coinValue: 1,
       sourceGame: selectedGame,
       scryfallId: uniqueId, // Use unique ID that includes set + collector number
+      language: card.language || card.lang,
     };
     setNewCards([...newCards, newCard]);
     // DON'T clear search results - allow adding multiple cards from same search!
@@ -610,6 +612,7 @@ export function CardManager({ boxId, existingCards, onCardsChange }: CardManager
         coinValue: Math.max(1, card.coinValue || 1),
         sourceGame: card.sourceGame,
         shopId: card.shopId || null,
+        language: card.language || null,
       }));
 
       const res = await fetch(`/api/admin/boxes/${boxId}/cards`, {

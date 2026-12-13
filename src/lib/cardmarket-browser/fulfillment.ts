@@ -10,10 +10,17 @@ import { CardmarketBrowserSession } from './browser-session';
 import { assertNotBotBlocked, CardmarketBotCheckError, gotoCardmarket } from './bot-guard';
 import {
   addCheapestListingMatchingRules,
+  addListingFromSeller,
   findCheapestListingMatchingRules,
+  scrapeEligibleListings,
   scrapeProductListings,
 } from './listings';
-import { listingMatchesRules, withListingFilters } from './seller-rules';
+import {
+  cardmarketLanguageName,
+  listingMatchesRules,
+  withListingFilters,
+  type SellerRules,
+} from './seller-rules';
 import {
   PRODUCT_URL_HINT,
   cardmarketSearchQuery,
@@ -187,6 +194,65 @@ export class CardmarketBrowserFulfillment {
   }
 
   /**
+   * Open the printing and read the offers that match the seller rules. Nothing is added.
+   * `extraEur` is how far above the cheapest offer a listing can still be worth it (shared shipping).
+   */
+  async listPrintingOffers(
+    wanted: WantedPrinting & { productUrl?: string | null },
+    game = 'Magic',
+    extraEur = 0,
+    language?: string | null
+  ): Promise<{
+    productUrl: string;
+    matchedBy: ProductMatchedBy | 'admin-url';
+    listings: ParsedListing[];
+  }> {
+    const page = await this.session.getPage();
+    const rules = this.rulesFor(language);
+    const opened = await this.openPrinting(page, wanted, game, rules);
+    const listings = (await scrapeEligibleListings(page, rules, extraEur)).filter((l) =>
+      listingMatchesRules(l, rules)
+    );
+    return { ...opened, listings };
+  }
+
+  /** Re-read a product page that was already matched. Nothing is added. */
+  async reloadPrintingOffers(
+    productUrl: string,
+    extraEur = 0,
+    language?: string | null
+  ): Promise<ParsedListing[]> {
+    const page = await this.session.getPage();
+    const rules = this.rulesFor(language);
+    await gotoCardmarket(page, withListingFilters(productUrl, rules));
+    await dismissCookieBanner(page);
+    return (await scrapeEligibleListings(page, rules, extraEur)).filter((l) =>
+      listingMatchesRules(l, rules)
+    );
+  }
+
+  /**
+   * Add one offer that was already chosen. The row is checked again at the click:
+   * same seller, price still at or under the confirmed price.
+   */
+  async addPlannedListing(
+    productUrl: string,
+    chosen: ParsedListing,
+    language?: string | null
+  ): Promise<ParsedListing> {
+    const page = await this.session.getPage();
+    const rules = this.rulesFor(language);
+    await gotoCardmarket(page, withListingFilters(productUrl, rules));
+    await dismissCookieBanner(page);
+    return addListingFromSeller(page, rules, chosen);
+  }
+
+  /** Seller rules for one pack card: same country, sales and condition, language from that card. */
+  private rulesFor(language: string | null | undefined): SellerRules {
+    return { ...this.config.sellerRules, languages: [cardmarketLanguageName(language)] };
+  }
+
+  /**
    * Leave the tab on the product page of the wanted printing (with the seller filters applied).
    * The search result is matched on name + set; the collector number is confirmed either from the
    * result itself or from the product page ("Number"), trying sister sets when it differs.
@@ -194,10 +260,11 @@ export class CardmarketBrowserFulfillment {
   private async openPrinting(
     page: Page,
     wanted: WantedPrinting & { productUrl?: string | null },
-    game: string
+    game: string,
+    rules: SellerRules = this.config.sellerRules
   ): Promise<{ productUrl: string; matchedBy: ProductMatchedBy | 'admin-url' }> {
     const open = async (productUrl: string): Promise<void> => {
-      await gotoCardmarket(page, withListingFilters(productUrl, this.config.sellerRules));
+      await gotoCardmarket(page, withListingFilters(productUrl, rules));
       await dismissCookieBanner(page);
     };
 

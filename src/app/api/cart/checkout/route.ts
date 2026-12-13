@@ -165,6 +165,7 @@ export async function POST(request: NextRequest) {
                 setCode: item.pull.card?.setCode || null,
                 collectorNumber: item.pull.card?.collectorNumber || null,
                 rarity: item.pull.card?.rarity || null,
+                language: item.pull.card?.language || 'English',
               })),
             },
           },

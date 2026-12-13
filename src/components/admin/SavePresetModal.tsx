@@ -27,6 +27,7 @@ type CardData = {
   coinValue: number;
   sourceGame: string;
   scryfallId?: string;
+  language?: string;
 };
 
 type SavePresetModalProps = {
@@ -100,6 +101,7 @@ export function SavePresetModal({ isOpen, onClose, boxData, boxCards, onSaved }:
             pullRate: card.pullRate,
             coinValue: card.coinValue,
             sourceGame: card.sourceGame,
+            language: card.language,
           })),
         }),
       });

@@ -81,6 +81,7 @@ export type CardmarketJob = {
       setName: string | null;
       setCode: string | null;
       collectorNumber: string | null;
+      language: string | null;
       cardmarketProductUrl: string | null;
     }>;
   };
@@ -135,6 +136,7 @@ export async function claimNextCardmarketJob(now = new Date()): Promise<Cardmark
         setName: i.setName,
         setCode: i.setCode,
         collectorNumber: i.collectorNumber,
+        language: i.language,
         cardmarketProductUrl: i.cardmarketProductUrl,
       })),
     },

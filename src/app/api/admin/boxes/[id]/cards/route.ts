@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { cardmarketLanguageName } from '@/lib/cardmarket-browser/seller-rules';
 
 const cardSchema = z.object({
   scryfallId: z.string(),
@@ -16,6 +17,7 @@ const cardSchema = z.object({
   coinValue: z.number().min(0.01),
   sourceGame: z.enum(['MAGIC_THE_GATHERING', 'ONE_PIECE', 'POKEMON', 'LORCANA', 'YUGIOH', 'FLESH_AND_BLOOD']),
   shopId: z.string().optional().nullable(),
+  language: z.string().optional().nullable(),
 });
 
 const cardsSchema = z.object({
@@ -140,6 +142,7 @@ export async function POST(
         pullRate: cardData.pullRate,
         coinValue: cardData.coinValue,
         sourceGame: cardData.sourceGame,
+        language: cardmarketLanguageName(cardData.language),
         boxId: box.id,
         shopId: cardData.shopId || null,
         colors: [],

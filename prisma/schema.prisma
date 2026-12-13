@@ -166,6 +166,8 @@ model Card {
   setCode          String
   collectorNumber  String
   rarity           String
+  /// Printing language as Cardmarket names it (English, German, ...). Null means English.
+  language         String?
   imageUrlGatherer String
   imageUrlScryfall String?
   colors           String[]
@@ -607,6 +609,8 @@ model OrderItem {
   setCode         String?
   collectorNumber String?
   rarity          String?
+  /// Printing language copied from Card at checkout. Null means English.
+  language        String?
   // Cardmarket product page chosen by an admin; when set, the worker buys from it instead of searching
   cardmarketProductUrl String?
   createdAt DateTime @default(now())
