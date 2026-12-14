@@ -22,10 +22,11 @@ export async function pickCardmarketPage(context: BrowserContext): Promise<Page 
 export async function isCardmarketLoggedIn(page: Page): Promise<boolean> {
   const state = await page
     .evaluate(() => {
-      const labelOf = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-      for (const el of document.querySelectorAll('a, button')) {
+      const labelOf = (el: Element) =>
+        `${el.getAttribute('aria-label') ?? ''} ${(el.textContent ?? '')}`.replace(/\s+/g, ' ').trim();
+      for (const el of document.querySelectorAll('a, button, [role="button"]')) {
         const href = el.getAttribute('href') ?? '';
-        if (/logout/i.test(href) || /^log out$/i.test(labelOf(el))) return 'out';
+        if (/logout/i.test(href) || /log\s*out/i.test(labelOf(el))) return 'out';
       }
       if (document.querySelector('input[name="username"], input[name="userName"], input#username')) {
         return 'form';
