@@ -17,6 +17,27 @@ export function cardmarketQueueState(order: CardmarketQueueFields): CardmarketQu
   return 'idle';
 }
 
+/**
+ * A ready order holds the only Cardmarket cart, so the next order cannot start.
+ * An empty cart must not hold it. An unreadable cart holds only when the address is already
+ * on the order; otherwise the line would stick on a cart nobody can pay.
+ */
+export function shouldMarkCartReady(itemCount: number | null, addressSaved: boolean): boolean {
+  if (itemCount === 0) return false;
+  if (typeof itemCount === 'number' && itemCount > 0) return true;
+  return addressSaved;
+}
+
+/** Article count from a cart page. "Amount of articles1" has no space. Unknown is -1, never 1. */
+export function parseCartItemCount(text: string): number {
+  const articles = text.match(/Amount of articles\s*(\d+)/i);
+  if (articles) return Number.parseInt(articles[1]!, 10);
+  const singles = text.match(/Singles\s*\((\d+)\)/i);
+  if (singles) return Number.parseInt(singles[1]!, 10);
+  if (/your shopping cart is empty/i.test(text)) return 0;
+  return -1;
+}
+
 /** One cart line as reported by the worker (stored in Order.cardmarketResult). */
 export type CardmarketResultLine = {
   itemId: string | null;

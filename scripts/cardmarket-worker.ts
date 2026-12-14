@@ -35,6 +35,7 @@ import {
   type PullforgeOrderShipment,
 } from '../src/lib/cardmarket-browser/prepare-pullforge-order';
 import { ensureCdpChrome } from './cardmarket-ensure-cdp';
+import { assertSingleCardmarketGameForLines } from '../src/lib/cardmarket-browser/cardmarket-game';
 
 const BASE = (process.env.PULLFORGE_URL?.trim() || 'https://pack-attack.de').replace(/\/$/, '');
 const KEY = process.env.FULFILLMENT_SCRIPT_KEY?.trim().replace(/\r/g, '') ?? '';
@@ -70,8 +71,12 @@ let session: Session | null = null;
 let lastActiveCheckAt = 0;
 let lastBlankNavigateAt = 0;
 let cartBlockedBy: string | null = null;
-/** A full cart we already checked. Don't reload it every few seconds while someone may be paying. */
-let reconciledBlockerId: string | null = null;
+/** How often to look at a cart that is waiting to be paid. Often enough to notice it was emptied. */
+const CART_WATCH_MS = 20_000;
+/** Last time that cart was read. A payment page is left alone between looks. */
+let lastCartWatchAt = 0;
+/** The cart still has someone else's cards, so a claim was put back. */
+let cartOccupied = false;
 /** One automatic sign-in attempt per logged-out episode (repeated failures can lock an account). */
 let autoLoginTried = false;
 const requeueCounts = new Map<string, number>();
@@ -334,41 +339,52 @@ async function runJob(job: Job): Promise<void> {
   }
 }
 
+function gameForJob(job: Job): string {
+  try {
+    return assertSingleCardmarketGameForLines(job.shipment.items);
+  } catch {
+    return 'Magic';
+  }
+}
+
 /**
- * The card is already in the cart. Look once.
- * If the cart is empty, release the hold and do not add the card again.
- * If the address is not on the order yet, save it. Do not open it again after that.
- * Do not add another order here.
+ * The card is already in the cart. Keep looking until a person empties it, then the next
+ * order can start. This order is not added again. An address that is not on the order yet
+ * is saved. Nothing is paid, and a payment page is not touched.
  */
 async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
   if (!blocker.game) return;
-  if (reconciledBlockerId === blocker.orderId) return;
+  if (Date.now() - lastCartWatchAt < CART_WATCH_MS) return;
 
   const fulfillment = new CardmarketBrowserFulfillment(config);
   try {
-    const cart = await fulfillment.getCartSummary(blocker.game);
     const pageUrl = await fulfillment.currentUrl({ readOnly: true });
-    const onAddressList = /\/ShoppingCart\/Addresses/i.test(pageUrl);
-    if (cart.itemCount === 0 && !onAddressList) {
+    if (/checkout|payment|paypal/i.test(pageUrl)) {
+      lastCartWatchAt = Date.now();
+      return;
+    }
+    const cart = await fulfillment.getCartSummary(blocker.game);
+    lastCartWatchAt = Date.now();
+    if (cart.itemCount === 0) {
       const released = await post<{ released: boolean }>('release-empty', { orderId: blocker.orderId });
       if (released.released) {
         log(
           `Order ${blocker.orderId} was added once and the cart is empty now. It was not added again.`
         );
       }
+      cartOccupied = false;
       return;
     }
-    if (blocker.shipping && !/checkout|payment|paypal/i.test(pageUrl)) {
+    if (cart.itemCount > 0 && blocker.shipping) {
       const state = await fulfillment.cartAddressState(blocker.shipping);
       if (state === 'other') {
         await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
         log(`Saved the shipping address for order ${blocker.orderId}.`);
       }
     }
-    reconciledBlockerId = blocker.orderId;
   } catch (error) {
     log(`Could not read the cart for order ${blocker.orderId}: ${errorMessage(error)}`);
-    reconciledBlockerId = blocker.orderId;
+    lastCartWatchAt = Date.now();
   } finally {
     await fulfillment.close().catch(() => undefined);
   }
@@ -410,11 +426,49 @@ async function tick(): Promise<void> {
   if (session.state === 'idle') autoLoginTried = false;
 
   if (session.state !== 'idle' || status.queued === 0 || status.blockedBy) return;
+  // The cart still had items on the last look. Wait before claiming again.
+  if (cartOccupied && Date.now() - lastCartWatchAt < CART_WATCH_MS) return;
 
   const claimed = await heartbeat(true);
-  if (claimed.job) {
-    await runJob(claimed.job);
+  if (!claimed.job) return;
+
+  // One cart. Do not put the next order in until this game's cart is empty.
+  const fulfillment = new CardmarketBrowserFulfillment(config);
+  try {
+    const cart = await fulfillment.getCartSummary(gameForJob(claimed.job));
+    lastCartWatchAt = Date.now();
+    if (cart.itemCount !== 0) {
+      cartOccupied = true;
+      await reportResult({
+        orderId: claimed.job.orderId,
+        claimedAt: claimed.job.claimedAt,
+        success: false,
+        requeue: true,
+      });
+      log(
+        cart.itemCount > 0
+          ? `Cart already has items. Order ${claimed.job.orderId} stays queued until the cart is empty.`
+          : `Could not see the cart. Order ${claimed.job.orderId} stays queued.`
+      );
+      return;
+    }
+    cartOccupied = false;
+  } catch (error) {
+    cartOccupied = true;
+    lastCartWatchAt = Date.now();
+    await reportResult({
+      orderId: claimed.job.orderId,
+      claimedAt: claimed.job.claimedAt,
+      success: false,
+      requeue: true,
+    }).catch((reportError) => log(`Could not put the order back: ${errorMessage(reportError)}`));
+    log(`Could not read the cart, so order ${claimed.job.orderId} stays queued. ${errorMessage(error)}`);
+    return;
+  } finally {
+    await fulfillment.close().catch(() => undefined);
   }
+
+  await runJob(claimed.job);
 }
 
 async function shutdown(signal: string): Promise<void> {

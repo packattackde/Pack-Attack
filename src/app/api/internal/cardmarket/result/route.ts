@@ -6,6 +6,7 @@ import {
   notifyAdminsCardmarketCartReady,
   notifyAdminsCardmarketOrderFailed,
 } from '@/lib/cardmarket-browser/notify-admin';
+import { shouldMarkCartReady } from '@/lib/cardmarket-queue-state';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,6 +83,31 @@ export async function POST(request: Request) {
 
   if (body.success === true) {
     const result = sanitizeResult(body.result);
+    const reported = result as { cart?: { itemCount?: number | null }; shipTo?: string | null };
+    const itemCount = typeof reported.cart?.itemCount === 'number' ? reported.cart.itemCount : null;
+    const addressSaved = reported.shipTo === 'customer' || reported.shipTo === 'warehouse';
+    if (!shouldMarkCartReady(itemCount, addressSaved)) {
+      const error =
+        itemCount === 0
+          ? 'The Cardmarket cart was empty, so this order was not left holding the queue.'
+          : 'The cart could not be confirmed, so this order was not left holding the queue.';
+      const updated = await prisma.order.updateMany({
+        where: claim,
+        data: {
+          cardmarketStartedAt: null,
+          cardmarketLastError: error,
+          cardmarketResult: result,
+        },
+      });
+      if (updated.count !== 1) {
+        return NextResponse.json({ applied: false });
+      }
+      notifyAdminsCardmarketOrderFailed({ orderId, error }).catch((err) =>
+        console.error('Cardmarket notify email failed:', err)
+      );
+      return NextResponse.json({ applied: true, state: 'error' });
+    }
+
     const updated = await prisma.order.updateMany({
       where: claim,
       data: {

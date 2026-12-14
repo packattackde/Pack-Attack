@@ -7,6 +7,7 @@ import type { ShippingAddressInput } from './types';
 import { cardmarketShoppingCartUrl } from './links';
 import { assertSingleCardmarketGameForLines } from './cardmarket-game';
 import { resolveShipToForCardmarket } from './ship-to';
+import { shouldMarkCartReady } from '../cardmarket-queue-state';
 import {
   CARDMARKET_SHIPPING_PER_SELLER_EUR,
   cardmarketLanguageName,
@@ -265,7 +266,8 @@ export async function preparePullforgeOrderInCardmarket(
         totalLabel: null,
         url: cardmarketShoppingCartUrl({ game }),
       }));
-      if (cart.itemCount === 0) throw error;
+      // Empty or unreadable: do not mark the order ready. A ready order holds the queue.
+      if (!shouldMarkCartReady(cart.itemCount, false)) throw error;
       return {
         cartUrl: cardmarketShoppingCartUrl({ game }),
         game,

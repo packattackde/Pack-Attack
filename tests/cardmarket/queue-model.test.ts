@@ -1,0 +1,76 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  cardmarketQueueState,
+  parseCartItemCount,
+  shouldMarkCartReady,
+} from '../../src/lib/cardmarket-queue-state';
+
+const base = {
+  cardmarketQueuedAt: null,
+  cardmarketStartedAt: null,
+  cardmarketPreparedAt: null,
+  cardmarketPaidAt: null,
+  cardmarketLastError: null,
+};
+
+describe('cardmarket queue state', () => {
+  it('paid does not hold the line, even if a cart time is still set', () => {
+    assert.equal(
+      cardmarketQueueState({
+        ...base,
+        cardmarketPreparedAt: '2026-12-14T12:00:00.000Z',
+        cardmarketPaidAt: '2026-12-14T12:05:00.000Z',
+      }),
+      'paid'
+    );
+  });
+
+  it('ready is the unpaid cart, and an error is not a hold', () => {
+    assert.equal(cardmarketQueueState({ ...base, cardmarketPreparedAt: '2026-12-14T12:00:00.000Z' }), 'ready');
+    assert.equal(cardmarketQueueState({ ...base, cardmarketLastError: 'no listing' }), 'error');
+  });
+
+  it('queued becomes running only after a claim', () => {
+    assert.equal(cardmarketQueueState({ ...base, cardmarketQueuedAt: '2026-12-14T12:00:00.000Z' }), 'queued');
+    assert.equal(
+      cardmarketQueueState({
+        ...base,
+        cardmarketQueuedAt: '2026-12-14T12:00:00.000Z',
+        cardmarketStartedAt: '2026-12-14T12:01:00.000Z',
+      }),
+      'running'
+    );
+  });
+});
+
+describe('when a report may hold the cart', () => {
+  it('holds when the cart has items', () => {
+    assert.equal(shouldMarkCartReady(1, false), true);
+    assert.equal(shouldMarkCartReady(2, true), true);
+  });
+
+  it('does not hold an empty cart', () => {
+    assert.equal(shouldMarkCartReady(0, true), false);
+    assert.equal(shouldMarkCartReady(0, false), false);
+  });
+
+  it('does not hold an unreadable cart unless the address is already saved', () => {
+    assert.equal(shouldMarkCartReady(-1, false), false);
+    assert.equal(shouldMarkCartReady(null, false), false);
+    assert.equal(shouldMarkCartReady(-1, true), true);
+  });
+});
+
+describe('cart item count', () => {
+  it('reads the article count with or without a space', () => {
+    assert.equal(parseCartItemCount('Amount of articles 1'), 1);
+    assert.equal(parseCartItemCount('Amount of articles1'), 1);
+    assert.equal(parseCartItemCount('Singles (3)'), 3);
+  });
+
+  it('empty is 0 and an unread page is not assumed to be one item', () => {
+    assert.equal(parseCartItemCount('Your shopping cart is empty'), 0);
+    assert.equal(parseCartItemCount('Choose Shipping Address'), -1);
+  });
+});

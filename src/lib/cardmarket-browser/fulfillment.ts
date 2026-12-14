@@ -386,7 +386,9 @@ export class CardmarketBrowserFulfillment {
     const url = cardmarketShoppingCartUrl({ game });
     // The tab is often already the cart (the last job, or the empty check). Reloading it
     // was a full Cardmarket page load for a read.
-    if (!page.url().includes(`/${game}/ShoppingCart`)) {
+    // The address list lives under /ShoppingCart/Addresses. Reading it as the cart
+    // reports "unknown" and a ready order then holds the queue forever.
+    if (onAddressChooser(page.url()) || !page.url().includes(`/${game}/ShoppingCart`)) {
       await gotoCardmarket(page, url);
     }
     await dismissCookieBanner(page);
@@ -400,7 +402,7 @@ export class CardmarketBrowserFulfillment {
             const text = (el.textContent ?? '').replace(/\s+/g, ' ');
             if (
               /your shopping cart is empty/i.test(text) ||
-              /Amount of articles\s+\d+/i.test(text) ||
+              /Amount of articles\s*\d+/i.test(text) ||
               /Singles\s*\(\d+\)/i.test(text)
             ) {
               return true;
@@ -422,7 +424,7 @@ export class CardmarketBrowserFulfillment {
   /** Read the cart that is already open. Loads it only when the tab is somewhere else. */
   async summarizeCart(game = 'Magic'): Promise<CartSummary> {
     const page = await this.session.getPage();
-    if (page.url().includes(`/${game}/ShoppingCart`)) {
+    if (page.url().includes(`/${game}/ShoppingCart`) && !onAddressChooser(page.url())) {
       return readCartSummary(page, page.url());
     }
     return this.getCartSummary(game);
@@ -1016,7 +1018,7 @@ async function readVisibleCart(page: Page): Promise<{
         const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
         if (!text || text.length > 180) continue;
         if (!articles) {
-          const match = text.match(/Amount of articles\s+(\d+)/i);
+          const match = text.match(/Amount of articles\s*(\d+)/i);
           if (match) articles = match[1]!;
         }
         if (!singles) {
