@@ -18,6 +18,21 @@ describe('ship-to', () => {
     }
   });
 
+  it('puts a postcode that was stored in the city field into the postcode', () => {
+    const r = resolveShipToForCardmarket({
+      name: 'Gordon',
+      street: 'Am langen Berge 5',
+      city: '30457',
+      zip: 'Hannover',
+      country: 'Germany',
+    });
+    assert.equal(r.mode, 'customer');
+    if (r.mode === 'customer') {
+      assert.equal(r.mkmAddress.zip, '30457');
+      assert.equal(r.mkmAddress.city, 'Hannover');
+    }
+  });
+
   it('US without warehouse → manual', () => {
     delete process.env.CARDMARKET_PROCUREMENT_NAME;
     const r = resolveShipToForCardmarket({

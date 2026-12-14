@@ -784,9 +784,20 @@ async function fillAddressModal(page: Page, address: ShippingAddressInput): Prom
     )
       .map((t) => t.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
+    const native = await modal
+      .evaluate((node) => {
+        const out: string[] = [];
+        for (const el of node.querySelectorAll('input, select, textarea')) {
+          const field = el as HTMLInputElement;
+          if (field.validationMessage) out.push(`${field.name}: ${field.validationMessage}`);
+        }
+        return out;
+      })
+      .catch(() => []);
+    const detail = [...problems, ...native];
     throw new Error(
-      problems.length > 0
-        ? `Address was not saved: ${problems.join(' ')}`
+      detail.length > 0
+        ? `Address was not saved: ${detail.join(' ')}`
         : 'Address was not saved. The Save button left the address window open, so it is not on the order.'
     );
   }

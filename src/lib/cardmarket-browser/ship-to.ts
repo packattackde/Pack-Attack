@@ -106,13 +106,27 @@ export function resolveShipToForCardmarket(customer: ShippingAddressInput): Ship
   };
 }
 
+/**
+ * A postcode typed into the city box (and the city into the postcode box) cannot be saved.
+ * Cardmarket keeps the address window open. When one field is a 4–5 digit code and the other
+ * is a place name, put the code in the postcode.
+ */
+function postcodeAndCity(zip: string, city: string): { zip: string; city: string } {
+  const code = /^\d{4,5}$/;
+  if (!code.test(zip) && code.test(city) && /[a-z]/i.test(zip) && !/[a-z]/i.test(city)) {
+    return { zip: city, city: zip };
+  }
+  return { zip, city };
+}
+
 /** Trim and map Pullforge fields → MKM form (no fake warehouse injection). */
 function normalizeCustomerAddress(customer: ShippingAddressInput): ShippingAddressInput {
+  const placed = postcodeAndCity(customer.zip.trim(), customer.city.trim());
   return {
     name: customer.name.trim(),
     street: customer.street.trim(),
-    city: customer.city.trim(),
-    zip: customer.zip.trim(),
+    city: placed.city,
+    zip: placed.zip,
     country: customer.country.trim(),
     extra: customer.extra?.trim(),
   };
