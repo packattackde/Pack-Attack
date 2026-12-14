@@ -383,6 +383,12 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
       }
     }
   } catch (error) {
+    if (error instanceof CardmarketBotCheckError) {
+      // Leave the check on screen. Reloading it starts a new one.
+      lastCartWatchAt = Date.now() + 2 * 60_000;
+      log(`Order ${blocker.orderId}: security check is up. Leaving that window alone.`);
+      return;
+    }
     log(`Could not read the cart for order ${blocker.orderId}: ${errorMessage(error)}`);
     lastCartWatchAt = Date.now();
   } finally {
