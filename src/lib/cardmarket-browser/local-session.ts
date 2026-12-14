@@ -13,34 +13,54 @@ export function isAutoWaitLoginEnabled(): boolean {
   return process.env.CARDMARKET_AUTO_WAIT_LOGIN === 'true';
 }
 
-/** Fill login form in the attached real Chrome when env credentials exist. */
+/**
+ * Fill the login form in the attached Chrome when env credentials exist.
+ * Cardmarket accepts the username, not the email. The submit control is the form's submit
+ * field. Reloading the login page brings the security check back, so a form that is already
+ * open is used as it is, and a failed sign-in stays on that page.
+ */
 export async function tryCardmarketEnvCredentialLogin(page: Page): Promise<boolean> {
   const username = process.env.CARDMARKET_BROWSER_USERNAME?.trim();
   const password = process.env.CARDMARKET_BROWSER_PASSWORD?.trim();
   if (!username || !password) {
     return false;
   }
+  if (await isCardmarketLoggedIn(page)) return true;
 
-  await gotoOnSingleTab(page, CARDMARKET_LOGIN_URL);
+  const formAlreadyOpen = await page
+    .locator('input[type="password"]')
+    .first()
+    .isVisible()
+    .catch(() => false);
+  if (!formAlreadyOpen) {
+    await gotoOnSingleTab(page, CARDMARKET_LOGIN_URL);
+  }
   await assertNotBotBlocked(page);
 
-  const userField = page
-    .locator('input[name="username"], input[name="email"], input[type="email"], #username')
-    .first();
-  const passField = page.locator('input[name="password"], input[type="password"]').first();
-  if (!(await userField.isVisible().catch(() => false))) {
+  const form = page.locator('form').filter({ has: page.locator('input[type="password"]') }).first();
+  const passField = form.locator('input[type="password"]').first();
+  if (!(await passField.isVisible().catch(() => false))) {
     return false;
   }
-
-  await userField.fill(username);
+  await form.locator('input[name="username"], input[type="text"], #username').first().fill(username);
   await passField.fill(password);
+  await form.locator('input[type="submit"], button[type="submit"]').first().click();
+
   await page
-    .getByRole('button', { name: /log in|sign in|login/i })
-    .first()
-    .click();
-  await page.waitForTimeout(3000);
-  await gotoOnSingleTab(page, 'https://www.cardmarket.com/en/Magic');
-  return await isCardmarketLoggedIn(page);
+    .waitForFunction(
+      () => {
+        if (/just a moment/i.test(document.title)) return true;
+        for (const el of document.querySelectorAll('a')) {
+          if (/logout/i.test(el.getAttribute('href') ?? '')) return true;
+        }
+        return false;
+      },
+      { timeout: 20_000 }
+    )
+    .catch(() => undefined);
+
+  await assertNotBotBlocked(page);
+  return isCardmarketLoggedIn(page);
 }
 
 /**
