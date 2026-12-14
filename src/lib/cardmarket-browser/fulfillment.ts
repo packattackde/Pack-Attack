@@ -964,15 +964,35 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
     );
   }
 
-  // Select lives in its own form inside the address card. That click is what puts it on the order.
+  // Select is the ChangeShippingAddress submit on that card. The address already chosen has
+  // no Select button (only Edit and Delete) — do not click another card's Select.
   const card = page.locator('.address-container').nth(index);
-  const selectBtn = card
-    .locator('button, input[type="submit"]')
-    .filter({ hasText: /^\s*select\s*$/i })
-    .or(card.locator('input[type="submit"][value="Select" i]'));
-  await selectBtn.first().click();
-  await page.waitForLoadState('domcontentloaded', { timeout: 10_000 });
-  await page.waitForTimeout(500);
+  const selectBtn = card.locator(
+    'form[action*="ChangeShippingAddress"] button[type="submit"], form[action*="ChangeShippingAddress"] input[type="submit"]'
+  );
+  if ((await selectBtn.count()) === 0) {
+    if (onAddressChooser(page.url())) {
+      await gotoCardmarket(page, page.url().replace(/\/Addresses(?:\?.*)?$/, ''));
+    }
+    return;
+  }
+  await selectBtn.first().evaluate((node) => {
+    const el = node as HTMLElement;
+    const form = el.closest('form');
+    if (form instanceof HTMLFormElement && typeof form.requestSubmit === 'function') {
+      if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) {
+        form.requestSubmit(el);
+        return;
+      }
+      form.requestSubmit();
+      return;
+    }
+    el.click();
+  });
+  await page.waitForURL((url) => !/\/ShoppingCart\/Addresses/i.test(url.toString()), { timeout: 15_000 }).catch(() => undefined);
+  if (onAddressChooser(page.url())) {
+    throw new Error('Select did not put the address on the order. The address list is still open.');
+  }
 }
 
 /**
