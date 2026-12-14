@@ -148,22 +148,24 @@ export async function preparePullforgeOrderInCardmarket(
       }
     }
 
-    // Second read of every product, then a plan that is checked three ways
-    // (each card at its own lowest price, one seller for the whole order, and the same choice again).
-    for (const row of opened) {
-      try {
-        const fresh = await fulfillment.reloadPrintingOffers(row.productUrl, extraEur, row.item.language);
-        if (fresh.length === 0) {
-          throw new Error(
-            'No buyable listing from a German seller with enough sales in Near Mint or better.'
-          );
+    // One card is still on the page that was just read. The click reads that row again
+    // before buying. Several cards are read a second time so the shipping plan uses current prices.
+    if (opened.length > 1) {
+      for (const row of opened) {
+        try {
+          const fresh = await fulfillment.reloadPrintingOffers(row.productUrl, extraEur, row.item.language);
+          if (fresh.length === 0) {
+            throw new Error(
+              'No buyable listing from a German seller with enough sales in Near Mint or better.'
+            );
+          }
+          row.listings = fresh;
+        } catch (error) {
+          if (error instanceof Error && !(error instanceof CardmarketBotCheckError)) {
+            error.message = `${lineLabel(row.item)}: ${error.message}`;
+          }
+          throw error;
         }
-        row.listings = fresh;
-      } catch (error) {
-        if (error instanceof Error && !(error instanceof CardmarketBotCheckError)) {
-          error.message = `${lineLabel(row.item)}: ${error.message}`;
-        }
-        throw error;
       }
     }
 

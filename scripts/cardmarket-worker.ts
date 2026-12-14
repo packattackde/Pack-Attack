@@ -40,7 +40,7 @@ const BASE = (process.env.PULLFORGE_URL?.trim() || 'https://pack-attack.de').rep
 const KEY = process.env.FULFILLMENT_SCRIPT_KEY?.trim().replace(/\r/g, '') ?? '';
 const HOST = process.env.CARDMARKET_WORKER_NAME?.trim() || hostname();
 
-const POLL_MS = intEnv('CARDMARKET_WORKER_POLL_MS', 20_000);
+const POLL_MS = intEnv('CARDMARKET_WORKER_POLL_MS', 3_000);
 /** While everything is fine: reload Cardmarket this often to notice a lost login early. */
 const SESSION_RECHECK_MS = intEnv('CARDMARKET_WORKER_SESSION_RECHECK_MS', 30 * 60_000);
 const JOB_TIMEOUT_MS = intEnv('CARDMARKET_WORKER_JOB_TIMEOUT_MS', 8 * 60_000);

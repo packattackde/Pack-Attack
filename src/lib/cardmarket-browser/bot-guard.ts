@@ -34,8 +34,10 @@ async function isBotCheckShown(page: Page): Promise<boolean> {
 
   const title = (await page.title().catch(() => '')) ?? '';
   const bodyText =
-    (await page.locator('body').innerText({ timeout: 5000 }).catch(() => '')) ?? '';
-  const haystack = `${title}\n${bodyText}`.slice(0, 8000);
+    (await page
+      .evaluate(() => (document.body?.innerText ?? '').slice(0, 2000))
+      .catch(() => '')) ?? '';
+  const haystack = `${title}\n${bodyText}`;
   if (BOT_HINTS.some((re) => re.test(haystack))) {
     return true;
   }
@@ -55,7 +57,7 @@ let lastNavigationAt = 0;
 
 function minNavigationIntervalMs(): number {
   const raw = Number(process.env.CARDMARKET_MIN_NAV_INTERVAL_MS);
-  return Number.isFinite(raw) && raw >= 0 ? raw : 2500;
+  return Number.isFinite(raw) && raw >= 0 ? raw : 400;
 }
 
 /**
@@ -71,7 +73,7 @@ export async function gotoCardmarket(
   const { enforceSingleTab } = await import('./single-tab');
   await enforceSingleTab(page);
 
-  // Keep a calm pace: never load Cardmarket pages faster than one every few seconds.
+  // A short gap between page loads. Set CARDMARKET_MIN_NAV_INTERVAL_MS to widen it.
   const wait = lastNavigationAt + minNavigationIntervalMs() - Date.now();
   if (wait > 0) await page.waitForTimeout(wait);
   lastNavigationAt = Date.now();

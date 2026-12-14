@@ -68,6 +68,19 @@ const MAX_SEARCH_PAGES = 4;
 /** How many product pages are opened to compare the collector number before giving up. */
 const MAX_PRODUCT_PAGE_CHECKS = 6;
 
+/** True when the tab is already on the first offer page of this product. */
+function sameFirstListingPage(currentUrl: string, targetUrl: string): boolean {
+  try {
+    const current = new URL(currentUrl);
+    const target = new URL(targetUrl);
+    if (current.origin !== target.origin || current.pathname !== target.pathname) return false;
+    const site = current.searchParams.get('site');
+    return site == null || site === '1';
+  } catch {
+    return false;
+  }
+}
+
 export class CardmarketBrowserFulfillment {
   private readonly session: CardmarketBrowserSession;
 
@@ -224,8 +237,7 @@ export class CardmarketBrowserFulfillment {
   ): Promise<ParsedListing[]> {
     const page = await this.session.getPage();
     const rules = this.rulesFor(language);
-    await gotoCardmarket(page, withListingFilters(productUrl, rules));
-    await dismissCookieBanner(page);
+    await this.openListingPage(page, productUrl, rules);
     return (await scrapeEligibleListings(page, rules, extraEur)).filter((l) =>
       listingMatchesRules(l, rules)
     );
@@ -242,9 +254,19 @@ export class CardmarketBrowserFulfillment {
   ): Promise<ParsedListing> {
     const page = await this.session.getPage();
     const rules = this.rulesFor(language);
-    await gotoCardmarket(page, withListingFilters(productUrl, rules));
-    await dismissCookieBanner(page);
+    await this.openListingPage(page, productUrl, rules);
     return addListingFromSeller(page, rules, chosen);
+  }
+
+  /**
+   * Open the filtered product page. Skip the load when that first listing page is already open,
+   * so a card is not fetched three times before it is added.
+   */
+  private async openListingPage(page: Page, productUrl: string, rules: SellerRules): Promise<void> {
+    const target = withListingFilters(productUrl, rules);
+    if (sameFirstListingPage(page.url(), target)) return;
+    await gotoCardmarket(page, target);
+    await dismissCookieBanner(page);
   }
 
   /** Seller rules for one pack card: same country, sales and condition, language from that card. */

@@ -27,8 +27,14 @@ export async function applySellerCountryFilters(page: Page, rules: SellerRules):
   const wantsGermany = rules.sellerCountries.some((c) => c.toLowerCase() === 'germany');
   if (!wantsGermany) return;
 
-  // The product URL already carries the filter (sellerCountry=7); when the page shows it as
-  // ticked there is nothing to click.
+  // The product URL already asks for German sellers. Each row is still checked, so a filter
+  // the page ignores cannot let a wrong listing through.
+  try {
+    if (new URL(page.url()).searchParams.get('sellerCountry') === '7') return;
+  } catch {
+    /* not a product URL; click the filter below */
+  }
+
   const preset = page.locator(`input[name="${CARDMARKET_GERMANY_COUNTRY_INPUT}"]`).first();
   if ((await preset.count()) > 0 && (await preset.isChecked().catch(() => false))) return;
 
@@ -247,7 +253,7 @@ export async function addListingFromSeller(
 
     const { enforceSingleTab } = await import('./single-tab');
     await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(250);
     await enforceSingleTab(page);
     return { ...match, priceEur: price, priceLabel: priceText || match.priceLabel };
   }
