@@ -382,27 +382,37 @@ export class CardmarketBrowserFulfillment {
   async getCartSummary(game = 'Magic'): Promise<CartSummary> {
     const page = await this.session.getPage();
     const url = cardmarketShoppingCartUrl({ game });
-    await gotoCardmarket(page, url);
+    // The tab is often already the cart (the last job, or the empty check). Reloading it
+    // was a full Cardmarket page load for a read.
+    if (!page.url().includes(`/${game}/ShoppingCart`)) {
+      await gotoCardmarket(page, url);
+    }
     await dismissCookieBanner(page);
     // Articles replace a flashing "cart is empty" line. Wait until one of those is on the page,
     // and if it says empty, read it a second time before trusting that.
     await page
       .waitForFunction(
         () => {
-          const text = document.body?.innerText ?? '';
-          return (
-            /your shopping cart is empty/i.test(text) ||
-            /Amount of articles\s+\d+/i.test(text) ||
-            /Singles\s*\(\d+\)/i.test(text)
-          );
+          for (const el of document.querySelectorAll('div, span, p, h1, h2, h3, td, li')) {
+            if (el.childElementCount > 2) continue;
+            const text = (el.textContent ?? '').replace(/\s+/g, ' ');
+            if (
+              /your shopping cart is empty/i.test(text) ||
+              /Amount of articles\s+\d+/i.test(text) ||
+              /Singles\s*\(\d+\)/i.test(text)
+            ) {
+              return true;
+            }
+          }
+          return false;
         },
-        { timeout: 12_000 }
+        { timeout: 8_000 }
       )
       .catch(() => undefined);
-    let summary = await readCartSummary(page, url);
+    let summary = await readCartSummary(page, page.url());
     if (summary.itemCount === 0) {
       await page.waitForTimeout(400);
-      summary = await readCartSummary(page, url);
+      summary = await readCartSummary(page, page.url());
     }
     return summary;
   }
@@ -422,7 +432,7 @@ export class CardmarketBrowserFulfillment {
    */
   async cartAddressState(address: ShippingAddressInput): Promise<'match' | 'other' | 'missing'> {
     const page = await this.session.getPage();
-    const text = (await page.locator('body').innerText().catch(() => '')) ?? '';
+    const text = await shippingBlockText(page);
     if (appliedAddressMatches(text, address)) return 'match';
     if (!/shipping address/i.test(text)) return 'missing';
     return 'other';
@@ -513,7 +523,7 @@ export class CardmarketBrowserFulfillment {
       throw new Error('No shipping address control on Cardmarket cart — check login session.');
     }
 
-    const already = (await page.locator('body').innerText().catch(() => '')) ?? '';
+    const already = await shippingBlockText(page);
     if (appliedAddressMatches(already, address)) return;
 
     const count = await chooseButtons.count();
@@ -840,7 +850,7 @@ function appliedAddressMatches(text: string, address: ShippingAddressInput): boo
 }
 
 async function assertAddressOnCart(page: Page, address: ShippingAddressInput): Promise<void> {
-  const text = (await page.locator('body').innerText().catch(() => '')) ?? '';
+  const text = await shippingBlockText(page);
   if (!appliedAddressMatches(text, address)) {
     throw new Error(
       `The cart shipping address is not the order address (${address.name}, ${address.street}, ${address.zip} ${address.city}).`
@@ -854,7 +864,7 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
     throw new Error('The address window is still open, so the address was not saved onto the order.');
   }
 
-  const body = (await page.locator('body').innerText().catch(() => '')) ?? '';
+  const body = await shippingBlockText(page);
   if (appliedAddressMatches(body, address)) return;
 
   const index = await exactAddressIndex(page, address);
@@ -865,23 +875,79 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
   }
 
   // Select lives in its own form inside the address card. That click is what puts it on the order.
-  const selectBtn = page.locator('.address-container').nth(index).getByRole('button', { name: /^select$/i });
+  const selectBtn = page
+    .locator('.address-container')
+    .nth(index)
+    .locator('button')
+    .filter({ hasText: /^select$/i });
   await selectBtn.click();
   await page.waitForLoadState('domcontentloaded', { timeout: 10_000 });
   await page.waitForTimeout(500);
 }
 
+/**
+ * Cart facts from small elements. Reading the whole page as innerText lays out every card
+ * image and was the slow part of each cart check.
+ */
+async function readVisibleCart(page: Page): Promise<{
+  itemCount: number;
+  totalLabel: string | null;
+  shippingText: string;
+}> {
+  return page
+    .evaluate(() => {
+      const compact = (value: string) => value.replace(/\s+/g, ' ').trim();
+      let articles: string | null = null;
+      let singles: string | null = null;
+      let empty = false;
+      let overview: string | null = null;
+      for (const el of document.querySelectorAll('h1, h2, h3, h4, div, span, p, td, li')) {
+        if (el.childElementCount > 3) continue;
+        const text = compact(el.textContent ?? '');
+        if (!text || text.length > 180) continue;
+        if (!articles) {
+          const match = text.match(/Amount of articles\s+(\d+)/i);
+          if (match) articles = match[1]!;
+        }
+        if (!singles) {
+          const match = text.match(/Singles\s*\((\d+)\)/i);
+          if (match && text.length < 40) singles = match[1]!;
+        }
+        if (/your shopping cart is empty/i.test(text)) empty = true;
+        if (!overview && /^cart overview/i.test(text)) overview = text;
+      }
+      const heading = [...document.querySelectorAll('h1, h2, h3, h4, h5, div, span, legend')].find((el) => {
+        const text = compact(el.textContent ?? '');
+        return text.length < 40 && /^shipping address$/i.test(text);
+      });
+      let shippingText = '';
+      if (heading) {
+        let box: Element | null = heading;
+        for (let depth = 0; depth < 6 && box; depth++) {
+          const block = (box as HTMLElement).innerText ?? '';
+          if (/cart overview/i.test(block) && block.length < 2500) {
+            shippingText = block;
+            break;
+          }
+          box = box.parentElement;
+        }
+        if (!shippingText) {
+          shippingText = ((heading.parentElement as HTMLElement | null)?.innerText ?? '').slice(0, 1200);
+        }
+      }
+      const parsed = articles ?? singles;
+      // Articles win over a leftover empty line. Unknown stays -1 — never assume 1.
+      const itemCount = parsed != null ? Number.parseInt(parsed, 10) : empty ? 0 : -1;
+      return { itemCount, totalLabel: overview, shippingText };
+    })
+    .catch(() => ({ itemCount: -1, totalLabel: null, shippingText: '' }));
+}
+
+async function shippingBlockText(page: Page): Promise<string> {
+  return (await readVisibleCart(page)).shippingText;
+}
+
 async function readCartSummary(page: Page, url: string): Promise<CartSummary> {
-  const body = ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/[ \t]+/g, ' ');
-  const overview = page.locator('h3').filter({ hasText: /Cart overview/i }).first();
-  const totalLabel = ((await overview.textContent().catch(() => null)) ?? '').replace(/\s+/g, ' ').trim() || null;
-  if (/your shopping cart is empty/i.test(body)) {
-    return { itemCount: 0, totalLabel, url };
-  }
-  const articles = body.match(/Amount of articles\s+(\d+)/i);
-  const singles = body.match(/Singles\s*\((\d+)\)/i);
-  const parsed = articles?.[1] ?? singles?.[1];
-  // Unknown is -1. Never assume 1 — that marked empty carts as ready and held the next order.
-  const itemCount = parsed != null ? Number.parseInt(parsed, 10) : -1;
-  return { itemCount, totalLabel, url };
+  const facts = await readVisibleCart(page);
+  return { itemCount: facts.itemCount, totalLabel: facts.totalLabel, url };
 }

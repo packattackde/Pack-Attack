@@ -35,7 +35,7 @@ async function isBotCheckShown(page: Page): Promise<boolean> {
   const title = (await page.title().catch(() => '')) ?? '';
   const bodyText =
     (await page
-      .evaluate(() => (document.body?.innerText ?? '').slice(0, 2000))
+      .evaluate(() => (document.body?.textContent ?? '').slice(0, 2000))
       .catch(() => '')) ?? '';
   const haystack = `${title}\n${bodyText}`;
   return BOT_HINTS.some((re) => re.test(haystack));

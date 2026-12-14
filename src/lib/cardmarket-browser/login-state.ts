@@ -15,44 +15,34 @@ export async function pickCardmarketPage(context: BrowserContext): Promise<Page 
   return notLogin ?? mkmPages[0] ?? null;
 }
 
-/** True when Cardmarket shows an authenticated session (CDP / Playwright page). */
+/**
+ * True when Cardmarket shows an authenticated session. One page read — role lookups walk the
+ * whole accessibility tree and were costing many seconds on a cart page. Nothing is clicked.
+ */
 export async function isCardmarketLoggedIn(page: Page): Promise<boolean> {
-  const logoutButton = page.getByRole('button', { name: 'Log out' });
-  if (await logoutButton.isVisible().catch(() => false)) {
-    return true;
-  }
-
-  const logoutLink = page.getByRole('link', { name: /log out/i });
-  if (await logoutLink.isVisible().catch(() => false)) {
-    return true;
-  }
-
-  const logoutHref = page.locator('a[href*="/Account/Logout"], a[href*="Logout"]').first();
-  if (await logoutHref.isVisible().catch(() => false)) {
-    return true;
-  }
-
-  const inlineUser = page.locator(
-    'input[name="username"], input[name="userName"], input#username, input[placeholder*="Username" i]'
-  );
-  if (await inlineUser.first().isVisible().catch(() => false)) {
-    return false;
-  }
-
-  if (/\/Account\/Login/i.test(page.url())) {
-    return false;
-  }
-
-  const signUpInHeader = page.getByRole('link', { name: /^sign up$/i });
-  const loginInHeader = page.getByRole('link', { name: /^log in$/i });
-  if (
-    (await signUpInHeader.isVisible().catch(() => false)) &&
-    (await loginInHeader.isVisible().catch(() => false))
-  ) {
-    return false;
-  }
-
-  return false;
+  const state = await page
+    .evaluate(() => {
+      const labelOf = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+      for (const el of document.querySelectorAll('a, button')) {
+        const href = el.getAttribute('href') ?? '';
+        if (/logout/i.test(href) || /^log out$/i.test(labelOf(el))) return 'out';
+      }
+      if (document.querySelector('input[name="username"], input[name="userName"], input#username')) {
+        return 'form';
+      }
+      if (/\/Account\/Login/i.test(location.pathname)) return 'form';
+      let signUp = false;
+      let logIn = false;
+      for (const el of document.querySelectorAll('a')) {
+        const label = labelOf(el);
+        if (/^sign up$/i.test(label)) signUp = true;
+        if (/^log in$/i.test(label)) logIn = true;
+      }
+      if (signUp && logIn) return 'anon';
+      return 'no';
+    })
+    .catch(() => 'no');
+  return state === 'out';
 }
 
 export const CARDMARKET_LOGIN_HINT =
