@@ -384,7 +384,27 @@ export class CardmarketBrowserFulfillment {
     const url = cardmarketShoppingCartUrl({ game });
     await gotoCardmarket(page, url);
     await dismissCookieBanner(page);
-    return readCartSummary(page, url);
+    // Articles replace a flashing "cart is empty" line. Wait until one of those is on the page,
+    // and if it says empty, read it a second time before trusting that.
+    await page
+      .waitForFunction(
+        () => {
+          const text = document.body?.innerText ?? '';
+          return (
+            /your shopping cart is empty/i.test(text) ||
+            /Amount of articles\s+\d+/i.test(text) ||
+            /Singles\s*\(\d+\)/i.test(text)
+          );
+        },
+        { timeout: 12_000 }
+      )
+      .catch(() => undefined);
+    let summary = await readCartSummary(page, url);
+    if (summary.itemCount === 0) {
+      await page.waitForTimeout(1200);
+      summary = await readCartSummary(page, url);
+    }
+    return summary;
   }
 
   /** True when the cart page already shows this exact order address. Does not click anything. */
