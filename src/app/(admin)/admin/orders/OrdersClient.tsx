@@ -261,13 +261,24 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
 
   const [trackingInputs, setTrackingInputs] = useState<Record<string, { number: string; url: string }>>({});
 
-  const handleStatusUpdate = async (orderId: string, newStatus: string) => {
+  const trackingDraft = (orderId: string) => {
+    const order = orders.find((o) => o.id === orderId);
+    const draft = trackingInputs[orderId];
+    return {
+      trackingNumber: (draft?.number ?? order?.trackingNumber ?? '').trim() || null,
+      trackingUrl: (draft?.url ?? order?.trackingUrl ?? '').trim() || null,
+    };
+  };
+
+  const handleStatusUpdate = async (orderId: string, newStatus: string, withTracking = false) => {
     setUpdatingOrder(orderId);
     try {
+      const body: Record<string, string | null> = { status: newStatus };
+      if (withTracking) Object.assign(body, trackingDraft(orderId));
       const res = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify(body),
       });
 
       const data = await res.json();
@@ -282,9 +293,11 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
       }
 
       setOrders(orders.map(o => o.id === orderId ? { ...o, ...data.order } : o));
+      const label = statusConfig[newStatus]?.label ?? newStatus;
+      const savedNumber = typeof body.trackingNumber === 'string' ? body.trackingNumber : null;
       addToast({
-        title: 'Success',
-        description: `Order status updated to ${newStatus}`,
+        title: 'Order updated',
+        description: savedNumber ? `${label}. Tracking ${savedNumber} saved.` : `Status set to ${label}.`,
       });
       router.refresh();
     } catch (error) {
@@ -338,18 +351,14 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
   };
 
   const handleTrackingUpdate = async (orderId: string) => {
-    const tracking = trackingInputs[orderId];
-    if (!tracking) return;
+    const tracking = trackingDraft(orderId);
 
     setUpdatingOrder(orderId);
     try {
       const res = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          trackingNumber: tracking.number || null,
-          trackingUrl: tracking.url || null,
-        }),
+        body: JSON.stringify(tracking),
       });
 
       const data = await res.json();
@@ -526,6 +535,52 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
                         busy={cardmarketBusy === order.id}
                         onAction={(action) => void handleCardmarketAction(order, action)}
                       />
+                      <button
+                        type="button"
+                        onClick={() => void handleStatusUpdate(order.id, 'SHIPPED', true)}
+                        disabled={order.status === 'SHIPPED' || updatingOrder === order.id}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50 ${
+                          order.status === 'SHIPPED'
+                            ? 'text-purple-400 bg-purple-400/10 ring-2 ring-offset-2 ring-offset-[#1e1e55]'
+                            : 'bg-[#100d22] border border-[rgba(255,255,255,0.12)] hover:bg-white/10 text-[#c4c4e0]'
+                        }`}
+                      >
+                        Shipped
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleStatusUpdate(order.id, 'DELIVERED')}
+                        disabled={order.status === 'DELIVERED' || updatingOrder === order.id}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50 ${
+                          order.status === 'DELIVERED'
+                            ? 'text-[#E879F9] bg-[#ff2ea6]/10 ring-2 ring-offset-2 ring-offset-[#1e1e55]'
+                            : 'bg-[#100d22] border border-[rgba(255,255,255,0.12)] hover:bg-white/10 text-[#c4c4e0]'
+                        }`}
+                      >
+                        Delivered
+                      </button>
+                      <input
+                        type="text"
+                        placeholder="Tracking number (optional)"
+                        aria-label="Tracking number, optional"
+                        value={trackingInputs[order.id]?.number ?? order.trackingNumber ?? ''}
+                        onChange={(e) => setTrackingInputs(prev => ({
+                          ...prev,
+                          [order.id]: {
+                            number: e.target.value,
+                            url: prev[order.id]?.url ?? order.trackingUrl ?? '',
+                          },
+                        }))}
+                        className="bg-[#12123a] border border-[rgba(255,255,255,0.06)] text-white rounded-lg px-3 py-1.5 text-xs w-44 focus:ring-2 focus:ring-[#ff2ea6] focus:border-transparent"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleTrackingUpdate(order.id)}
+                        disabled={updatingOrder === order.id}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#100d22] border border-[rgba(255,255,255,0.12)] hover:bg-white/10 text-[#c4c4e0] disabled:opacity-50"
+                      >
+                        Save tracking
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -746,7 +801,7 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
                           return (
                             <button
                               key={s}
-                              onClick={() => handleStatusUpdate(order.id, s)}
+                              onClick={() => handleStatusUpdate(order.id, s, s === 'SHIPPED')}
                               disabled={order.status === s || updatingOrder === order.id}
                               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50 ${
                                 order.status === s
