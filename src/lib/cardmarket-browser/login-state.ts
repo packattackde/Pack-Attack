@@ -22,11 +22,11 @@ export async function pickCardmarketPage(context: BrowserContext): Promise<Page 
 export async function isCardmarketLoggedIn(page: Page): Promise<boolean> {
   const state = await page
     .evaluate(() => {
-      const labelOf = (el: Element) =>
-        `${el.getAttribute('aria-label') ?? ''} ${(el.textContent ?? '')}`.replace(/\s+/g, ' ').trim();
+      // No nested functions. The runner rewrites those, and this check then throws in the page.
       for (const el of document.querySelectorAll('a, button, [role="button"]')) {
         const href = el.getAttribute('href') ?? '';
-        if (/logout/i.test(href) || /log\s*out/i.test(labelOf(el))) return 'out';
+        const text = `${el.getAttribute('aria-label') ?? ''} ${el.textContent ?? ''}`.replace(/\s+/g, ' ');
+        if (/logout/i.test(href) || /log\s*out/i.test(text)) return 'out';
       }
       if (document.querySelector('input[name="username"], input[name="userName"], input#username')) {
         return 'form';
@@ -35,9 +35,9 @@ export async function isCardmarketLoggedIn(page: Page): Promise<boolean> {
       let signUp = false;
       let logIn = false;
       for (const el of document.querySelectorAll('a')) {
-        const label = labelOf(el);
-        if (/^sign up$/i.test(label)) signUp = true;
-        if (/^log in$/i.test(label)) logIn = true;
+        const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+        if (/^sign up$/i.test(text)) signUp = true;
+        if (/^log in$/i.test(text)) logIn = true;
       }
       if (signUp && logIn) return 'anon';
       return 'no';

@@ -896,14 +896,14 @@ async function readVisibleCart(page: Page): Promise<{
 }> {
   return page
     .evaluate(() => {
-      const compact = (value: string) => value.replace(/\s+/g, ' ').trim();
+      // No nested functions in here. The runner rewrites them, and the page then throws.
       let articles: string | null = null;
       let singles: string | null = null;
       let empty = false;
       let overview: string | null = null;
       for (const el of document.querySelectorAll('h1, h2, h3, h4, div, span, p, td, li')) {
         if (el.childElementCount > 3) continue;
-        const text = compact(el.textContent ?? '');
+        const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
         if (!text || text.length > 180) continue;
         if (!articles) {
           const match = text.match(/Amount of articles\s+(\d+)/i);
@@ -916,10 +916,14 @@ async function readVisibleCart(page: Page): Promise<{
         if (/your shopping cart is empty/i.test(text)) empty = true;
         if (!overview && /^cart overview/i.test(text)) overview = text;
       }
-      const heading = [...document.querySelectorAll('h1, h2, h3, h4, h5, div, span, legend')].find((el) => {
-        const text = compact(el.textContent ?? '');
-        return text.length < 40 && /^shipping address$/i.test(text);
-      });
+      let heading: Element | null = null;
+      for (const el of document.querySelectorAll('h1, h2, h3, h4, h5, div, span, legend')) {
+        const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+        if (text.length < 40 && /^shipping address$/i.test(text)) {
+          heading = el;
+          break;
+        }
+      }
       let shippingText = '';
       if (heading) {
         let box: Element | null = heading;
