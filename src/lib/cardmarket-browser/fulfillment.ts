@@ -732,60 +732,69 @@ async function fillAddressModal(page: Page, address: ShippingAddressInput): Prom
   }
 }
 
-async function savedAddressIsListed(page: Page, address: ShippingAddressInput): Promise<boolean> {
+function addressContainer(page: Page, address: ShippingAddressInput) {
   const zip = address.zip.trim();
-  const name = address.name.trim();
-  const row = page.locator('tr, li, label, .card, .list-group-item').filter({ hasText: name }).filter({ hasText: zip });
-  return row.first().isVisible().catch(() => false);
+  const street = address.street.trim().slice(0, 24);
+  const boxes = page.locator('.address-container');
+  const byZip = boxes.filter({ hasText: zip });
+  if (street) {
+    const byStreet = byZip.filter({ hasText: street });
+    return byStreet.or(byZip);
+  }
+  return byZip;
+}
+
+async function savedAddressIsListed(page: Page, address: ShippingAddressInput): Promise<boolean> {
+  return addressContainer(page, address).first().isVisible().catch(() => false);
+}
+
+/** The address currently attached to the order, not one that is only stored in the address book. */
+function appliedShippingText(text: string): string {
+  const lower = text.toLowerCase();
+  const start = lower.lastIndexOf('shipping address');
+  if (start < 0) return '';
+  const rest = lower.slice(start, start + 500);
+  const end = rest.indexOf('cart overview');
+  return end > 0 ? rest.slice(0, end) : rest;
 }
 
 async function assertAddressOnCart(page: Page, address: ShippingAddressInput): Promise<void> {
   const text = ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ');
-  const name = address.name.trim();
-  const zip = address.zip.trim();
-  if (!text.includes(name) || !text.includes(zip)) {
+  const applied = appliedShippingText(text);
+  const zip = address.zip.trim().toLowerCase();
+  if (!applied.includes(zip)) {
     throw new Error(
-      `The address was not saved onto the order (cart does not show ${name}, ${zip}).`
+      `The address was not saved onto the order (the cart's shipping address does not show ${address.zip.trim()}).`
     );
   }
 }
 
 async function selectCartShippingAddress(page: Page, address: ShippingAddressInput): Promise<void> {
-  const zip = address.zip.trim();
-  const name = address.name.trim();
-  const streetBit = address.street.trim().slice(0, 24);
-
-  const candidates = page.locator('tr, li, label, .card, .list-group-item').filter({
-    hasText: name,
-  });
-
-  let row = candidates.filter({ hasText: zip }).first();
-  if (!(await row.isVisible().catch(() => false)) && streetBit) {
-    row = candidates.filter({ hasText: streetBit }).first();
-  }
-  if (!(await row.isVisible().catch(() => false))) {
-    row = candidates.first();
-  }
-
   const openModal = page.locator('.modal.show, #modal.show');
   if (await openModal.isVisible().catch(() => false)) {
     throw new Error('The address window is still open, so the address was not saved onto the order.');
   }
 
-  const selectBtn = row.getByRole('button', { name: /^select$/i });
-  if (await selectBtn.isVisible().catch(() => false)) {
-    await selectBtn.click({ force: true });
-    await page.waitForTimeout(600);
+  const applied = appliedShippingText(
+    ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ')
+  );
+  if (applied.includes(address.zip.trim().toLowerCase())) {
     return;
   }
 
-  const pageText = ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ');
-  if (pageText.includes(name) && pageText.includes(zip)) {
+  // Each saved address is a .address-container. Its Select button is a tiny form of its own,
+  // so the button and the address text are not in the same form. Select is what puts it on the order.
+  const row = addressContainer(page, address).first();
+  const selectBtn = row.getByRole('button', { name: /^select$/i });
+  if (await selectBtn.isVisible().catch(() => false)) {
+    await selectBtn.click();
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForTimeout(500);
     return;
   }
 
   throw new Error(
-    `Could not select shipping address for "${name}, ${zip}". Pick the correct row on Cardmarket cart manually.`
+    `Could not select shipping address for "${address.name}, ${address.zip}". Pick the correct row on Cardmarket cart manually.`
   );
 }
 
