@@ -56,8 +56,8 @@ export async function findCardmarketCartBlocker(excludeOrderId?: string) {
 }
 
 /**
- * The order was marked as filling the cart, but that cart is empty. Drop the hold so the next
- * order can start. Nothing is removed from a cart, because there was nothing in it.
+ * The cart was filled once and a person has since emptied it. Drop the hold so the line can move.
+ * This order is not put back on the queue and it is not added again.
  */
 export async function releaseEmptyCartHold(orderId: string): Promise<boolean> {
   const res = await prisma.order.updateMany({
@@ -66,7 +66,7 @@ export async function releaseEmptyCartHold(orderId: string): Promise<boolean> {
       cardmarketPreparedAt: null,
       cardmarketStartedAt: null,
       cardmarketLastError:
-        'This order was holding the line, but its Cardmarket cart was empty. It was taken off the queue. Send it again if it still needs to be bought.',
+        'Already added to the cart once, with the address. The cart is empty now, so it was not added again.',
     },
   });
   return res.count === 1;

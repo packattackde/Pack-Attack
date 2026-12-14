@@ -333,56 +333,29 @@ async function runJob(job: Job): Promise<void> {
 }
 
 /**
- * A "ready" order holds every later order. Check that cart once: if it is empty, drop the hold
- * so the next order starts now. If the cards are there but the address is wrong, fix only the
- * address. Never remove cards, never pay.
+ * The cart and the address are already done. Look once, and only to see if a person emptied it.
+ * Cards are never added here, and the address is never opened again.
+ * An emptied cart is not filled a second time.
  */
-async function reconcileBlockedCart(blocker: CartBlocker): Promise<boolean> {
-  if (!blocker.game || !blocker.shipping) return false;
-  if (reconciledBlockerId === blocker.orderId) return false;
+async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
+  if (!blocker.game) return;
+  if (reconciledBlockerId === blocker.orderId) return;
 
   const fulfillment = new CardmarketBrowserFulfillment(config);
   try {
     const cart = await fulfillment.getCartSummary(blocker.game);
     if (cart.itemCount === 0) {
       const released = await post<{ released: boolean }>('release-empty', { orderId: blocker.orderId });
-      reconciledBlockerId = null;
       if (released.released) {
-        log(`Order ${blocker.orderId} was holding the line with an empty cart. The next order can start.`);
-        return true;
-      }
-      return false;
-    }
-    if (cart.itemCount > 0) {
-      let addressState = await fulfillment.cartAddressState(blocker.shipping);
-      if (addressState === 'missing') {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        addressState = await fulfillment.cartAddressState(blocker.shipping);
-      }
-      if (addressState === 'other') {
-        log(`Order ${blocker.orderId}: the cart address does not match the order. Setting it. Not adding cards.`);
-        try {
-          await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
-        } catch (error) {
-          const again = await fulfillment.getCartSummary(blocker.game);
-          if (again.itemCount === 0) {
-            const released = await post<{ released: boolean }>('release-empty', { orderId: blocker.orderId });
-            reconciledBlockerId = null;
-            if (released.released) {
-              log(`Order ${blocker.orderId} was holding the line with an empty cart. The next order can start.`);
-              return true;
-            }
-          }
-          log(`Could not set the address for order ${blocker.orderId}: ${errorMessage(error)}`);
-        }
+        log(
+          `Order ${blocker.orderId} was added once and the cart is empty now. It was not added again.`
+        );
       }
     }
     reconciledBlockerId = blocker.orderId;
-    return false;
   } catch (error) {
-    log(`Could not check the cart for order ${blocker.orderId}: ${errorMessage(error)}`);
+    log(`Could not read the cart for order ${blocker.orderId}: ${errorMessage(error)}`);
     reconciledBlockerId = blocker.orderId;
-    return false;
   } finally {
     await fulfillment.close().catch(() => undefined);
   }
@@ -390,15 +363,13 @@ async function reconcileBlockedCart(blocker: CartBlocker): Promise<boolean> {
 
 async function tick(): Promise<void> {
   if (cartBlockedBy) {
-    // A filled cart is waiting to be paid — someone may be checking out in this browser. Hands off
-    // until we have looked once at whether that hold is real.
+    // Cart and address are already done. One read: did a person empty the cart? No clicks.
     const seen = await inspectSession('readonly');
     if (seen.state === 'idle' || session?.state !== 'idle') session = seen;
     const res = await heartbeat(false);
     if (res.blockedBy) {
-      const released = session?.state === 'idle' ? await reconcileBlockedCart(res.blockedBy) : false;
-      if (!released) return;
-      cartBlockedBy = null;
+      if (session?.state === 'idle') await noteIfHumanEmptiedCart(res.blockedBy);
+      return;
     }
   }
 
