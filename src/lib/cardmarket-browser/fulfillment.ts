@@ -42,6 +42,8 @@ import {
   isAutoWaitLoginEnabled,
   tryCardmarketEnvCredentialLogin,
 } from './local-session';
+import { addressAlreadyApplied, onAddressChooser } from './address-applied';
+import { resolveShipToForCardmarket } from './ship-to';
 
 /** The search could not be narrowed to one printing — the admin has to pick the product. */
 export class CardmarketProductMatchError extends Error {
@@ -432,6 +434,14 @@ export class CardmarketBrowserFulfillment {
    */
   async cartAddressState(address: ShippingAddressInput): Promise<'match' | 'other' | 'missing'> {
     const page = await this.session.getPage();
+    if (onAddressChooser(page.url()) || (await addressModalOpen(page))) return 'other';
+    const chooseVisible = await page
+      .locator('button')
+      .filter({ hasText: /choose shipping address/i })
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (chooseVisible) return 'other';
     const text = await shippingBlockText(page);
     if (appliedAddressMatches(text, address)) return 'match';
     if (!/shipping address/i.test(text)) return 'missing';
@@ -500,22 +510,52 @@ export class CardmarketBrowserFulfillment {
   }
 
   async setCartShippingAddress(address: ShippingAddressInput, game = 'Magic'): Promise<void> {
+    const resolved = resolveShipToForCardmarket(address);
+    if (resolved.mode === 'manual') {
+      throw new Error(resolved.reason);
+    }
+    address = resolved.mkmAddress;
+
     const page = await this.session.getPage();
     const cartUrl = cardmarketShoppingCartUrl({ game });
+    await dismissCookieBanner(page);
+
+    if (await addressModalOpen(page)) {
+      await fillAddressModal(page, address);
+    }
+
+    // The address list is not the cart. Select (and Save, when the form is open) puts it on the order.
+    if (onAddressChooser(page.url())) {
+      await saveAndSelectAddress(page, address);
+      await assertAddressOnCart(page, address);
+      await enforceSingleTab(page);
+      return;
+    }
+
     if (!page.url().includes(`/${game}/ShoppingCart`)) {
       await gotoCardmarket(page, cartUrl);
     }
-    await dismissCookieBanner(page);
 
     // The empty-cart line can flash before the articles render. Wait for the address
     // control, and only then decide the cart is empty.
     const chooseButtons = page.locator('button').filter({ hasText: /choose shipping address/i });
-    const addressControl = await chooseButtons
+    const chooseVisible = await chooseButtons
       .first()
       .waitFor({ state: 'visible', timeout: 12_000 })
       .then(() => true)
       .catch(() => false);
-    if (!addressControl) {
+    const already = await shippingBlockText(page);
+    if (
+      addressAlreadyApplied({
+        matches: appliedAddressMatches(already, address),
+        chooseVisible,
+        onChooser: onAddressChooser(page.url()),
+        modalOpen: await addressModalOpen(page),
+      })
+    ) {
+      return;
+    }
+    if (!chooseVisible) {
       const empty = page.getByText('Your shopping cart is empty', { exact: false });
       if (await empty.isVisible().catch(() => false)) {
         throw new Error('Cardmarket cart is empty — no listing matched seller rules or card was not found.');
@@ -523,19 +563,14 @@ export class CardmarketBrowserFulfillment {
       throw new Error('No shipping address control on Cardmarket cart — check login session.');
     }
 
-    const already = await shippingBlockText(page);
-    if (appliedAddressMatches(already, address)) return;
-
+    // Choose is showing, so the address is not on the order yet. A saved card's text does not count.
     const count = await chooseButtons.count();
     for (let i = 0; i < count; i++) {
       const choose = chooseButtons.nth(i);
+      if (!(await choose.isVisible().catch(() => false))) continue;
       await choose.click();
       await page.waitForLoadState('domcontentloaded', { timeout: 10_000 });
-      if (!(await savedAddressIsListed(page, address))) {
-        await openNewCartAddressModal(page);
-        await fillAddressModal(page, address);
-      }
-      await selectCartShippingAddress(page, address);
+      await saveAndSelectAddress(page, address);
     }
     await assertAddressOnCart(page, address);
     await enforceSingleTab(page);
@@ -755,12 +790,26 @@ async function fillAddressModal(page: Page, address: ShippingAddressInput): Prom
   if ((await saveButton.count()) === 0) {
     throw new Error('The address form has no Save button, so it was not added to the order.');
   }
-  await saveButton.click({ force: true });
+  // Submit the form through the Save button. A bare click can miss it and leave the window open.
+  const submitted = await saveButton
+    .evaluate((node) => {
+      const el = node as HTMLElement;
+      const form = el.closest('form');
+      if (!(form instanceof HTMLFormElement) || typeof form.requestSubmit !== 'function') return false;
+      if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) {
+        form.requestSubmit(el);
+        return true;
+      }
+      form.requestSubmit();
+      return true;
+    })
+    .catch(() => false);
+  if (!submitted) await saveButton.click({ force: true });
   const closedQuick = await modal
     .waitFor({ state: 'hidden', timeout: 2_500 })
     .then(() => true)
     .catch(() => false);
-  if (!closedQuick) {
+  if (!closedQuick && !submitted) {
     const form = modal.locator('form').first();
     if ((await form.count()) > 0) {
       await form
@@ -861,6 +910,21 @@ function appliedAddressMatches(text: string, address: ShippingAddressInput): boo
 }
 
 async function assertAddressOnCart(page: Page, address: ShippingAddressInput): Promise<void> {
+  if (onAddressChooser(page.url())) {
+    throw new Error('The address list is still open. Select was not pressed, so the address is not on the order.');
+  }
+  if (await addressModalOpen(page)) {
+    throw new Error('The address window is still open. Save was not pressed, so the address is not on the order.');
+  }
+  const chooseVisible = await page
+    .locator('button')
+    .filter({ hasText: /choose shipping address/i })
+    .first()
+    .isVisible()
+    .catch(() => false);
+  if (chooseVisible) {
+    throw new Error('Choose shipping address is still on the cart, so the address was not saved onto the order.');
+  }
   const text = await shippingBlockText(page);
   if (!appliedAddressMatches(text, address)) {
     throw new Error(
@@ -869,14 +933,29 @@ async function assertAddressOnCart(page: Page, address: ShippingAddressInput): P
   }
 }
 
+async function addressModalOpen(page: Page): Promise<boolean> {
+  return page.locator('.modal.show input[name="receiverName"]').isVisible().catch(() => false);
+}
+
+async function saveAndSelectAddress(page: Page, address: ShippingAddressInput): Promise<void> {
+  if ((await addressModalOpen(page)) || !(await savedAddressIsListed(page, address))) {
+    if (!(await addressModalOpen(page))) await openNewCartAddressModal(page);
+    await fillAddressModal(page, address);
+  }
+  await selectCartShippingAddress(page, address);
+}
+
 async function selectCartShippingAddress(page: Page, address: ShippingAddressInput): Promise<void> {
   const openModal = page.locator('.modal.show, #modal.show');
   if (await openModal.isVisible().catch(() => false)) {
     throw new Error('The address window is still open, so the address was not saved onto the order.');
   }
 
-  const body = await shippingBlockText(page);
-  if (appliedAddressMatches(body, address)) return;
+  // On the address list, the saved card's text is not the address on the order. Select puts it there.
+  if (!onAddressChooser(page.url())) {
+    const body = await shippingBlockText(page);
+    if (appliedAddressMatches(body, address)) return;
+  }
 
   const index = await exactAddressIndex(page, address);
   if (index < 0) {
@@ -886,12 +965,12 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
   }
 
   // Select lives in its own form inside the address card. That click is what puts it on the order.
-  const selectBtn = page
-    .locator('.address-container')
-    .nth(index)
-    .locator('button')
-    .filter({ hasText: /^select$/i });
-  await selectBtn.click();
+  const card = page.locator('.address-container').nth(index);
+  const selectBtn = card
+    .locator('button, input[type="submit"]')
+    .filter({ hasText: /^\s*select\s*$/i })
+    .or(card.locator('input[type="submit"][value="Select" i]'));
+  await selectBtn.first().click();
   await page.waitForLoadState('domcontentloaded', { timeout: 10_000 });
   await page.waitForTimeout(500);
 }

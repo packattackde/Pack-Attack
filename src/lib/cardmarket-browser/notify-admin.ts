@@ -1,6 +1,5 @@
 import { cardmarketShoppingCartUrl } from './links';
 import { sendCustomEmail } from '../email';
-import { prisma } from '../prisma';
 
 export type CardmarketCartReadyPayload = {
   pullforgeOrderIds: string[];
@@ -26,6 +25,9 @@ function adminOrdersUrl(): string {
   return `${process.env.NEXTAUTH_URL || 'https://pack-attack.de'}/admin/orders`;
 }
 
+/** Buying mail goes here. It does not go to every admin account. */
+const BUYING_NOTIFY_EMAIL = 'PFCards@proton.me';
+
 async function resolveNotifyEmails(): Promise<string[]> {
   const fromEnv = process.env.FULFILLMENT_NOTIFY_EMAIL ?? process.env.CARDMARKET_ADMIN_EMAIL;
   if (fromEnv?.trim()) {
@@ -34,11 +36,7 @@ async function resolveNotifyEmails(): Promise<string[]> {
       .map((e) => e.trim())
       .filter(Boolean);
   }
-  const admins = await prisma.user.findMany({
-    where: { role: 'ADMIN' },
-    select: { email: true },
-  });
-  return admins.map((a) => a.email).filter((e): e is string => Boolean(e));
+  return [BUYING_NOTIFY_EMAIL];
 }
 
 async function sendToAdmins(subject: string, bodyHtml: string): Promise<NotifyResult> {

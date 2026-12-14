@@ -335,9 +335,10 @@ async function runJob(job: Job): Promise<void> {
 }
 
 /**
- * The cart and the address are already done. Look once, and only to see if a person emptied it.
- * Cards are never added here, and the address is never opened again.
- * An emptied cart is not filled a second time.
+ * The card is already in the cart. Look once.
+ * If the cart is empty, release the hold and do not add the card again.
+ * If the address is not on the order yet, save it. Do not open it again after that.
+ * Do not add another order here.
  */
 async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
   if (!blocker.game) return;
@@ -346,12 +347,22 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
   const fulfillment = new CardmarketBrowserFulfillment(config);
   try {
     const cart = await fulfillment.getCartSummary(blocker.game);
-    if (cart.itemCount === 0) {
+    const pageUrl = await fulfillment.currentUrl({ readOnly: true });
+    const onAddressList = /\/ShoppingCart\/Addresses/i.test(pageUrl);
+    if (cart.itemCount === 0 && !onAddressList) {
       const released = await post<{ released: boolean }>('release-empty', { orderId: blocker.orderId });
       if (released.released) {
         log(
           `Order ${blocker.orderId} was added once and the cart is empty now. It was not added again.`
         );
+      }
+      return;
+    }
+    if (blocker.shipping && !/checkout|payment|paypal/i.test(pageUrl)) {
+      const state = await fulfillment.cartAddressState(blocker.shipping);
+      if (state === 'other') {
+        await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
+        log(`Saved the shipping address for order ${blocker.orderId}.`);
       }
     }
     reconciledBlockerId = blocker.orderId;
@@ -365,7 +376,7 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
 
 async function tick(): Promise<void> {
   if (cartBlockedBy) {
-    // Cart and address are already done. One read: did a person empty the cart? No clicks.
+    // One look: empty cart releases the hold. An unsaved address is saved. Nothing is paid.
     const seen = await inspectSession('readonly');
     if (seen.state === 'idle' || session?.state !== 'idle') session = seen;
     const res = await heartbeat(false);
