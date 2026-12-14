@@ -256,6 +256,7 @@ async function reportResult(body: Record<string, unknown>): Promise<void> {
 async function runJob(job: Job): Promise<void> {
   const items = job.shipment.items.length;
   log(`Order ${job.orderId}: filling the cart (${items} item${items === 1 ? '' : 's'}).`);
+  const startedAt = Date.now();
   const fulfillment = new CardmarketBrowserFulfillment(config);
   currentJob = { job, fulfillment };
   let timer: NodeJS.Timeout | undefined;
@@ -280,8 +281,9 @@ async function runJob(job: Job): Promise<void> {
     ]);
     requeueCounts.delete(job.orderId);
     await reportResult({ ...ref, success: true, result });
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
     log(
-      `Order ${job.orderId}: cart ready (${result.cart.itemCount} item(s), ${result.cart.totalLabel ?? 'total unknown'})` +
+      `Order ${job.orderId}: cart ready in ${seconds}s (${result.cart.itemCount} item(s), ${result.cart.totalLabel ?? 'total unknown'})` +
         (result.warnings.length ? ` — ${result.warnings.length} warning(s)` : '')
     );
   } catch (error) {

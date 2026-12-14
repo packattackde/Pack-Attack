@@ -237,7 +237,7 @@ export async function preparePullforgeOrderInCardmarket(
       await fulfillment.setCartShippingAddress(shipTo.mkmAddress, game);
     }
 
-    const cart = await fulfillment.getCartSummary(game);
+    const cart = await fulfillment.summarizeCart(game);
     if (cart.itemCount >= 0 && cart.itemCount < order.items.length) {
       throw new Error(
         `Cardmarket cart has ${cart.itemCount} item(s) but the order has ${order.items.length}.`

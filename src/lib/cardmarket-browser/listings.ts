@@ -173,6 +173,9 @@ export async function scrapeEligibleListings(
       await gotoCardmarket(page, next);
     }
 
+    if (site === 1) {
+      await page.locator('.article-row').first().waitFor({ state: 'attached', timeout: 8_000 }).catch(() => undefined);
+    }
     const rows = await scrapeProductListings(page);
     collected.push(...rows);
     for (const row of rows) {
@@ -180,11 +183,13 @@ export async function scrapeEligibleListings(
         floor = row.priceEur;
       }
     }
-    const pageMin = rows.reduce(
-      (min, row) => (row.priceEur != null && row.priceEur < min ? row.priceEur : min),
-      Number.POSITIVE_INFINITY
+    // Offers are cheapest first. A later page cannot undercut this page, so once an eligible
+    // offer is in hand and this page already reaches past the shipping margin, stop.
+    const pageMax = rows.reduce(
+      (max, row) => (row.priceEur != null && row.priceEur > max ? row.priceEur : max),
+      0
     );
-    if (Number.isFinite(floor) && pageMin > floor + extraEur + 0.001) break;
+    if (Number.isFinite(floor) && (extraEur <= 0 || pageMax > floor + extraEur + 0.001)) break;
     const href = await page
       .locator('a[aria-label="Next page"]')
       .first()

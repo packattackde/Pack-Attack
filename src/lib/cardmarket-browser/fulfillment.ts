@@ -168,7 +168,7 @@ export class CardmarketBrowserFulfillment {
     if (await isCardmarketLoggedIn(page)) {
       const userBlock = page.locator('h6').filter({ hasText: /\(.+\)/ }).first();
       const username =
-        (await userBlock.textContent({ timeout: 3000 }).catch(() => null))?.split('(')[0]?.trim() ||
+        (await userBlock.textContent({ timeout: 400 }).catch(() => null))?.split('(')[0]?.trim() ||
         null;
       return { state: 'ok', username };
     }
@@ -401,10 +401,19 @@ export class CardmarketBrowserFulfillment {
       .catch(() => undefined);
     let summary = await readCartSummary(page, url);
     if (summary.itemCount === 0) {
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(400);
       summary = await readCartSummary(page, url);
     }
     return summary;
+  }
+
+  /** Read the cart that is already open. Loads it only when the tab is somewhere else. */
+  async summarizeCart(game = 'Magic'): Promise<CartSummary> {
+    const page = await this.session.getPage();
+    if (page.url().includes(`/${game}/ShoppingCart`)) {
+      return readCartSummary(page, page.url());
+    }
+    return this.getCartSummary(game);
   }
 
   /**
@@ -482,12 +491,15 @@ export class CardmarketBrowserFulfillment {
 
   async setCartShippingAddress(address: ShippingAddressInput, game = 'Magic'): Promise<void> {
     const page = await this.session.getPage();
-    await gotoCardmarket(page, cardmarketShoppingCartUrl({ game }));
+    const cartUrl = cardmarketShoppingCartUrl({ game });
+    if (!page.url().includes(`/${game}/ShoppingCart`)) {
+      await gotoCardmarket(page, cartUrl);
+    }
     await dismissCookieBanner(page);
 
     // The empty-cart line can flash before the articles render. Wait for the address
     // control, and only then decide the cart is empty.
-    const chooseButtons = page.getByRole('button', { name: 'Choose Shipping Address' });
+    const chooseButtons = page.locator('button').filter({ hasText: /choose shipping address/i });
     const addressControl = await chooseButtons
       .first()
       .waitFor({ state: 'visible', timeout: 12_000 })
@@ -501,9 +513,12 @@ export class CardmarketBrowserFulfillment {
       throw new Error('No shipping address control on Cardmarket cart — check login session.');
     }
 
+    const already = (await page.locator('body').innerText().catch(() => '')) ?? '';
+    if (appliedAddressMatches(already, address)) return;
+
     const count = await chooseButtons.count();
     for (let i = 0; i < count; i++) {
-      const choose = page.getByRole('button', { name: 'Choose Shipping Address' }).nth(i);
+      const choose = chooseButtons.nth(i);
       await choose.click();
       await page.waitForLoadState('domcontentloaded', { timeout: 10_000 });
       if (!(await savedAddressIsListed(page, address))) {
@@ -511,7 +526,6 @@ export class CardmarketBrowserFulfillment {
         await fillAddressModal(page, address);
       }
       await selectCartShippingAddress(page, address);
-      await page.waitForTimeout(600);
     }
     await assertAddressOnCart(page, address);
     await enforceSingleTab(page);
@@ -675,10 +689,14 @@ function productLabel(candidate: ProductCandidate): string {
 }
 
 async function dismissCookieBanner(page: Page): Promise<void> {
-  const accept = page.getByRole('button', { name: /accept|agree|allow all/i });
-  if (await accept.isVisible().catch(() => false)) {
-    await accept.click().catch(() => undefined);
-  }
+  await page
+    .evaluate(() => {
+      const button = [...document.querySelectorAll('button')].find((el) =>
+        /accept|agree|allow all/i.test(el.textContent ?? '')
+      );
+      if (button instanceof HTMLButtonElement) button.click();
+    })
+    .catch(() => undefined);
 }
 
 async function openNewCartAddressModal(page: Page): Promise<void> {

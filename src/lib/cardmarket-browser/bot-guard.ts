@@ -57,7 +57,7 @@ let lastNavigationAt = 0;
 
 function minNavigationIntervalMs(): number {
   const raw = Number(process.env.CARDMARKET_MIN_NAV_INTERVAL_MS);
-  return Number.isFinite(raw) && raw >= 0 ? raw : 400;
+  return Number.isFinite(raw) && raw >= 0 ? raw : 0;
 }
 
 /**
