@@ -732,39 +732,66 @@ async function fillAddressModal(page: Page, address: ShippingAddressInput): Prom
   }
 }
 
-function addressContainer(page: Page, address: ShippingAddressInput) {
-  const zip = address.zip.trim();
-  const street = address.street.trim().slice(0, 24);
-  const boxes = page.locator('.address-container');
-  const byZip = boxes.filter({ hasText: zip });
-  if (street) {
-    const byStreet = byZip.filter({ hasText: street });
-    return byStreet.or(byZip);
-  }
-  return byZip;
+function normAddress(value: string): string {
+  return value.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** The whole saved card, not a shared postcode. "Gordon" must not match "gordon klaus". */
+function containerMatchesOrder(text: string, address: ShippingAddressInput): boolean {
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const first = normAddress(lines[0] ?? '');
+  const blob = normAddress(text);
+  return (
+    first === normAddress(address.name) &&
+    blob.includes(normAddress(address.street)) &&
+    blob.includes(normAddress(address.zip)) &&
+    blob.includes(normAddress(address.city))
+  );
+}
+
+async function exactAddressIndex(page: Page, address: ShippingAddressInput): Promise<number> {
+  const texts = await page.locator('.address-container').allInnerTexts();
+  return texts.findIndex((text) => containerMatchesOrder(text, address));
 }
 
 async function savedAddressIsListed(page: Page, address: ShippingAddressInput): Promise<boolean> {
-  return addressContainer(page, address).first().isVisible().catch(() => false);
+  return (await exactAddressIndex(page, address)) >= 0;
 }
 
 /** The address currently attached to the order, not one that is only stored in the address book. */
 function appliedShippingText(text: string): string {
-  const lower = text.toLowerCase();
+  const flat = text.replace(/[ \t]+/g, ' ');
+  const lower = flat.toLowerCase();
   const start = lower.lastIndexOf('shipping address');
   if (start < 0) return '';
-  const rest = lower.slice(start, start + 500);
-  const end = rest.indexOf('cart overview');
+  const rest = flat.slice(start, start + 600);
+  const end = rest.toLowerCase().indexOf('cart overview');
   return end > 0 ? rest.slice(0, end) : rest;
 }
 
+function appliedAddressMatches(text: string, address: ShippingAddressInput): boolean {
+  const lines = appliedShippingText(text)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && normAddress(line) !== 'shipping address');
+  const name = normAddress(lines[0] ?? '');
+  const blob = normAddress(lines.join(' '));
+  return (
+    name === normAddress(address.name) &&
+    blob.includes(normAddress(address.street)) &&
+    blob.includes(normAddress(address.zip)) &&
+    blob.includes(normAddress(address.city))
+  );
+}
+
 async function assertAddressOnCart(page: Page, address: ShippingAddressInput): Promise<void> {
-  const text = ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ');
-  const applied = appliedShippingText(text);
-  const zip = address.zip.trim().toLowerCase();
-  if (!applied.includes(zip)) {
+  const text = (await page.locator('body').innerText().catch(() => '')) ?? '';
+  if (!appliedAddressMatches(text, address)) {
     throw new Error(
-      `The address was not saved onto the order (the cart's shipping address does not show ${address.zip.trim()}).`
+      `The cart shipping address is not the order address (${address.name}, ${address.street}, ${address.zip} ${address.city}).`
     );
   }
 }
@@ -775,27 +802,21 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
     throw new Error('The address window is still open, so the address was not saved onto the order.');
   }
 
-  const applied = appliedShippingText(
-    ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ')
-  );
-  if (applied.includes(address.zip.trim().toLowerCase())) {
-    return;
+  const body = (await page.locator('body').innerText().catch(() => '')) ?? '';
+  if (appliedAddressMatches(body, address)) return;
+
+  const index = await exactAddressIndex(page, address);
+  if (index < 0) {
+    throw new Error(
+      `No saved address matches this order exactly (${address.name}, ${address.street}, ${address.zip} ${address.city}).`
+    );
   }
 
-  // Each saved address is a .address-container. Its Select button is a tiny form of its own,
-  // so the button and the address text are not in the same form. Select is what puts it on the order.
-  const row = addressContainer(page, address).first();
-  const selectBtn = row.getByRole('button', { name: /^select$/i });
-  if (await selectBtn.isVisible().catch(() => false)) {
-    await selectBtn.click();
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(500);
-    return;
-  }
-
-  throw new Error(
-    `Could not select shipping address for "${address.name}, ${address.zip}". Pick the correct row on Cardmarket cart manually.`
-  );
+  // Select lives in its own form inside the address card. That click is what puts it on the order.
+  const selectBtn = page.locator('.address-container').nth(index).getByRole('button', { name: /^select$/i });
+  await selectBtn.click();
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(500);
 }
 
 async function readCartSummary(page: Page, url: string): Promise<CartSummary> {
