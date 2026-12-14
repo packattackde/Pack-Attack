@@ -353,9 +353,29 @@ async function reconcileBlockedCart(blocker: CartBlocker): Promise<boolean> {
       }
       return false;
     }
-    if (cart.itemCount > 0 && !(await fulfillment.shippingAddressIsOnCart(blocker.shipping))) {
-      log(`Order ${blocker.orderId}: the cart address does not match the order. Setting it. Not adding cards.`);
-      await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
+    if (cart.itemCount > 0) {
+      let addressState = await fulfillment.cartAddressState(blocker.shipping);
+      if (addressState === 'missing') {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        addressState = await fulfillment.cartAddressState(blocker.shipping);
+      }
+      if (addressState === 'other') {
+        log(`Order ${blocker.orderId}: the cart address does not match the order. Setting it. Not adding cards.`);
+        try {
+          await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
+        } catch (error) {
+          const again = await fulfillment.getCartSummary(blocker.game);
+          if (again.itemCount === 0) {
+            const released = await post<{ released: boolean }>('release-empty', { orderId: blocker.orderId });
+            reconciledBlockerId = null;
+            if (released.released) {
+              log(`Order ${blocker.orderId} was holding the line with an empty cart. The next order can start.`);
+              return true;
+            }
+          }
+          log(`Could not set the address for order ${blocker.orderId}: ${errorMessage(error)}`);
+        }
+      }
     }
     reconciledBlockerId = blocker.orderId;
     return false;

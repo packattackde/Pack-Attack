@@ -407,11 +407,16 @@ export class CardmarketBrowserFulfillment {
     return summary;
   }
 
-  /** True when the cart page already shows this exact order address. Does not click anything. */
-  async shippingAddressIsOnCart(address: ShippingAddressInput): Promise<boolean> {
+  /**
+   * What the open cart page says about this order's address. Does not click.
+   * `missing` means the shipping block has not rendered — that is not a different address.
+   */
+  async cartAddressState(address: ShippingAddressInput): Promise<'match' | 'other' | 'missing'> {
     const page = await this.session.getPage();
     const text = (await page.locator('body').innerText().catch(() => '')) ?? '';
-    return appliedAddressMatches(text, address);
+    if (appliedAddressMatches(text, address)) return 'match';
+    if (!/shipping address/i.test(text)) return 'missing';
+    return 'other';
   }
 
   async emptyCart(game = 'Magic'): Promise<CartSummary> {
