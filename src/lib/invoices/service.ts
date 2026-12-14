@@ -173,29 +173,6 @@ export async function issueCoinPurchaseInvoice(transactionId: string) {
   });
 }
 
-export async function issueShippingEurInvoice(orderId: string) {
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    include: { user: { select: { id: true, email: true, name: true } } },
-  });
-  if (!order || order.shippingMethod !== 'EUROS') return null;
-
-  const gross = Number(order.shippingCost);
-  if (gross <= 0) return null;
-
-  return createInvoice({
-    type: 'SHIPPING_EUR',
-    userId: order.userId,
-    customerEmail: order.shippingEmail,
-    customerName: order.shippingName,
-    grossAmount: gross,
-    lineDescription: `Versandkosten Kartenbestellung #${order.id.slice(-8).toUpperCase()}`,
-    paymentProvider: 'INTERNAL',
-    orderId: order.id,
-    issuedAt: order.createdAt,
-  });
-}
-
 export async function backfillInvoices(limit = 500) {
   const transactions = await prisma.transaction.findMany({
     where: { status: 'COMPLETED', invoice: null },
@@ -210,17 +187,5 @@ export async function backfillInvoices(limit = 500) {
     if (inv) created += 1;
   }
 
-  const orders = await prisma.order.findMany({
-    where: { shippingMethod: 'EUROS', invoice: null },
-    orderBy: { createdAt: 'asc' },
-    take: limit,
-    select: { id: true },
-  });
-
-  for (const o of orders) {
-    const inv = await issueShippingEurInvoice(o.id);
-    if (inv) created += 1;
-  }
-
-  return { created, scanned: transactions.length + orders.length };
+  return { created, scanned: transactions.length };
 }

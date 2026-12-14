@@ -4,8 +4,6 @@ import { prisma } from '@/lib/prisma';
 import { Decimal } from '@prisma/client/runtime/library';
 import { rateLimit } from '@/lib/rate-limit';
 import { sendShopOrderNotificationEmail, ShopOrderItem, ShopOrderShipping } from '@/lib/email';
-import { issueShippingEurInvoice } from '@/lib/invoices/service';
-
 const SHIPPING_COST_COINS = 5.00;
 
 export async function POST(request: NextRequest) {
@@ -246,12 +244,6 @@ export async function POST(request: NextRequest) {
     });
 
     const order = result.order;
-
-    if (order && shippingMethod === 'EUROS' && Number(order.shippingCost) > 0) {
-      void issueShippingEurInvoice(order.id).catch((err) =>
-        console.error('Shipping EUR invoice failed:', err)
-      );
-    }
 
     // Send notification emails to shop owners (fire-and-forget, don't block checkout)
     if (result.shopOrders.length > 0) {
