@@ -3,7 +3,9 @@
  *
  *   admin "Send to Cardmarket" → queued → worker claims → running → ready (cart filled, unpaid)
  *                                                               ↘ error (reason stored on the order)
- *   admin pays on Cardmarket, clicks "Mark paid" → paid (cart is free for the next order)
+ *   An admin send is the order to add, including when this order was already placed once.
+ *   After the cart and address are saved, that success is recorded and the worker leaves it there.
+ *   Mark paid on Pullforge → the order is done and does not hold the cart for the next order.
  *
  * There is one Cardmarket account and therefore one cart. The worker never empties it.
  * While an order is `ready` and unpaid, the worker does not start another one.
@@ -36,7 +38,8 @@ const WAITING_WHERE: Prisma.OrderWhereInput = {
   cardmarketPreparedAt: null,
   cardmarketPaidAt: null,
   cardmarketLastError: null,
-  // Already placed in the cart once. A person has to send it again; the worker will not.
+  // A saved result means the worker already placed this order once. Send to Cardmarket clears it,
+  // and that admin send is the order to add.
   cardmarketResult: { equals: Prisma.DbNull },
 };
 

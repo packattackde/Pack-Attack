@@ -38,6 +38,10 @@ export async function POST(
   }
 
   const paidAt = new Date();
-  await prisma.order.update({ where: { id }, data: { cardmarketPaidAt: paidAt } });
+  // Paid on Pullforge means this order is done. It must not keep holding the cart stack.
+  await prisma.order.update({
+    where: { id },
+    data: { cardmarketPaidAt: paidAt, cardmarketStartedAt: null },
+  });
   return NextResponse.json({ success: true, state: 'paid', cardmarketPaidAt: paidAt.toISOString() });
 }
