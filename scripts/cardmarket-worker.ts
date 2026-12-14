@@ -339,8 +339,12 @@ async function tick(): Promise<void> {
 
   const now = Date.now();
   const recheckDue = session?.state === 'idle' && now - lastActiveCheckAt > SESSION_RECHECK_MS;
-  session = await inspectSession(recheckDue ? 'active' : 'passive');
-  if (recheckDue) lastActiveCheckAt = now;
+  // A security check belongs to the person in that window. Read it only — do not attach in a way
+  // that closes tabs or loads another page over it.
+  const waitingOnPerson = session?.state === 'bot_check' || session?.state === 'needs_login';
+  const look = waitingOnPerson ? 'readonly' : recheckDue ? 'active' : 'passive';
+  session = await inspectSession(look);
+  if (recheckDue && look === 'active') lastActiveCheckAt = now;
 
   if (session.state === 'no_browser' && START_CHROME) {
     await ensureCdpChrome().catch((error) => log(errorMessage(error)));

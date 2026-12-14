@@ -149,7 +149,11 @@ export class CardmarketBrowserFulfillment {
     if (!page) return { state: 'needs_login', username: null };
     let botCheck = false;
     try {
-      if (options.navigate && !options.readOnly) {
+      // A page that is already on Cardmarket is read where it is. Loading the homepage on top of
+      // a cart that is already open is what trips the security check, and the cart is left behind.
+      const here = page.url();
+      const onCardmarket = /https?:\/\/([a-z0-9-]+\.)?cardmarket\.com\//i.test(here);
+      if (options.navigate && !options.readOnly && !onCardmarket) {
         await gotoCardmarket(page, this.config.gameBasePath);
         await dismissCookieBanner(page);
       } else {
