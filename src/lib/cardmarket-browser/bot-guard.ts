@@ -38,12 +38,7 @@ async function isBotCheckShown(page: Page): Promise<boolean> {
       .evaluate(() => (document.body?.innerText ?? '').slice(0, 2000))
       .catch(() => '')) ?? '';
   const haystack = `${title}\n${bodyText}`;
-  if (BOT_HINTS.some((re) => re.test(haystack))) {
-    return true;
-  }
-
-  const cfIframe = page.locator('iframe[src*="challenges.cloudflare"], iframe[src*="turnstile"]');
-  return cfIframe.first().isVisible().catch(() => false);
+  return BOT_HINTS.some((re) => re.test(haystack));
 }
 
 /** Fail fast instead of hanging on Cloudflare / bot walls. */
@@ -80,12 +75,12 @@ export async function gotoCardmarket(
 
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
 
-  const graceUntil = Date.now() + 12_000;
+  const graceUntil = Date.now() + 4_000;
   while (await isBotCheckShown(page)) {
     if (Date.now() >= graceUntil) {
       throw new CardmarketBotCheckError();
     }
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(400);
   }
   await enforceSingleTab(page);
 }

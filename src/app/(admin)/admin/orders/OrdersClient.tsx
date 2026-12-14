@@ -168,33 +168,28 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
 
   const handleCardmarketAction = async (order: Order, action: CardmarketAction) => {
     const state = cardmarketQueueState(order);
-    if (action === 'send' && state === 'ready') {
-      if (!window.confirm('Empty the Cardmarket cart and fill it again for this order?')) return;
+    if (action === 'send' && (state === 'ready' || state === 'paid' || state === 'running')) {
+      if (!window.confirm('Queue this order? The worker adds it. A cart that already has cards is not emptied.')) return;
     }
-    if (action === 'reset' && state === 'ready') {
-      if (
-        !window.confirm(
-          'Take this order out of the Cardmarket flow? The filled cart stays on Cardmarket until the next order runs — empty it yourself if you do not want to buy it.'
-        )
-      ) {
-        return;
-      }
+    if (action === 'reset' && state !== 'idle') {
+      if (!window.confirm('Set this order to idle? The Cardmarket cart is left as it is.')) return;
     }
-    if (action === 'paid') {
-      if (!window.confirm('Did you pay this cart on Cardmarket? The worker will start the next queued order and empty the cart for it.')) {
-        return;
-      }
+    if (action === 'paid' && state !== 'paid') {
+      if (!window.confirm('Mark this order paid on Pullforge? It leaves the stack. The Cardmarket cart is not changed.')) return;
+    }
+    if (action === 'ready' && state !== 'ready') {
+      if (!window.confirm('Mark this order ready? It holds the line until you mark it paid or set it idle. Nothing is added.')) return;
     }
 
     setCardmarketBusy(order.id);
     try {
       const base = `/api/admin/orders/${order.id}/cardmarket`;
-      const res =
-        action === 'send'
-          ? await fetch(base, { method: 'POST' })
-          : action === 'paid'
-            ? await fetch(`${base}/paid`, { method: 'POST' })
-            : await fetch(base, { method: 'DELETE' });
+      const to = action === 'send' ? 'queued' : action === 'reset' ? 'idle' : action;
+      const res = await fetch(base, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         addToast({
@@ -210,10 +205,12 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
           action === 'send'
             ? data.blockedBy
               ? 'Queued. It starts once the cart that is waiting for payment is marked paid.'
-              : 'Queued — the worker fills the cart in the next minutes. You get an email when it is ready.'
+              : 'Queued. The worker adds it to the cart.'
             : action === 'paid'
-              ? 'Marked as paid.'
-              : 'Cardmarket state reset.',
+              ? 'Marked paid. It no longer holds the line.'
+              : action === 'ready'
+                ? 'Marked ready. It holds the line until you mark it paid or set it idle.'
+                : 'Set to idle. The Cardmarket cart was left as it is.',
       });
       await Promise.all([refreshCardmarketOrder(order.id), loadWorker()]);
     } catch {

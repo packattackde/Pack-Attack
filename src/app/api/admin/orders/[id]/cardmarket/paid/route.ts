@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin/require-admin';
-import { cardmarketQueueState } from '@/lib/cardmarket-queue';
+import { setCardmarketAdminState } from '@/lib/cardmarket-queue';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,26 +22,25 @@ export async function POST(
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
   }
 
-  const state = cardmarketQueueState(order);
-  if (state === 'paid') {
+  if (order.cardmarketPaidAt) {
     return NextResponse.json({
       success: true,
-      state,
-      cardmarketPaidAt: order.cardmarketPaidAt?.toISOString() ?? null,
+      state: 'paid',
+      cardmarketPaidAt: order.cardmarketPaidAt.toISOString(),
     });
   }
-  if (state !== 'ready') {
-    return NextResponse.json(
-      { error: 'Only an order with a filled Cardmarket cart can be marked as paid.' },
-      { status: 400 }
-    );
-  }
 
-  const paidAt = new Date();
-  // Paid on Pullforge means this order is done. It must not keep holding the cart stack.
-  await prisma.order.update({
+  const moved = await setCardmarketAdminState(id, 'paid');
+  if (!moved.ok) {
+    return NextResponse.json({ error: moved.error }, { status: moved.status });
+  }
+  const paid = await prisma.order.findUnique({
     where: { id },
-    data: { cardmarketPaidAt: paidAt, cardmarketStartedAt: null },
+    select: { cardmarketPaidAt: true },
   });
-  return NextResponse.json({ success: true, state: 'paid', cardmarketPaidAt: paidAt.toISOString() });
+  return NextResponse.json({
+    success: true,
+    state: 'paid',
+    cardmarketPaidAt: paid?.cardmarketPaidAt?.toISOString() ?? null,
+  });
 }

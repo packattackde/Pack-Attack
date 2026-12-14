@@ -96,6 +96,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ applied: false });
     }
 
+    const savedLines = result.lines as Array<{ itemId?: string | null; productUrl?: string | null }>;
+    await Promise.all(
+      savedLines
+        .filter((line) => line.itemId && line.productUrl)
+        .map((line) =>
+          prisma.orderItem.updateMany({
+            where: { id: line.itemId!, orderId },
+            data: { cardmarketProductUrl: line.productUrl! },
+          })
+        )
+    );
+
     const lines = (result.lines as Array<Record<string, string | number | null>>).map((l) =>
       [
         l.cardName,

@@ -3,10 +3,8 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
-  CheckCircle,
   ExternalLink,
   Loader2,
-  RefreshCw,
   RotateCcw,
   Save,
   ShoppingCart,
@@ -51,7 +49,7 @@ export type CardmarketWorker = {
   hasFulfillmentKey: boolean;
 };
 
-export type CardmarketAction = 'send' | 'paid' | 'reset';
+export type CardmarketAction = 'send' | 'ready' | 'paid' | 'reset';
 
 const shortId = (id: string) => `#${id.slice(-8).toUpperCase()}`;
 
@@ -189,6 +187,40 @@ const btn =
 const btnPrimary = `${btn} bg-sky-600 hover:bg-sky-500 text-white`;
 const btnGhost = `${btn} bg-[#100d22] border border-[rgba(255,255,255,0.12)] text-[#c4c4e0] hover:bg-white/5`;
 
+const STATE_MOVES: { action: CardmarketAction; label: string; state: ReturnType<typeof cardmarketQueueState> }[] = [
+  { action: 'send', label: 'Queue', state: 'queued' },
+  { action: 'ready', label: 'Ready', state: 'ready' },
+  { action: 'paid', label: 'Paid', state: 'paid' },
+  { action: 'reset', label: 'Idle', state: 'idle' },
+];
+
+/** Every state is reachable from every other state. The current one is shown and cannot be clicked. */
+function MoveState({
+  state,
+  busy,
+  onAction,
+}: {
+  state: ReturnType<typeof cardmarketQueueState>;
+  busy: boolean;
+  onAction: (action: CardmarketAction) => void;
+}) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {STATE_MOVES.map((move) => (
+        <button
+          key={move.action}
+          type="button"
+          disabled={busy || move.state === state}
+          onClick={() => onAction(move.action)}
+          className={`${move.state === state ? btnPrimary : btnGhost} !px-2 !py-1 !text-xs`}
+        >
+          {move.label}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 /** Buttons / badge on the order row, depending on where the order is in the Cardmarket flow. */
 export function CardmarketRowActions({
   order,
@@ -211,97 +243,48 @@ export function CardmarketRowActions({
     ) : null;
   }
 
-  if (state === 'paid') {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300">
-        <CheckCircle className="w-3.5 h-3.5" />
-        Paid on Cardmarket
-      </span>
-    );
-  }
-  if (!open) return null;
+  if (!open && state === 'idle') return null;
 
-  switch (state) {
-    case 'idle':
-      return (
-        <button
-          type="button"
-          disabled={busy || order.items.length === 0}
-          onClick={() => onAction('send')}
-          className={btnPrimary}
-        >
-          <ShoppingCart className="w-4 h-4" />
-          Send to Cardmarket
-        </button>
-      );
-    case 'queued':
-      return (
-        <>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-200">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            {worker?.blockedBy && worker.blockedBy.orderId !== order.id
-              ? `Queued — waiting until order ${shortId(worker.blockedBy.orderId)} is paid`
-              : worker && !worker.online
-                ? 'Queued — worker offline'
-                : worker && worker.state !== 'idle' && worker.state !== 'working'
-                  ? 'Queued — worker needs you (see above)'
-                  : 'Queued'}
-          </span>
-          <button type="button" disabled={busy} onClick={() => onAction('reset')} className={btnGhost}>
-            <RotateCcw className="w-4 h-4" />
-            Cancel
-          </button>
-        </>
-      );
-    case 'running':
-      return (
+  const queuedNote =
+    state === 'queued'
+      ? worker?.blockedBy && worker.blockedBy.orderId !== order.id
+        ? `Waiting until order ${shortId(worker.blockedBy.orderId)} is paid`
+        : worker && !worker.online
+          ? 'Worker offline'
+          : worker && worker.state !== 'idle' && worker.state !== 'working'
+            ? 'Worker needs you'
+            : 'Queued'
+      : null;
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      {state === 'running' && (
         <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-200">
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          Filling cart… (a few minutes)
+          Filling cart…
         </span>
-      );
-    case 'ready':
-      return (
-        <>
-          <a href={cartUrl} target="_blank" rel="noopener noreferrer" className={btnPrimary}>
-            <ExternalLink className="w-4 h-4" />
-            Check cart &amp; pay
-          </a>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onAction('paid')}
-            className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}
-          >
-            <CheckCircle className="w-4 h-4" />
-            Mark paid
-          </button>
-          <button type="button" disabled={busy} onClick={() => onAction('send')} className={btnGhost}>
-            <RefreshCw className="w-4 h-4" />
-            Fill again
-          </button>
-        </>
-      );
-    case 'error':
-      return (
-        <>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-red-500/15 text-red-300">
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Cardmarket failed — details below
-          </span>
-          <button type="button" disabled={busy} onClick={() => onAction('send')} className={btnPrimary}>
-            <RefreshCw className="w-4 h-4" />
-            Retry
-          </button>
-          <button type="button" disabled={busy} onClick={() => onAction('reset')} className={btnGhost}>
-            <RotateCcw className="w-4 h-4" />
-            Reset
-          </button>
-        </>
-      );
-    default:
-      return null;
-  }
+      )}
+      {state === 'error' && (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-red-500/15 text-red-300">
+          <AlertTriangle className="w-3.5 h-3.5" />
+          Failed
+        </span>
+      )}
+      {queuedNote && (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-200">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          {queuedNote}
+        </span>
+      )}
+      {state === 'ready' && (
+        <a href={cartUrl} target="_blank" rel="noopener noreferrer" className={btnPrimary}>
+          <ExternalLink className="w-4 h-4" />
+          Check cart &amp; pay
+        </a>
+      )}
+      <MoveState state={state} busy={busy || (state === 'idle' && order.items.length === 0)} onAction={onAction} />
+    </span>
+  );
 }
 
 /** Expanded order: what went wrong / what is in the cart, and the per-card printing + product link. */

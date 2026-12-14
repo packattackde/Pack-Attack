@@ -213,3 +213,101 @@ export async function getCardmarketWorkerSnapshot(now = new Date()) {
 }
 
 export type CardmarketWorkerSnapshot = Awaited<ReturnType<typeof getCardmarketWorkerSnapshot>>;
+
+export type CardmarketAdminTarget = 'idle' | 'queued' | 'ready' | 'paid';
+
+/**
+ * Admin moves an order between Cardmarket states. Works from any current state, including paid
+ * and while the worker is filling. The Cardmarket cart is not emptied and nothing is paid.
+ * A queued order is what the worker adds. Paid does not hold the line.
+ */
+export async function setCardmarketAdminState(
+  orderId: string,
+  to: CardmarketAdminTarget
+): Promise<{ ok: true; state: CardmarketAdminTarget } | { ok: false; status: number; error: string }> {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      status: true,
+      assignedShopId: true,
+      fulfillmentChannel: true,
+      cardmarketQueuedAt: true,
+      cardmarketPreparedAt: true,
+      items: { select: { id: true } },
+    },
+  });
+  if (!order) return { ok: false, status: 404, error: 'Order not found' };
+
+  if (to === 'queued') {
+    if (order.assignedShopId) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Order is assigned to a shop. Unassign it before sending it to Cardmarket.',
+      };
+    }
+    if (order.items.length === 0) {
+      return { ok: false, status: 400, error: 'Order has no items' };
+    }
+    await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        fulfillmentChannel: 'CARDMARKET',
+        cardmarketQueuedAt: new Date(),
+        cardmarketStartedAt: null,
+        cardmarketPreparedAt: null,
+        cardmarketPaidAt: null,
+        cardmarketLastError: null,
+        cardmarketResult: Prisma.DbNull,
+      },
+    });
+    return { ok: true, state: 'queued' };
+  }
+
+  if (to === 'idle') {
+    const wasCardmarketProcessing =
+      order.status === 'PROCESSING' && order.fulfillmentChannel === 'CARDMARKET';
+    await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        ...(wasCardmarketProcessing ? { status: 'PENDING' as const } : {}),
+        ...(order.fulfillmentChannel === 'CARDMARKET' ? { fulfillmentChannel: null } : {}),
+        cardmarketQueuedAt: null,
+        cardmarketStartedAt: null,
+        cardmarketPreparedAt: null,
+        cardmarketPaidAt: null,
+        cardmarketLastError: null,
+        cardmarketResult: Prisma.DbNull,
+      },
+    });
+    return { ok: true, state: 'idle' };
+  }
+
+  if (to === 'ready') {
+    await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        ...(order.status === 'PENDING' ? { status: 'PROCESSING' as const } : {}),
+        fulfillmentChannel: 'CARDMARKET',
+        cardmarketQueuedAt: order.cardmarketQueuedAt ?? new Date(),
+        cardmarketPreparedAt: order.cardmarketPreparedAt ?? new Date(),
+        cardmarketStartedAt: null,
+        cardmarketPaidAt: null,
+        cardmarketLastError: null,
+      },
+    });
+    return { ok: true, state: 'ready' };
+  }
+
+  await prisma.order.update({
+    where: { id: orderId },
+    data: {
+      cardmarketPaidAt: new Date(),
+      cardmarketStartedAt: null,
+      cardmarketLastError: null,
+      ...(order.fulfillmentChannel == null ? { fulfillmentChannel: 'CARDMARKET' as const } : {}),
+    },
+  });
+  return { ok: true, state: 'paid' };
+}

@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright';
 import type { CardmarketBrowserConfig } from './config';
 import {
   acquireSingleCardmarketTab,
@@ -7,6 +7,23 @@ import {
 } from './single-tab';
 import { applyStorageStateFile } from './apply-storage-state';
 import { syncCardmarketSessionFromServer } from './fetch-server-session';
+
+const lightPages = new WeakSet<Page>();
+
+/** Card images and fonts are most of a Cardmarket page. The cart only needs the text. */
+async function lightenPage(page: Page): Promise<void> {
+  if (lightPages.has(page)) return;
+  lightPages.add(page);
+  const handler = (route: Route) => {
+    const type = route.request().resourceType();
+    if (type === 'image' || type === 'media' || type === 'font') {
+      void route.abort();
+      return;
+    }
+    void route.continue();
+  };
+  await page.route('**/*', handler);
+}
 
 /** Chrome is not running / not reachable over remote debugging. */
 export class CardmarketBrowserUnavailableError extends Error {
@@ -101,11 +118,13 @@ export class CardmarketBrowserSession {
 
     if (this.activePage && !this.activePage.isClosed()) {
       await closeAllTabsExcept(context, this.activePage);
+      await lightenPage(this.activePage);
       return this.activePage;
     }
 
     this.activePage = await acquireSingleCardmarketTab(context);
     await closeAllTabsExcept(context, this.activePage);
+    await lightenPage(this.activePage);
     return this.activePage;
   }
 
