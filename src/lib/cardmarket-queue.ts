@@ -42,8 +42,34 @@ export async function findCardmarketCartBlocker(excludeOrderId?: string) {
   return prisma.order.findFirst({
     where: excludeOrderId ? { ...CART_BLOCKER_WHERE, id: { not: excludeOrderId } } : CART_BLOCKER_WHERE,
     orderBy: { cardmarketPreparedAt: 'asc' },
-    select: { id: true, shippingName: true, cardmarketPreparedAt: true },
+    select: {
+      id: true,
+      shippingName: true,
+      shippingAddress: true,
+      shippingCity: true,
+      shippingZip: true,
+      shippingCountry: true,
+      cardmarketPreparedAt: true,
+      items: { select: { cardName: true, sourceGame: true, cardmarketProductUrl: true } },
+    },
   });
+}
+
+/**
+ * The order was marked as filling the cart, but that cart is empty. Drop the hold so the next
+ * order can start. Nothing is removed from a cart, because there was nothing in it.
+ */
+export async function releaseEmptyCartHold(orderId: string): Promise<boolean> {
+  const res = await prisma.order.updateMany({
+    where: { ...CART_BLOCKER_WHERE, id: orderId },
+    data: {
+      cardmarketPreparedAt: null,
+      cardmarketStartedAt: null,
+      cardmarketLastError:
+        'This order was holding the line, but its Cardmarket cart was empty. It was taken off the queue. Send it again if it still needs to be bought.',
+    },
+  });
+  return res.count === 1;
 }
 
 export async function countQueuedCardmarketOrders(): Promise<number> {

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyFulfillmentScriptKey } from '@/lib/fulfillment-script-auth';
+import { assertSingleCardmarketGameForLines } from '@/lib/cardmarket-browser/cardmarket-game';
 import {
   claimNextCardmarketJob,
   countQueuedCardmarketOrders,
@@ -85,9 +86,30 @@ export async function POST(request: Request) {
     );
   }
 
+  let game = 'Magic';
+  if (blocker) {
+    try {
+      game = assertSingleCardmarketGameForLines(blocker.items);
+    } catch {
+      game = 'Magic';
+    }
+  }
+
   return NextResponse.json({
     job,
     queued,
-    blockedBy: blocker ? { orderId: blocker.id } : null,
+    blockedBy: blocker
+      ? {
+          orderId: blocker.id,
+          game,
+          shipping: {
+            name: blocker.shippingName,
+            street: blocker.shippingAddress,
+            city: blocker.shippingCity,
+            zip: blocker.shippingZip,
+            country: blocker.shippingCountry,
+          },
+        }
+      : null,
   });
 }

@@ -46,7 +46,6 @@ const SESSION_RECHECK_MS = intEnv('CARDMARKET_WORKER_SESSION_RECHECK_MS', 30 * 6
 const JOB_TIMEOUT_MS = intEnv('CARDMARKET_WORKER_JOB_TIMEOUT_MS', 8 * 60_000);
 /** While waiting for a person: open Cardmarket in an empty browser at most this often. */
 const BLANK_NAVIGATE_MS = 2 * 60_000;
-const FRESH_CHECK_MS = 2 * 60_000;
 /** On a PC the worker opens the agent Chrome itself; on the server systemd owns Chrome. */
 const START_CHROME =
   process.platform === 'win32' && process.env.CARDMARKET_WORKER_START_CHROME !== 'false';
@@ -57,7 +56,12 @@ type WorkerState = 'idle' | 'needs_login' | 'bot_check' | 'no_browser';
 type Session = { state: WorkerState; username: string | null; message: string | null };
 
 type Job = { orderId: string; claimedAt: string; shipment: PullforgeOrderShipment };
-type PollResponse = { job: Job | null; queued: number; blockedBy: { orderId: string } | null };
+type CartBlocker = {
+  orderId: string;
+  game?: string;
+  shipping?: { name: string; street: string; city: string; zip: string; country: string };
+};
+type PollResponse = { job: Job | null; queued: number; blockedBy: CartBlocker | null };
 
 // The worker's Chrome keeps its own profile; never overwrite its cookies from a saved file.
 const config = { ...loadCardmarketBrowserConfigFromEnv(), applyStoredSession: false };
@@ -66,6 +70,8 @@ let session: Session | null = null;
 let lastActiveCheckAt = 0;
 let lastBlankNavigateAt = 0;
 let cartBlockedBy: string | null = null;
+/** A full cart we already checked. Don't reload it every few seconds while someone may be paying. */
+let reconciledBlockerId: string | null = null;
 /** One automatic sign-in attempt per logged-out episode (repeated failures can lock an account). */
 let autoLoginTried = false;
 const requeueCounts = new Map<string, number>();
@@ -326,15 +332,54 @@ async function runJob(job: Job): Promise<void> {
   }
 }
 
+/**
+ * A "ready" order holds every later order. Check that cart once: if it is empty, drop the hold
+ * so the next order starts now. If the cards are there but the address is wrong, fix only the
+ * address. Never remove cards, never pay.
+ */
+async function reconcileBlockedCart(blocker: CartBlocker): Promise<boolean> {
+  if (!blocker.game || !blocker.shipping) return false;
+  if (reconciledBlockerId === blocker.orderId) return false;
+
+  const fulfillment = new CardmarketBrowserFulfillment(config);
+  try {
+    const cart = await fulfillment.getCartSummary(blocker.game);
+    if (cart.itemCount === 0) {
+      const released = await post<{ released: boolean }>('release-empty', { orderId: blocker.orderId });
+      reconciledBlockerId = null;
+      if (released.released) {
+        log(`Order ${blocker.orderId} was holding the line with an empty cart. The next order can start.`);
+        return true;
+      }
+      return false;
+    }
+    if (cart.itemCount > 0 && !(await fulfillment.shippingAddressIsOnCart(blocker.shipping))) {
+      log(`Order ${blocker.orderId}: the cart address does not match the order. Setting it. Not adding cards.`);
+      await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
+    }
+    reconciledBlockerId = blocker.orderId;
+    return false;
+  } catch (error) {
+    log(`Could not check the cart for order ${blocker.orderId}: ${errorMessage(error)}`);
+    reconciledBlockerId = blocker.orderId;
+    return false;
+  } finally {
+    await fulfillment.close().catch(() => undefined);
+  }
+}
+
 async function tick(): Promise<void> {
   if (cartBlockedBy) {
-    // A filled cart is waiting to be paid — someone may be checking out in this browser. Hands off:
-    // only read the open page (no navigation, no sign-in). A reading that looks worse than "fine"
-    // is not trusted while a person is clicking through checkout pages.
+    // A filled cart is waiting to be paid — someone may be checking out in this browser. Hands off
+    // until we have looked once at whether that hold is real.
     const seen = await inspectSession('readonly');
     if (seen.state === 'idle' || session?.state !== 'idle') session = seen;
     const res = await heartbeat(false);
-    if (res.blockedBy) return;
+    if (res.blockedBy) {
+      const released = session?.state === 'idle' ? await reconcileBlockedCart(res.blockedBy) : false;
+      if (!released) return;
+      cartBlockedBy = null;
+    }
   }
 
   const now = Date.now();
@@ -361,16 +406,6 @@ async function tick(): Promise<void> {
   if (session.state === 'idle') autoLoginTried = false;
 
   if (session.state !== 'idle' || status.queued === 0 || status.blockedBy) return;
-
-  // Something is waiting: make sure the login is really still valid before taking the job.
-  if (Date.now() - lastActiveCheckAt > FRESH_CHECK_MS) {
-    session = await inspectSession('active');
-    lastActiveCheckAt = Date.now();
-    if (session.state !== 'idle') {
-      await heartbeat(false);
-      return;
-    }
-  }
 
   const claimed = await heartbeat(true);
   if (claimed.job) {

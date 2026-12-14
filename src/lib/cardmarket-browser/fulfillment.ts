@@ -387,6 +387,13 @@ export class CardmarketBrowserFulfillment {
     return readCartSummary(page, url);
   }
 
+  /** True when the cart page already shows this exact order address. Does not click anything. */
+  async shippingAddressIsOnCart(address: ShippingAddressInput): Promise<boolean> {
+    const page = await this.session.getPage();
+    const text = (await page.locator('body').innerText().catch(() => '')) ?? '';
+    return appliedAddressMatches(text, address);
+  }
+
   async emptyCart(game = 'Magic'): Promise<CartSummary> {
     const page = await this.session.getPage();
     const cartUrl = cardmarketShoppingCartUrl({ game });
@@ -820,15 +827,16 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
 }
 
 async function readCartSummary(page: Page, url: string): Promise<CartSummary> {
-  const empty = page.getByText('Your shopping cart is empty', { exact: false });
-  if (await empty.isVisible().catch(() => false)) {
-    return { itemCount: 0, totalLabel: null, url };
-  }
+  const body = ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/[ \t]+/g, ' ');
   const overview = page.locator('h3').filter({ hasText: /Cart overview/i }).first();
-  const totalLabel = (await overview.textContent())?.replace(/\s+/g, ' ').trim() ?? null;
-  const singlesHeading = page.locator('h3').filter({ hasText: /Singles \(\d+\)/i }).first();
-  const singlesText = (await singlesHeading.textContent()) ?? '';
-  const match = singlesText.match(/\((\d+)\)/);
-  const itemCount = match ? Number.parseInt(match[1]!, 10) : 1;
+  const totalLabel = ((await overview.textContent().catch(() => null)) ?? '').replace(/\s+/g, ' ').trim() || null;
+  if (/your shopping cart is empty/i.test(body)) {
+    return { itemCount: 0, totalLabel, url };
+  }
+  const articles = body.match(/Amount of articles\s+(\d+)/i);
+  const singles = body.match(/Singles\s*\((\d+)\)/i);
+  const parsed = articles?.[1] ?? singles?.[1];
+  // Unknown is -1. Never assume 1 — that marked empty carts as ready and held the next order.
+  const itemCount = parsed != null ? Number.parseInt(parsed, 10) : -1;
   return { itemCount, totalLabel, url };
 }
