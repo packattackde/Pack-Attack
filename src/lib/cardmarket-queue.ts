@@ -8,7 +8,7 @@
  * There is one Cardmarket account and therefore one cart. The worker never empties it.
  * While an order is `ready` and unpaid, the worker does not start another one.
  */
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { cardmarketShoppingCartUrl } from '@/lib/cardmarket-browser/links';
 import { assertSingleCardmarketGameForLines } from '@/lib/cardmarket-browser/cardmarket-game';
@@ -36,6 +36,8 @@ const WAITING_WHERE: Prisma.OrderWhereInput = {
   cardmarketPreparedAt: null,
   cardmarketPaidAt: null,
   cardmarketLastError: null,
+  // Already placed in the cart once. A person has to send it again; the worker will not.
+  cardmarketResult: { equals: Prisma.DbNull },
 };
 
 export async function findCardmarketCartBlocker(excludeOrderId?: string) {
