@@ -453,25 +453,35 @@ export class CardmarketBrowserFulfillment {
     await gotoCardmarket(page, cardmarketShoppingCartUrl({ game }));
     await dismissCookieBanner(page);
 
-    const empty = page.getByText('Your shopping cart is empty', { exact: false });
-    if (await empty.isVisible().catch(() => false)) {
-      throw new Error('Cardmarket cart is empty — no listing matched seller rules or card was not found.');
-    }
-
+    // The empty-cart line can flash before the articles render. Wait for the address
+    // control, and only then decide the cart is empty.
     const chooseButtons = page.getByRole('button', { name: 'Choose Shipping Address' });
-    const count = await chooseButtons.count();
-    if (count === 0) {
+    const addressControl = await chooseButtons
+      .first()
+      .waitFor({ state: 'visible', timeout: 12_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!addressControl) {
+      const empty = page.getByText('Your shopping cart is empty', { exact: false });
+      if (await empty.isVisible().catch(() => false)) {
+        throw new Error('Cardmarket cart is empty — no listing matched seller rules or card was not found.');
+      }
       throw new Error('No shipping address control on Cardmarket cart — check login session.');
     }
+
+    const count = await chooseButtons.count();
     for (let i = 0; i < count; i++) {
       const choose = page.getByRole('button', { name: 'Choose Shipping Address' }).nth(i);
       await choose.click();
       await page.waitForLoadState('domcontentloaded');
-      await openNewCartAddressModal(page);
-      await fillAddressModal(page, address);
+      if (!(await savedAddressIsListed(page, address))) {
+        await openNewCartAddressModal(page);
+        await fillAddressModal(page, address);
+      }
       await selectCartShippingAddress(page, address);
       await page.waitForTimeout(600);
     }
+    await assertAddressOnCart(page, address);
     await enforceSingleTab(page);
   }
 
@@ -674,14 +684,70 @@ async function fillAddressModal(page: Page, address: ShippingAddressInput): Prom
   }
   await countrySelect.selectOption({ label: countryLabel });
 
-  const save = modal.getByRole('button', { name: /save|add|confirm|apply/i }).first();
-  if (await save.isVisible().catch(() => false)) {
-    await save.click();
-  } else {
-    await modal.locator('button[type="submit"]').first().click();
+  // Only the Save control. A broader match can hit Add and leave the form unsaved,
+  // so the address never gets onto the order. force: the dialog fields overlap the button.
+  const save = modal
+    .locator('button, input[type="submit"]')
+    .filter({ hasText: /^\s*save\s*$/i })
+    .or(modal.locator('input[type="submit"][value="Save" i]'))
+    .or(modal.locator('[name="save"]'));
+  const saveButton = save.first();
+  if ((await saveButton.count()) === 0) {
+    throw new Error('The address form has no Save button, so it was not added to the order.');
   }
-  await page.waitForTimeout(800);
-  await modal.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+  await saveButton.click({ force: true });
+  const closedQuick = await modal
+    .waitFor({ state: 'hidden', timeout: 2_500 })
+    .then(() => true)
+    .catch(() => false);
+  if (!closedQuick) {
+    const form = modal.locator('form').first();
+    if ((await form.count()) > 0) {
+      await form
+        .evaluate((node) => {
+          const el = node as HTMLFormElement;
+          if (typeof el.requestSubmit === 'function') el.requestSubmit();
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  const closed =
+    closedQuick ||
+    (await modal
+      .waitFor({ state: 'hidden', timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false));
+  if (!closed) {
+    const problems = (
+      await modal.locator('.invalid-feedback, .alert-danger, .error').allTextContents()
+    )
+      .map((t) => t.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    throw new Error(
+      problems.length > 0
+        ? `Address was not saved: ${problems.join(' ')}`
+        : 'Address was not saved. The Save button left the address window open, so it is not on the order.'
+    );
+  }
+}
+
+async function savedAddressIsListed(page: Page, address: ShippingAddressInput): Promise<boolean> {
+  const zip = address.zip.trim();
+  const name = address.name.trim();
+  const row = page.locator('tr, li, label, .card, .list-group-item').filter({ hasText: name }).filter({ hasText: zip });
+  return row.first().isVisible().catch(() => false);
+}
+
+async function assertAddressOnCart(page: Page, address: ShippingAddressInput): Promise<void> {
+  const text = ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ');
+  const name = address.name.trim();
+  const zip = address.zip.trim();
+  if (!text.includes(name) || !text.includes(zip)) {
+    throw new Error(
+      `The address was not saved onto the order (cart does not show ${name}, ${zip}).`
+    );
+  }
 }
 
 async function selectCartShippingAddress(page: Page, address: ShippingAddressInput): Promise<void> {
@@ -701,10 +767,20 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
     row = candidates.first();
   }
 
+  const openModal = page.locator('.modal.show, #modal.show');
+  if (await openModal.isVisible().catch(() => false)) {
+    throw new Error('The address window is still open, so the address was not saved onto the order.');
+  }
+
   const selectBtn = row.getByRole('button', { name: /^select$/i });
   if (await selectBtn.isVisible().catch(() => false)) {
-    await selectBtn.click();
+    await selectBtn.click({ force: true });
     await page.waitForTimeout(600);
+    return;
+  }
+
+  const pageText = ((await page.locator('body').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ');
+  if (pageText.includes(name) && pageText.includes(zip)) {
     return;
   }
 
