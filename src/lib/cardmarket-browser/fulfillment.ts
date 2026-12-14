@@ -505,7 +505,7 @@ export class CardmarketBrowserFulfillment {
     for (let i = 0; i < count; i++) {
       const choose = page.getByRole('button', { name: 'Choose Shipping Address' }).nth(i);
       await choose.click();
-      await page.waitForLoadState('domcontentloaded');
+      await page.waitForLoadState('domcontentloaded', { timeout: 10_000 });
       if (!(await savedAddressIsListed(page, address))) {
         await openNewCartAddressModal(page);
         await fillAddressModal(page, address);
@@ -809,10 +809,12 @@ function appliedAddressMatches(text: string, address: ShippingAddressInput): boo
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line && normAddress(line) !== 'shipping address');
-  const name = normAddress(lines[0] ?? '');
   const blob = normAddress(lines.join(' '));
+  // The name is its own line. It is not always the first line (a Change button can sit above it).
+  // A line equal to the order name does not match a longer name such as "gordon klaus".
+  const name = normAddress(address.name);
   return (
-    name === normAddress(address.name) &&
+    lines.some((line) => normAddress(line) === name) &&
     blob.includes(normAddress(address.street)) &&
     blob.includes(normAddress(address.zip)) &&
     blob.includes(normAddress(address.city))
@@ -847,7 +849,7 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
   // Select lives in its own form inside the address card. That click is what puts it on the order.
   const selectBtn = page.locator('.address-container').nth(index).getByRole('button', { name: /^select$/i });
   await selectBtn.click();
-  await page.waitForLoadState('domcontentloaded');
+  await page.waitForLoadState('domcontentloaded', { timeout: 10_000 });
   await page.waitForTimeout(500);
 }
 
