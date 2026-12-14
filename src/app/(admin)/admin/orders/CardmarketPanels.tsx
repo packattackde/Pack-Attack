@@ -16,6 +16,9 @@ import {
 } from '@/lib/cardmarket-queue-state';
 
 export const CARDMARKET_CART_URL = 'https://www.cardmarket.com/en/Magic/ShoppingCart';
+/** The Cardmarket Chrome on the server (display :99). The browser asks for the Ubuntu 99 login. */
+export const CARDMARKET_VIEW_URL =
+  'https://pack-attack.de/cardmarket-view/vnc.html?autoconnect=1&resize=scale&path=cardmarket-view/websockify';
 
 export type CardmarketOrderItem = {
   id: string;
@@ -141,8 +144,8 @@ export function CardmarketWorkerCard({
           {head.detail && <p className="mt-1 text-sm text-[#c4c4e0]">{head.detail}</p>}
           {needsPerson && (
             <p className="mt-2 text-sm text-amber-200">
-              On your PC run <code className="text-amber-100">npm run cardmarket:remote-view</code>, then
-              sign in / pass the check in the window that opens. The worker continues by itself.
+              Open Ubuntu 99, sign in with that login, then sign in / pass the check in the Cardmarket
+              window. The worker continues by itself.
             </p>
           )}
           {worker?.blockedBy && (
@@ -168,6 +171,15 @@ export function CardmarketWorkerCard({
           >
             <ExternalLink className="w-4 h-4" />
             Open MKM cart
+          </a>
+          <a
+            href={CARDMARKET_VIEW_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1e1e55] border border-sky-500/30 text-sky-200 text-sm font-medium hover:bg-white/5"
+          >
+            <ExternalLink className="w-4 h-4" />
+            Ubuntu 99
           </a>
           <button
             type="button"
