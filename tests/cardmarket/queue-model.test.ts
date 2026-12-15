@@ -45,7 +45,7 @@ describe('cardmarket queue state', () => {
 });
 
 describe('when a report may hold the cart', () => {
-  it('holds when the cart has items', () => {
+  it('holds when the cart has items, including after a fill that stopped early', () => {
     assert.equal(shouldMarkCartReady(1, false), true);
     assert.equal(shouldMarkCartReady(2, true), true);
   });

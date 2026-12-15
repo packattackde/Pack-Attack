@@ -36,6 +36,7 @@ import {
 } from '../src/lib/cardmarket-browser/prepare-pullforge-order';
 import { ensureCdpChrome } from './cardmarket-ensure-cdp';
 import { assertSingleCardmarketGameForLines } from '../src/lib/cardmarket-browser/cardmarket-game';
+import { shouldMarkCartReady } from '../src/lib/cardmarket-queue-state';
 
 const BASE = (process.env.PULLFORGE_URL?.trim() || 'https://pack-attack.de').replace(/\/$/, '');
 const KEY = process.env.FULFILLMENT_SCRIPT_KEY?.trim().replace(/\r/g, '') ?? '';
@@ -77,6 +78,8 @@ const CART_WATCH_MS = 20_000;
 let lastCartWatchAt = 0;
 /** The cart still has someone else's cards, so a claim was put back. */
 let cartOccupied = false;
+/** Address save is tried once per hold. Retrying it every look is what froze the line. */
+const addressSaveTried = new Set<string>();
 /** One automatic sign-in attempt per logged-out episode (repeated failures can lock an account). */
 let autoLoginTried = false;
 const requeueCounts = new Map<string, number>();
@@ -327,8 +330,11 @@ async function runJob(job: Job): Promise<void> {
           ? `Filling the cart took longer than ${Math.round(JOB_TIMEOUT_MS / 60_000)} minutes and was stopped. ` +
             'Any cards already in the cart were left there. The cart is not emptied.'
           : errorMessage(error);
-      await reportResult({ ...ref, success: false, error: message });
-      log(`Order ${job.orderId}: failed — ${message}`);
+      const held = await holdCartIfItHasItems(fulfillment, job, message);
+      if (!held) {
+        await reportResult({ ...ref, success: false, error: message });
+        log(`Order ${job.orderId}: failed — ${message}`);
+      }
     }
   } finally {
     clearInterval(alive);
@@ -336,6 +342,54 @@ async function runJob(job: Job): Promise<void> {
     await fulfillment.abort();
     currentJob = null;
     lastActiveCheckAt = Date.now();
+  }
+}
+
+/**
+ * A failed fill that already put cards in the cart has to own that cart.
+ * Otherwise the next order waits forever on cards no order is watching.
+ */
+async function holdCartIfItHasItems(
+  fulfillment: CardmarketBrowserFulfillment,
+  job: Job,
+  reason: string
+): Promise<boolean> {
+  try {
+    const cart = await fulfillment.getCartSummary(gameForJob(job));
+    if (!shouldMarkCartReady(cart.itemCount, false)) return false;
+    await reportResult({
+      orderId: job.orderId,
+      claimedAt: job.claimedAt,
+      success: true,
+      result: {
+        cartUrl: cart.url,
+        game: gameForJob(job),
+        shipTo: 'manual',
+        warnings: [
+          `${reason} Cards already in the cart were left there. This order holds the queue until the cart is empty.`,
+        ],
+        lines: [],
+        cart: { itemCount: cart.itemCount, totalLabel: cart.totalLabel },
+      },
+    });
+    log(`Order ${job.orderId}: holds the queue (${cart.itemCount} item(s) still in the cart).`);
+    return true;
+  } catch (error) {
+    if (error instanceof CardmarketBotCheckError) {
+      session = { state: 'bot_check', username: null, message: SESSION_MESSAGES.bot_check };
+      await reportResult({
+        orderId: job.orderId,
+        claimedAt: job.claimedAt,
+        success: false,
+        requeue: true,
+      });
+      log(`Order ${job.orderId}: paused (bot_check); stays in the queue.`);
+      return true;
+    }
+    log(
+      `Could not read the cart after the failure, so order ${job.orderId} was not left holding the queue. ${errorMessage(error)}`
+    );
+    return false;
   }
 }
 
@@ -372,14 +426,23 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
           `Order ${blocker.orderId} was added once and the cart is empty now. It was not added again.`
         );
       }
+      addressSaveTried.delete(blocker.orderId);
       cartOccupied = false;
       return;
     }
-    if (cart.itemCount > 0 && blocker.shipping) {
-      const state = await fulfillment.cartAddressState(blocker.shipping);
-      if (state === 'other') {
-        await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
-        log(`Saved the shipping address for order ${blocker.orderId}.`);
+    if (cart.itemCount > 0 && blocker.shipping && !addressSaveTried.has(blocker.orderId)) {
+      addressSaveTried.add(blocker.orderId);
+      try {
+        const state = await fulfillment.cartAddressState(blocker.shipping);
+        if (state === 'other') {
+          await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
+          log(`Saved the shipping address for order ${blocker.orderId}.`);
+        }
+      } catch (error) {
+        if (error instanceof CardmarketBotCheckError) throw error;
+        log(
+          `Address was not saved for order ${blocker.orderId}. It will not be tried again. ${errorMessage(error)}`
+        );
       }
     }
   } catch (error) {
@@ -514,8 +577,24 @@ async function main(): Promise<void> {
 
   let lastLogged = '';
   while (!stopping) {
+    let timer: NodeJS.Timeout | undefined;
     try {
-      await tick();
+      const hung = new Promise<'hung'>((resolve) => {
+        timer = setTimeout(() => resolve('hung'), JOB_TIMEOUT_MS + 90_000);
+      });
+      const outcome = await Promise.race([tick().then(() => 'ok' as const), hung]);
+      if (outcome === 'hung') {
+        log('A queue step did not finish. Restarting so the line cannot stay stuck.');
+        if (currentJob) {
+          await post('result', {
+            orderId: currentJob.job.orderId,
+            claimedAt: currentJob.job.claimedAt,
+            success: false,
+            requeue: true,
+          }).catch((error) => log(`Could not put the order back: ${errorMessage(error)}`));
+        }
+        process.exit(1);
+      }
       const summary = cartBlockedBy
         ? `waiting: cart of order ${cartBlockedBy} is not paid yet`
         : `${session?.state ?? 'starting'}${session?.message ? ` — ${session.message}` : ''}`;
@@ -525,6 +604,8 @@ async function main(): Promise<void> {
       }
     } catch (error) {
       log(`Tick failed: ${errorMessage(error)}`);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
 
     if (EXIT_ON_NEW_BUILD && startBuildId && readBuildId() !== startBuildId && readBuildId()) {

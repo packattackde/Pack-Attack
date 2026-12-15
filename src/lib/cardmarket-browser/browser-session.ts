@@ -129,11 +129,15 @@ export class CardmarketBrowserSession {
 
   /** Disconnect Playwright from Chrome; does not quit the user’s browser. */
   async close(): Promise<void> {
-    if (this.browser) {
-      await this.browser.close();
-      this.browser = null;
-      this.activePage = null;
-      this.tabGuardInstalled = false;
-    }
+    const browser = this.browser;
+    this.browser = null;
+    this.activePage = null;
+    this.tabGuardInstalled = false;
+    if (!browser) return;
+    // A Chrome that does not answer must not freeze the queue worker on this disconnect.
+    await Promise.race([
+      browser.close().catch(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, 5_000)),
+    ]);
   }
 }

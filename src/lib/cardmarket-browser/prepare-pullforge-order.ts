@@ -254,12 +254,15 @@ export async function preparePullforgeOrderInCardmarket(
       cart,
     };
   } catch (error) {
-    // Cards are already in the cart: do not empty it. The human checks and pays.
-    // A later address click must not throw that work away.
-    if (lines.length > 0 && lines.length === order.items.length && !(error instanceof CardmarketBotCheckError)) {
+    // Cards are already in the cart: do not empty it, and do not drop the hold.
+    // A partial fill used to report a plain error, so the cart had cards and no order owned
+    // them. Every later order then waited forever.
+    if (lines.length > 0 && !(error instanceof CardmarketBotCheckError)) {
       const detail = error instanceof Error ? error.message : String(error);
       warnings.push(
-        `Cards are in the cart. The address step did not finish (${detail}). Check the address, then pay.`
+        lines.length === order.items.length
+          ? `Cards are in the cart. The address step did not finish (${detail}). Check the address, then pay.`
+          : `Stopped before every card was added (${detail}). Cards already in the cart were left there. This order holds the queue until the cart is empty.`
       );
       const cart = await fulfillment.getCartSummary(game).catch(() => ({
         itemCount: lines.length,
