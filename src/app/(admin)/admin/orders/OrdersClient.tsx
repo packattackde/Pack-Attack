@@ -776,7 +776,11 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
                                   src={item.cardImage}
                                   alt={item.cardName}
                                   fill
+                                  sizes="80px"
                                   className="object-cover"
+                                  // Scryfall rejects the image optimizer's default User-Agent, so the
+                                  // browser has to load the card picture itself.
+                                  unoptimized
                                 />
                               ) : (
                                 <div className="w-full h-full bg-[#12123a] flex items-center justify-center">
