@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { DEFAULT_CARD_BACK_SRC } from '@/lib/card-back';
+import { ForgeLightning, type ForgeBolt } from '@/components/ForgeLightning';
 import type { LandingBox, LandingCard, LandingPull, LandingStats } from '@/components/LandingPage';
 
 function rarityTone(rarity: string): string {
@@ -9,48 +10,44 @@ function rarityTone(rarity: string): string {
   return 'text-[#23e6ff]';
 }
 
-const BOLTS = [
-  { d: 'M70 30 L150 120 L110 145 L210 250 L160 280 L250 400', color: '#ff4ad4', delay: '0s' },
-  { d: 'M930 20 L840 130 L890 160 L780 270 L830 300 L740 420', color: '#23e6ff', delay: '0.7s' },
-  { d: 'M180 560 L250 450 L210 410 L320 300', color: '#7af3ff', delay: '1.5s' },
-  { d: 'M820 580 L740 460 L790 420 L680 300', color: '#ff2ea6', delay: '2.1s' },
-  { d: 'M400 40 L450 130 L410 160 L520 270 L470 300', color: '#ff7ad8', delay: '1.1s' },
-  { d: 'M620 600 L670 490 L630 450 L730 340', color: '#23e6ff', delay: '2.6s' },
-  { d: 'M20 280 L110 230 L70 190 L160 110', color: '#ff2ea6', delay: '0.4s' },
-  { d: 'M980 320 L890 260 L930 210 L840 120', color: '#7af3ff', delay: '1.8s' },
+const HERO_BOLTS: ForgeBolt[] = [
+  {
+    d: 'M40 20 L120 110 L80 140 L180 250 L140 285 L230 410 L190 450 L280 580',
+    color: '#ff4ad4',
+    delay: '0.3s',
+    branches: ['M180 250 L250 210 L230 150', 'M230 410 L310 380 L290 310'],
+  },
+  {
+    d: 'M960 16 L870 120 L920 155 L800 270 L850 310 L750 450',
+    color: '#23e6ff',
+    delay: '1.8s',
+    branches: ['M800 270 L720 240 L740 170'],
+  },
+  {
+    d: 'M70 610 L160 490 L120 450 L220 330 L180 290 L270 170',
+    color: '#7af3ff',
+    delay: '3.1s',
+    branches: ['M220 330 L300 350 L340 290'],
+  },
+  {
+    d: 'M930 620 L840 500 L890 455 L780 330 L830 285 L740 160',
+    color: '#ff2ea6',
+    delay: '4.4s',
+    branches: ['M780 330 L700 360 L660 300'],
+  },
+  {
+    d: 'M430 8 L480 100 L440 135 L540 250 L500 290 L590 410',
+    color: '#ff7ad8',
+    delay: '2.4s',
+    branches: ['M540 250 L620 220 L600 150'],
+  },
+  {
+    d: 'M560 630 L610 520 L570 475 L670 350 L630 305 L730 180',
+    color: '#23e6ff',
+    delay: '5.5s',
+    branches: ['M670 350 L750 380 L790 320'],
+  },
 ];
-
-function Lightning({ className }: { className?: string }) {
-  return (
-    <svg className={`pointer-events-none ${className ?? ''}`} viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">
-      {BOLTS.map((bolt) => (
-        <g key={bolt.d}>
-          <path d={bolt.d} fill="none" stroke={bolt.color} strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" opacity="0.35" style={{ filter: `drop-shadow(0 0 8px ${bolt.color})` }} />
-          <path
-            d={bolt.d}
-            fill="none"
-            stroke={bolt.color}
-            strokeWidth="2.2"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            className="forge-bolt"
-            style={{ animationDelay: bolt.delay, filter: `drop-shadow(0 0 6px ${bolt.color})` }}
-          />
-          <path
-            d={bolt.d}
-            fill="none"
-            stroke="#fff"
-            strokeWidth="1.1"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            className="forge-crawl"
-            style={{ animationDelay: bolt.delay }}
-          />
-        </g>
-      ))}
-    </svg>
-  );
-}
 
 function Gem({ className }: { className?: string }) {
   return <i className={`pointer-events-none absolute z-10 h-3 w-3 rotate-45 ${className}`} />;
@@ -157,7 +154,7 @@ export function LandingPageCardBack({
         <div className="relative mx-auto w-full max-w-6xl">
           <img src="/assets/landing/forge-frame.jpg" alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />
           <div className="pointer-events-none absolute inset-[10%] bg-[radial-gradient(ellipse_at_center,rgba(5,4,12,0.72)_0%,rgba(5,4,12,0.28)_62%,transparent_80%)]" />
-          <Lightning className="absolute inset-[8%]" />
+          <ForgeLightning bolts={HERO_BOLTS} viewBox="0 0 1000 640" glowId="forge-glow-hero" className="pointer-events-none absolute inset-[8%] h-[84%] w-[84%]" />
           <div className="relative z-10 px-8 py-16 text-center sm:px-24 sm:py-20">
             <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-[14px] bg-gradient-to-br from-[#ff5cc0] via-[#ff2ea6] to-[#a3176b] font-jp text-3xl font-black text-white shadow-[0_0_28px_rgba(255,46,166,0.85)]">
               引
