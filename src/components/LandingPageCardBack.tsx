@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { DEFAULT_CARD_BACK_SRC } from '@/lib/card-back';
 import { ForgeLightning, makeBolt } from '@/components/ForgeLightning';
 import type { LandingBox, LandingCard, LandingPull, LandingStats } from '@/components/LandingPage';
 
@@ -113,7 +112,6 @@ const MODES = [
 
 export function LandingPageCardBack({
   pulls,
-  heroCards,
   boxes,
   stats,
 }: {
@@ -122,9 +120,6 @@ export function LandingPageCardBack({
   boxes: LandingBox[];
   stats: LandingStats;
 }) {
-  const shownCards = heroCards.slice(0, 3);
-  const fan = shownCards.length > 0 ? shownCards : [null, null, null];
-
   return (
     <div className="bg-transparent text-[#eeecf7]">
       <style dangerouslySetInnerHTML={{ __html: '@keyframes cardBackTicker { to { transform: translateX(-50%); } }' }} />
@@ -175,21 +170,6 @@ export function LandingPageCardBack({
               >
                 Browse Boxes
               </Link>
-            </div>
-
-            <div className="mt-6 flex items-end justify-center gap-2 sm:mt-8 sm:gap-4">
-              {fan.map((card, i) => {
-                const tilt = i === 0 ? -8 : i === fan.length - 1 && fan.length > 1 ? 8 : 0;
-                return (
-                  <img
-                    key={card ? `${card.name}-${i}` : `back-${i}`}
-                    src={card?.image || DEFAULT_CARD_BACK_SRC}
-                    alt={card?.name || 'PullForge card back'}
-                    className="h-[92px] w-[64px] rounded-md border border-white/20 object-cover shadow-[0_10px_24px_rgba(0,0,0,0.6)] sm:h-[128px] sm:w-[90px]"
-                    style={{ transform: `rotate(${tilt}deg) translateY(${tilt ? 6 : 0}px)` }}
-                  />
-                );
-              })}
             </div>
           </div>
         </div>
