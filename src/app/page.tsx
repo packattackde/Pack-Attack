@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { recordHomePageView } from '@/lib/page-view';
 import { LandingPage, type LandingCard, type LandingPull, type LandingBox, type LandingStats } from '@/components/LandingPage';
+import { LandingPageCardBack } from '@/components/LandingPageCardBack';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,13 @@ const emptyStats: LandingStats = {
   liveBoxes: '0',
 };
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ design?: string }>;
+}) {
+  const { design } = await searchParams;
+  const classic = design === 'classic';
   recordHomePageView();
   try {
     const [recentPulls, heroPulls, catalogCards, pullCount, battleCount, collectorCount, boxCount, featuredBoxes] =
@@ -119,9 +126,11 @@ export default async function Home() {
       liveBoxes: formatCount(boxCount),
     };
 
-    return <LandingPage pulls={pulls} heroCards={heroCards} boxes={boxes} stats={stats} />;
+    const props = { pulls, heroCards, boxes, stats };
+    return classic ? <LandingPage {...props} showDesignSwitch /> : <LandingPageCardBack {...props} />;
   } catch (error) {
     console.error('[Landing] Failed to load live data:', error);
-    return <LandingPage pulls={[]} heroCards={[]} boxes={[]} stats={emptyStats} />;
+    const props = { pulls: [], heroCards: [], boxes: [], stats: emptyStats };
+    return classic ? <LandingPage {...props} showDesignSwitch /> : <LandingPageCardBack {...props} />;
   }
 }

@@ -218,11 +218,13 @@ export function LandingPage({
   heroCards,
   boxes,
   stats,
+  showDesignSwitch = false,
 }: {
   pulls: LandingPull[];
   heroCards: LandingCard[];
   boxes: LandingBox[];
   stats: LandingStats;
+  showDesignSwitch?: boolean;
 }) {
   return (
     <div className="-mt-[72px]"> {/* offset the global nav height */}
@@ -388,6 +390,13 @@ export function LandingPage({
           <div className="mt-5 text-sm text-[#9a94b8] tracking-wide">New collectors start with <b className="text-[#e8b34b]">1,000 coins</b>.</div>
         </div>
       </section>
+      {showDesignSwitch && (
+        <p className="pb-10 text-center text-xs tracking-wide text-[#6e6888]">
+          <Link href="/" className="underline decoration-[#23e6ff]/40 underline-offset-4 hover:text-[#23e6ff]">
+            Card-back design
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
