@@ -36,7 +36,7 @@ import {
 } from '../src/lib/cardmarket-browser/prepare-pullforge-order';
 import { ensureCdpChrome } from './cardmarket-ensure-cdp';
 import { assertSingleCardmarketGameForLines } from '../src/lib/cardmarket-browser/cardmarket-game';
-import { shouldMarkCartReady } from '../src/lib/cardmarket-queue-state';
+import { cartIsConfirmedEmpty, shouldMarkCartReady } from '../src/lib/cardmarket-queue-state';
 
 const BASE = (process.env.PULLFORGE_URL?.trim() || 'https://pack-attack.de').replace(/\/$/, '');
 const KEY = process.env.FULFILLMENT_SCRIPT_KEY?.trim().replace(/\r/g, '') ?? '';
@@ -417,9 +417,12 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
       lastCartWatchAt = Date.now();
       return;
     }
-    const cart = await fulfillment.getCartSummary(blocker.game);
-    lastCartWatchAt = Date.now();
+    let cart = await fulfillment.getCartSummary(blocker.game);
     if (cart.itemCount === 0) {
+      cart = await fulfillment.getCartSummary(blocker.game, { reload: true });
+    }
+    lastCartWatchAt = Date.now();
+    if (cartIsConfirmedEmpty(cart.itemCount, cart.totalLabel)) {
       const released = await post<{ released: boolean }>('release-empty', { orderId: blocker.orderId });
       if (released.released) {
         log(
@@ -496,7 +499,15 @@ async function tick(): Promise<void> {
 
   if (session.state !== 'idle' || status.queued === 0 || status.blockedBy) return;
   // The cart still had items on the last look. Wait before claiming again.
-  if (cartOccupied && Date.now() - lastCartWatchAt < CART_WATCH_MS) return;
+  if (cartOccupied && Date.now() - lastCartWatchAt < CART_WATCH_MS) {
+    if (session && !session.message) {
+      session = {
+        ...session,
+        message: 'The cart still has items. The next order waits until that cart is empty.',
+      };
+    }
+    return;
+  }
 
   const claimed = await heartbeat(true);
   if (!claimed.job) return;
@@ -508,17 +519,21 @@ async function tick(): Promise<void> {
     lastCartWatchAt = Date.now();
     if (cart.itemCount !== 0) {
       cartOccupied = true;
+      session = {
+        state: 'idle',
+        username: session?.username ?? null,
+        message:
+          cart.itemCount > 0
+            ? `The cart still has ${cart.itemCount} item(s). The next order waits until that cart is empty.`
+            : 'The cart could not be read. The next order waits until the cart can be seen and is empty.',
+      };
       await reportResult({
         orderId: claimed.job.orderId,
         claimedAt: claimed.job.claimedAt,
         success: false,
         requeue: true,
       });
-      log(
-        cart.itemCount > 0
-          ? `Cart already has items. Order ${claimed.job.orderId} stays queued until the cart is empty.`
-          : `Could not see the cart. Order ${claimed.job.orderId} stays queued.`
-      );
+      log(session.message);
       return;
     }
     cartOccupied = false;

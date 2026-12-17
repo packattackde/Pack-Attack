@@ -256,12 +256,13 @@ export class CardmarketBrowserFulfillment {
   async addPlannedListing(
     productUrl: string,
     chosen: ParsedListing,
-    language?: string | null
-  ): Promise<ParsedListing> {
+    language?: string | null,
+    copies = 1
+  ): Promise<ParsedListing & { copiesAdded: number }> {
     const page = await this.session.getPage();
     const rules = this.rulesFor(language);
     await this.openListingPage(page, productUrl, rules);
-    return addListingFromSeller(page, rules, chosen);
+    return addListingFromSeller(page, rules, chosen, copies);
   }
 
   /**
@@ -381,14 +382,19 @@ export class CardmarketBrowserFulfillment {
     return match;
   }
 
-  async getCartSummary(game = 'Magic'): Promise<CartSummary> {
+  async getCartSummary(game = 'Magic', options?: { reload?: boolean }): Promise<CartSummary> {
     const page = await this.session.getPage();
     const url = cardmarketShoppingCartUrl({ game });
     // The tab is often already the cart (the last job, or the empty check). Reloading it
     // was a full Cardmarket page load for a read.
     // The address list lives under /ShoppingCart/Addresses. Reading it as the cart
     // reports "unknown" and a ready order then holds the queue forever.
-    if (onAddressChooser(page.url()) || !page.url().includes(`/${game}/ShoppingCart`)) {
+    // A release of a hold reloads once: a half-drawn cart can say "empty" for a moment.
+    if (
+      options?.reload ||
+      onAddressChooser(page.url()) ||
+      !page.url().includes(`/${game}/ShoppingCart`)
+    ) {
       await gotoCardmarket(page, url);
     }
     await dismissCookieBanner(page);
@@ -969,9 +975,14 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
   // Select is the ChangeShippingAddress submit on that card. The address already chosen has
   // no Select button (only Edit and Delete) — do not click another card's Select.
   const card = page.locator('.address-container').nth(index);
-  const selectBtn = card.locator(
+  const formSelect = card.locator(
     'form[action*="ChangeShippingAddress"] button[type="submit"], form[action*="ChangeShippingAddress"] input[type="submit"]'
   );
+  const textSelect = card
+    .locator('button, input[type="submit"]')
+    .filter({ hasText: /^\s*select\s*$/i })
+    .or(card.locator('input[type="submit"][value="Select" i]'));
+  const selectBtn = (await formSelect.count()) > 0 ? formSelect : textSelect;
   if ((await selectBtn.count()) === 0) {
     if (onAddressChooser(page.url())) {
       await gotoCardmarket(page, page.url().replace(/\/Addresses(?:\?.*)?$/, ''));

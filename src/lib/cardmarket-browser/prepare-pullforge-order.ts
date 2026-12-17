@@ -68,6 +68,34 @@ export type PreparePullforgeOrderOptions = {
   interactiveLogin?: boolean;
 };
 
+/** Same printing: one search and one add, however many copies the order asks for. */
+export function printingKey(item: PullforgeOrderLine): string {
+  return [
+    item.cardName,
+    item.setName ?? '',
+    item.setCode ?? '',
+    item.collectorNumber ?? '',
+    item.language ?? '',
+    item.cardmarketProductUrl ?? '',
+    item.sourceGame ?? '',
+  ]
+    .join('\n')
+    .toLowerCase();
+}
+
+export function groupIdenticalPrintings<T extends PullforgeOrderLine>(
+  items: T[]
+): Array<{ item: T; copies: T[] }> {
+  const groups: Array<{ item: T; copies: T[] }> = [];
+  for (const item of items) {
+    const key = printingKey(item);
+    const found = groups.find((group) => printingKey(group.item) === key);
+    if (found) found.copies.push(item);
+    else groups.push({ item, copies: [item] });
+  }
+  return groups;
+}
+
 function lineLabel(item: PullforgeOrderLine): string {
   const set = [item.setName, item.collectorNumber ? `#${item.collectorNumber}` : null]
     .filter(Boolean)
@@ -108,15 +136,19 @@ export async function preparePullforgeOrderInCardmarket(
 
   const lines: PreparedCartLine[] = [];
   try {
-    const extraEur = CARDMARKET_SHIPPING_PER_SELLER_EUR * Math.max(0, order.items.length - 1);
+    const groups = groupIdenticalPrintings(order.items);
+    // Shipping is per seller, not per copy. Ten of one card is one seller, not ten searches.
+    const extraEur = CARDMARKET_SHIPPING_PER_SELLER_EUR * Math.max(0, groups.length - 1);
     const opened: Array<{
       item: (typeof order.items)[number];
+      copies: typeof order.items;
       productUrl: string;
       matchedBy: string;
       listings: ParsedListing[];
     }> = [];
 
-    for (const item of order.items) {
+    for (const group of groups) {
+      const item = group.item;
       try {
         const found = await fulfillment.listPrintingOffers(
           {
@@ -137,6 +169,7 @@ export async function preparePullforgeOrderInCardmarket(
         }
         opened.push({
           item,
+          copies: group.copies,
           productUrl: found.productUrl,
           matchedBy: found.matchedBy,
           listings: found.listings,
@@ -149,27 +182,8 @@ export async function preparePullforgeOrderInCardmarket(
       }
     }
 
-    // One card is still on the page that was just read. The click reads that row again
-    // before buying. Several cards are read a second time so the shipping plan uses current prices.
-    if (opened.length > 1) {
-      for (const row of opened) {
-        try {
-          const fresh = await fulfillment.reloadPrintingOffers(row.productUrl, extraEur, row.item.language);
-          if (fresh.length === 0) {
-            throw new Error(
-              'No buyable listing from a German seller with enough sales in Near Mint or better.'
-            );
-          }
-          row.listings = fresh;
-        } catch (error) {
-          if (error instanceof Error && !(error instanceof CardmarketBotCheckError)) {
-            error.message = `${lineLabel(row.item)}: ${error.message}`;
-          }
-          throw error;
-        }
-      }
-    }
-
+    // The offers were just read. The click checks the seller and the price again.
+    // Opening every product a second time is what pushed a multi-copy order past the time limit.
     const plan = confirmedOfferPlan(opened.map((row) => row.listings));
 
     for (let i = 0; i < opened.length; i++) {
@@ -177,7 +191,32 @@ export async function preparePullforgeOrderInCardmarket(
       const pick = plan[i]!;
       const item = row.item;
       try {
-        const added = await fulfillment.addPlannedListing(row.productUrl, pick, item.language);
+        const added = await fulfillment.addPlannedListing(
+          row.productUrl,
+          pick,
+          item.language,
+          row.copies.length
+        );
+        const got = Math.max(0, Math.min(added.copiesAdded, row.copies.length));
+        for (const copy of row.copies.slice(0, got)) {
+          lines.push({
+            itemId: copy.itemId,
+            cardName: copy.cardName,
+            productUrl: row.productUrl,
+            matchedBy: row.matchedBy,
+            seller: added.seller,
+            itemLocation: added.itemLocation,
+            salesCount: added.salesCount,
+            priceLabel: added.priceLabel,
+            condition: added.condition ?? null,
+            language: added.language ?? null,
+          });
+        }
+        if (got < row.copies.length) {
+          throw new Error(
+            `Only ${got} of ${row.copies.length} copies could be added from ${added.seller ?? 'the chosen seller'}.`
+          );
+        }
         const cheapest = row.listings.reduce(
           (min, listing) => Math.min(min, listing.priceEur ?? Number.POSITIVE_INFINITY),
           Number.POSITIVE_INFINITY
@@ -207,18 +246,6 @@ export async function preparePullforgeOrderInCardmarket(
             `${lineLabel(item)}: paying ${added.priceLabel} at ${added.seller} because shipping is ${CARDMARKET_SHIPPING_PER_SELLER_EUR} € per seller and this seller has another card from the order.`
           );
         }
-        lines.push({
-          itemId: item.itemId,
-          cardName: item.cardName,
-          productUrl: row.productUrl,
-          matchedBy: row.matchedBy,
-          seller: added.seller,
-          itemLocation: added.itemLocation,
-          salesCount: added.salesCount,
-          priceLabel: added.priceLabel,
-          condition: added.condition ?? null,
-          language: added.language ?? null,
-        });
       } catch (error) {
         if (error instanceof Error && !(error instanceof CardmarketBotCheckError)) {
           error.message = `${lineLabel(item)}: ${error.message}`;
@@ -240,13 +267,13 @@ export async function preparePullforgeOrderInCardmarket(
 
     // Open the cart and read it. A click on "add" is not proof the card is in there.
     const cart = await fulfillment.getCartSummary(game);
-    if (!cartShowsAddedCards(cart.itemCount, lines.length)) {
+    if (!cartShowsAddedCards(cart.itemCount, order.items.length)) {
       const shown =
         typeof cart.itemCount === 'number' && cart.itemCount >= 0
           ? `the cart shows ${cart.itemCount}`
           : 'the cart did not show an article count';
       throw new Error(
-        `The cart was checked after the add and does not contain the ${lines.length} card(s) (${shown}).`
+        `The cart was checked after the add and does not contain the ${order.items.length} card(s) (${shown}).`
       );
     }
 

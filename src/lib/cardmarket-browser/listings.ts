@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { gotoCardmarket } from './bot-guard';
 import {
   CARDMARKET_GERMANY_COUNTRY_INPUT,
@@ -208,8 +208,9 @@ export async function scrapeEligibleListings(
 export async function addListingFromSeller(
   page: Page,
   rules: SellerRules,
-  chosen: ParsedListing
-): Promise<ParsedListing> {
+  chosen: ParsedListing,
+  copies = 1
+): Promise<ParsedListing & { copiesAdded: number }> {
   const wantedSeller = sellerKey(chosen.seller);
   const ceiling = (chosen.priceEur ?? Number.POSITIVE_INFINITY) + 0.02;
   if (!wantedSeller || !Number.isFinite(ceiling)) {
@@ -258,10 +259,18 @@ export async function addListingFromSeller(
 
     const { enforceSingleTab } = await import('./single-tab');
     const before = await headerCartCount(page);
+    const copiesAdded = await fillRowCopies(row, copies);
     await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
     await waitForCartCountToRise(page, before);
     await enforceSingleTab(page);
-    return { ...match, priceEur: price, priceLabel: priceText || match.priceLabel };
+    const after = await headerCartCount(page);
+    const seen = before >= 0 && after > before ? Math.min(copiesAdded, after - before) : copiesAdded;
+    return {
+      ...match,
+      priceEur: price,
+      priceLabel: priceText || match.priceLabel,
+      copiesAdded: seen,
+    };
   }
 
   throw new Error(
@@ -282,6 +291,19 @@ export async function addCheapestListingMatchingRules(
   await waitForCartCountToRise(page, before);
   await enforceSingleTab(page);
   return pick;
+}
+
+/** Set the row amount when the order wants several copies. One click then adds them all. */
+async function fillRowCopies(row: Locator, copies: number): Promise<number> {
+  const wanted = Math.max(1, Math.floor(copies));
+  if (wanted === 1) return 1;
+  const input = row.locator('input[type="number"]').first();
+  if ((await input.count()) === 0) return 1;
+  const maxAttr = await input.getAttribute('max');
+  const max = maxAttr ? Number.parseInt(maxAttr, 10) : wanted;
+  const set = Math.max(1, Math.min(wanted, Number.isFinite(max) && max > 0 ? max : wanted));
+  await input.fill(String(set));
+  return set;
 }
 
 /** Number on the header cart link. -1 when the page does not show one. No nested functions. */

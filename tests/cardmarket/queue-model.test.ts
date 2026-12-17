@@ -2,10 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cardmarketQueueState,
+  cartIsConfirmedEmpty,
   cartShowsAddedCards,
   parseCartItemCount,
   shouldMarkCartReady,
 } from '../../src/lib/cardmarket-queue-state';
+import { groupIdenticalPrintings } from '../../src/lib/cardmarket-browser/prepare-pullforge-order';
 
 const base = {
   cardmarketQueuedAt: null,
@@ -60,6 +62,34 @@ describe('when a report may hold the cart', () => {
     assert.equal(shouldMarkCartReady(-1, false), false);
     assert.equal(shouldMarkCartReady(null, false), false);
     assert.equal(shouldMarkCartReady(-1, true), true);
+  });
+});
+
+describe('an empty cart is only empty when the overview agrees', () => {
+  it('rejects a zero count that still shows a price', () => {
+    assert.equal(cartIsConfirmedEmpty(0, 'Cart overview157,93 €'), false);
+    assert.equal(cartIsConfirmedEmpty(0, 'Total 0,00 €'), true);
+    assert.equal(cartIsConfirmedEmpty(0, null), true);
+    assert.equal(cartIsConfirmedEmpty(1, null), false);
+    assert.equal(cartIsConfirmedEmpty(-1, null), false);
+  });
+});
+
+describe('identical copies are one printing', () => {
+  it('groups ten copies of the same card into one search', () => {
+    const copies = Array.from({ length: 10 }, (_, i) => ({
+      itemId: `id-${i}`,
+      cardName: 'Fabled Passage',
+      setName: 'Throne of Eldraine',
+      collectorNumber: '244',
+    }));
+    const groups = groupIdenticalPrintings([
+      ...copies,
+      { itemId: 'other', cardName: 'Ancient Tomb', setName: 'Commander', collectorNumber: '1' },
+    ]);
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0]!.copies.length, 10);
+    assert.equal(groups[1]!.copies.length, 1);
   });
 });
 

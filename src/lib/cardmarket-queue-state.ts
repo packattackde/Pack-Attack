@@ -36,6 +36,20 @@ export function shouldMarkCartReady(itemCount: number | null, addressSaved: bool
   return addressSaved;
 }
 
+/**
+ * The cart page said it was empty, and its overview is not still showing a price.
+ * A count of 0 next to "157,93 €" is a half-loaded page, not an empty cart.
+ */
+export function cartIsConfirmedEmpty(itemCount: number | null, totalLabel: string | null): boolean {
+  if (itemCount !== 0) return false;
+  if (!totalLabel) return true;
+  const money = totalLabel.match(/(\d[\d.]*)[.,](\d{2})\s*€/);
+  if (!money) return true;
+  const euros = Number(money[1]!.replace(/\./g, ''));
+  const cents = Number(money[2]);
+  return euros === 0 && cents === 0;
+}
+
 /** Article count from a cart page. "Amount of articles1" has no space. Unknown is -1, never 1. */
 export function parseCartItemCount(text: string): number {
   const articles = text.match(/Amount of articles\s*(\d+)/i);
