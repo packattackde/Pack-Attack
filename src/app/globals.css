@@ -666,89 +666,60 @@ body {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
 }
-.forge-bloom { stroke-width: 7; animation: forgeBloom 6.4s linear infinite; }
-.forge-body { stroke-width: 2.1; animation: forgeBody 6.4s linear infinite; }
-.forge-core { stroke: #fff; stroke-width: 1; animation: forgeCore 6.4s linear infinite; }
+.forge-bloom { stroke-width: 7; animation: forgeBloom 22s linear infinite; }
+.forge-body { stroke-width: 2.1; animation: forgeBody 22s linear infinite; }
+.forge-core { stroke: #fff; stroke-width: 1; animation: forgeCore 22s linear infinite; }
 .forge-spark {
   stroke: #fff;
   stroke-width: 1.35;
   stroke-dasharray: 0.025 0.06;
   stroke-dashoffset: 0;
   opacity: 0;
-  animation: forgeSpark 6.4s linear infinite;
+  animation: forgeSpark 22s linear infinite;
 }
-.forge-branch { stroke-width: 1.25; animation: forgeBranch 6.4s linear infinite; }
+.forge-branch { stroke-width: 1.25; animation: forgeBranch 22s linear infinite; }
 @keyframes forgeBloom {
-  0%, 12% { stroke-dashoffset: 1; opacity: 0; }
-  13.4% { stroke-dashoffset: 0.4; opacity: 0.85; }
-  14.2% { stroke-dashoffset: 0; opacity: 0.7; }
-  16.5% { stroke-dashoffset: 0; opacity: 0; }
-  17%, 74% { stroke-dashoffset: 1; opacity: 0; }
-  75.6% { stroke-dashoffset: 0.35; opacity: 0.95; }
-  76.6% { stroke-dashoffset: 0; opacity: 1; }
-  77.6% { opacity: 0.25; stroke-dashoffset: 0; }
-  78.5% { opacity: 0.9; }
-  79.4% { opacity: 0.3; }
-  80.4% { opacity: 0.75; }
-  86% { opacity: 0.18; }
-  93% { opacity: 0; stroke-dashoffset: 0; }
+  0%, 6% { stroke-dashoffset: 1; opacity: 0; }
+  14% { stroke-dashoffset: 0.45; opacity: 0.8; }
+  24% { stroke-dashoffset: 0; opacity: 0.95; }
+  32% { opacity: 0.35; stroke-dashoffset: 0; }
+  40% { opacity: 0.7; }
+  56% { opacity: 0.12; }
+  68% { opacity: 0; stroke-dashoffset: 0; }
   100% { stroke-dashoffset: 1; opacity: 0; }
 }
 @keyframes forgeBody {
-  0%, 12.2% { stroke-dashoffset: 1; opacity: 0; }
-  13.2% { stroke-dashoffset: 0.5; opacity: 1; }
-  14% { stroke-dashoffset: 0; opacity: 1; }
-  14.8% { opacity: 0.15; stroke-dashoffset: 0; }
-  15.5% { opacity: 0.95; }
-  17.2% { opacity: 0; }
-  18%, 74.4% { stroke-dashoffset: 1; opacity: 0; }
-  75.4% { stroke-dashoffset: 0.55; opacity: 1; }
-  76.2% { stroke-dashoffset: 0; opacity: 1; }
-  77% { opacity: 0.12; stroke-dashoffset: 0; }
-  77.8% { opacity: 1; }
-  78.6% { opacity: 0.2; }
-  79.5% { opacity: 0.92; }
-  83% { opacity: 0; }
+  0%, 6% { stroke-dashoffset: 1; opacity: 0; }
+  12% { stroke-dashoffset: 0.62; opacity: 1; }
+  20% { stroke-dashoffset: 0.28; opacity: 1; }
+  28% { stroke-dashoffset: 0; opacity: 1; }
+  34% { opacity: 0.2; stroke-dashoffset: 0; }
+  40% { opacity: 0.9; }
+  48% { opacity: 0; }
   100% { stroke-dashoffset: 1; opacity: 0; }
 }
 @keyframes forgeCore {
-  0%, 12.6% { stroke-dashoffset: 1; opacity: 0; }
-  13.6% { stroke-dashoffset: 0.25; opacity: 1; }
-  14.2% { stroke-dashoffset: 0; opacity: 1; }
-  14.8% { opacity: 0; stroke-dashoffset: 0; }
-  15.4% { opacity: 1; }
-  16.4% { opacity: 0; }
-  17%, 75% { stroke-dashoffset: 1; opacity: 0; }
-  75.8% { stroke-dashoffset: 0.3; opacity: 1; }
-  76.5% { stroke-dashoffset: 0; opacity: 1; }
-  77.1% { opacity: 0.05; stroke-dashoffset: 0; }
-  77.7% { opacity: 1; }
-  78.4% { opacity: 0.08; }
-  79.1% { opacity: 0.85; }
-  81.2% { opacity: 0; }
+  0%, 8% { stroke-dashoffset: 1; opacity: 0; }
+  16% { stroke-dashoffset: 0.4; opacity: 1; }
+  26% { stroke-dashoffset: 0; opacity: 1; }
+  32% { opacity: 0.1; stroke-dashoffset: 0; }
+  38% { opacity: 0.85; }
+  46% { opacity: 0; }
   100% { stroke-dashoffset: 1; opacity: 0; }
 }
 @keyframes forgeSpark {
-  0%, 12.4% { stroke-dashoffset: 0.15; opacity: 0; }
-  13.6% { opacity: 1; }
-  16.8% { stroke-dashoffset: -0.55; opacity: 0; }
-  74.8%, 75.2% { stroke-dashoffset: 0.1; opacity: 0; }
-  76.2% { opacity: 1; }
-  82% { stroke-dashoffset: -0.85; opacity: 0.7; }
-  86% { stroke-dashoffset: -1.2; opacity: 0; }
+  0%, 8% { stroke-dashoffset: 0.2; opacity: 0; }
+  16% { opacity: 1; }
+  36% { stroke-dashoffset: -0.7; opacity: 0.75; }
+  50% { stroke-dashoffset: -1.15; opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes forgeBranch {
-  0%, 14% { stroke-dashoffset: 1; opacity: 0; }
-  15% { stroke-dashoffset: 0; opacity: 0.9; }
-  15.8% { opacity: 0.15; stroke-dashoffset: 0; }
-  16.5% { opacity: 0.7; }
-  18.4% { opacity: 0; }
-  76%, 77% { stroke-dashoffset: 1; opacity: 0; }
-  77.8% { stroke-dashoffset: 0; opacity: 1; }
-  78.6% { opacity: 0.2; stroke-dashoffset: 0; }
-  79.4% { opacity: 0.85; }
-  82.5% { opacity: 0; }
+  0%, 16% { stroke-dashoffset: 1; opacity: 0; }
+  26% { stroke-dashoffset: 0; opacity: 0.9; }
+  34% { opacity: 0.2; stroke-dashoffset: 0; }
+  42% { opacity: 0.75; }
+  52% { opacity: 0; }
   100% { stroke-dashoffset: 1; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {

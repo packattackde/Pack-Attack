@@ -10,13 +10,13 @@ function rarityTone(rarity: string): string {
 }
 
 const HERO_BOLTS = [
-  makeBolt(7, 30, 8, 250, 620, '#ff4ad4', 0.2, 6.6),
-  makeBolt(19, 970, 12, 760, 600, '#23e6ff', 1.6, 8.2),
-  makeBolt(31, 80, 630, 300, 40, '#7af3ff', 2.9, 7.4),
-  makeBolt(53, 940, 620, 700, 30, '#ff2ea6', 4.2, 9),
-  makeBolt(71, 420, 4, 560, 420, '#ff7ad8', 3.4, 6.1),
-  makeBolt(89, 560, 636, 720, 160, '#23e6ff', 5.1, 7.8),
-  makeBolt(101, 8, 300, 180, 80, '#ff2ea6', 0.8, 5.7),
+  makeBolt(7, 30, 8, 250, 620, '#ff4ad4', 0.6, 20),
+  makeBolt(19, 970, 12, 760, 600, '#23e6ff', 4.8, 25),
+  makeBolt(31, 80, 630, 300, 40, '#7af3ff', 8.7, 22),
+  makeBolt(53, 940, 620, 700, 30, '#ff2ea6', 12.6, 27),
+  makeBolt(71, 420, 4, 560, 420, '#ff7ad8', 10.2, 18),
+  makeBolt(89, 560, 636, 720, 160, '#23e6ff', 15.3, 23),
+  makeBolt(101, 8, 300, 180, 80, '#ff2ea6', 2.4, 17),
 ];
 
 function Gem({ className }: { className?: string }) {
@@ -123,6 +123,8 @@ export function LandingPageCardBack({
   return (
     <div className="bg-transparent text-[#eeecf7]">
       <style dangerouslySetInnerHTML={{ __html: '@keyframes cardBackTicker { to { transform: translateX(-50%); } }' }} />
+
+      <LiveTicker pulls={pulls} />
 
       <header className="relative px-3 pb-8 pt-4 sm:px-6">
         <div className="relative mx-auto w-full max-w-6xl">
@@ -256,9 +258,7 @@ export function LandingPageCardBack({
         </ForgeFrame>
       </section>
 
-      <LiveTicker pulls={pulls} />
-
-      <section className="px-4 pb-8 pt-10 sm:px-6">
+      <section className="px-4 pb-8 pt-6 sm:px-6">
         <ForgeFrame className="mx-auto max-w-3xl">
           <div className="px-6 py-14 text-center">
             <p className="font-jp text-sm tracking-[0.4em] text-[#23e6ff]">参加する — JOIN THE FORGE</p>
