@@ -50,8 +50,8 @@ export function fillFromSellerStocks(stocks: number[], need: number): number {
  * on. A click never counts for more than the copies still needed.
  */
 /**
- * Cardmarket refused another copy of this product. A new buyer account hits this
- * before the seller runs out. Trying the next seller does not get past it.
+ * Cardmarket's new-buyer limit for one product. This is a fallback only:
+ * when the message is absent, the agent keeps adding every copy itself.
  */
 export function isProductCopyLimit(message: string): boolean {
   return /maximum amount of items you can add to your shopping cart for this product/i.test(message);

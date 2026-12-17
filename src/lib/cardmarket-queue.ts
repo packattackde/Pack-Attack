@@ -55,6 +55,7 @@ export async function findCardmarketCartBlocker(excludeOrderId?: string) {
       shippingZip: true,
       shippingCountry: true,
       cardmarketPreparedAt: true,
+      cardmarketLastError: true,
       items: {
         orderBy: { createdAt: 'asc' },
         select: {

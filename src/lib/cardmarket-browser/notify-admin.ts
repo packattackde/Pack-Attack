@@ -93,6 +93,39 @@ export async function notifyAdminsCardmarketCartReady(
   );
 }
 
+/**
+ * Fallback only. Cardmarket sent its new-buyer copy limit for this product.
+ * The agent still adds every copy itself on any order where that message does not appear.
+ */
+export async function notifyAdminsCardmarketCopiesNeedHuman(payload: {
+  orderId: string;
+  inCart: number;
+  ordered: number;
+  cardName: string;
+  addressOnCart: boolean;
+  cartUrl?: string;
+}): Promise<NotifyResult> {
+  const left = Math.max(0, payload.ordered - payload.inCart);
+  const cartUrl = payload.cartUrl ?? cardmarketShoppingCartUrl();
+  return sendToAdmins(
+    `Cardmarket needs you — add ${left} more ${payload.cardName}`,
+    `
+      <h2 style="color:#fff;">Add the remaining copies by hand</h2>
+      <p>The buying agent put <strong>${payload.inCart} of ${payload.ordered}</strong> ${esc(payload.cardName)} in the Cardmarket cart. Cardmarket refused the rest for this product because the account is still a new buyer.</p>
+      <p>Please add the remaining <strong>${left}</strong> ${left === 1 ? 'copy' : 'copies'} yourself for this order. The agent does not pay. This is only a fallback: when Cardmarket stops sending that limit, the agent adds every copy itself.</p>
+      <p>${
+        payload.addressOnCart
+          ? 'The shipping address is on the order.'
+          : 'The shipping address is <strong>not</strong> on the order yet. The agent will keep trying to save it. Do not pay until the address is the one for this order.'
+      }</p>
+      <p>Order <code>${esc(payload.orderId)}</code></p>
+      <p style="margin-top:24px;">
+        <a href="${esc(cartUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;">Open Cardmarket cart</a>
+      </p>
+    `
+  );
+}
+
 /** The worker could not fill the cart for an order; the reason is also stored on the order. */
 export async function notifyAdminsCardmarketOrderFailed(payload: {
   orderId: string;

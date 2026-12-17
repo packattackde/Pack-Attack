@@ -4,9 +4,10 @@ import { prisma } from '@/lib/prisma';
 import { verifyFulfillmentScriptKey } from '@/lib/fulfillment-script-auth';
 import {
   notifyAdminsCardmarketCartReady,
+  notifyAdminsCardmarketCopiesNeedHuman,
   notifyAdminsCardmarketOrderFailed,
 } from '@/lib/cardmarket-browser/notify-admin';
-import { cartGate } from '@/lib/cardmarket-queue-state';
+import { cartGate, isProductCopyLimit } from '@/lib/cardmarket-queue-state';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +70,11 @@ export async function POST(request: Request) {
   }
 
   const orderId = str(body.orderId, 60);
+  if (body.needsHuman === true) {
+    if (!orderId) return NextResponse.json({ error: 'orderId is required' }, { status: 400 });
+    return tellHumanToAddTheRest(orderId, body);
+  }
+
   if (body.topUp === true) {
     if (!orderId) return NextResponse.json({ error: 'orderId is required' }, { status: 400 });
     if (body.success !== true) return NextResponse.json({ applied: false });
@@ -200,6 +206,42 @@ export async function POST(request: Request) {
     console.error('Cardmarket notify email failed:', err)
   );
   return NextResponse.json({ applied: true, state: 'error' });
+}
+
+/**
+ * Cardmarket stopped this account from adding more copies. Email once, and remember that
+ * so a later restart does not email again or keep clicking add.
+ */
+async function tellHumanToAddTheRest(orderId: string, body: Record<string, unknown>) {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, cardmarketPreparedAt: { not: null }, cardmarketPaidAt: null },
+    select: { id: true, cardmarketLastError: true, _count: { select: { items: true } } },
+  });
+  if (!order) return NextResponse.json({ applied: false });
+
+  const ordered = order._count.items;
+  const inCart = typeof body.itemCount === 'number' ? body.itemCount : 0;
+  const cardName = str(body.cardName, 200) ?? 'this card';
+  const addressOnCart = body.addressOnCart === true;
+  const alreadyTold = isProductCopyLimit(order.cardmarketLastError ?? '');
+  const note = `Cardmarket will not take more copies of this card. You have exceeded the maximum amount of items you can add to your shopping cart for this product. ${inCart} of ${ordered} are in the cart. Add the rest by hand.`;
+
+  if (!alreadyTold) {
+    notifyAdminsCardmarketCopiesNeedHuman({
+      orderId,
+      inCart,
+      ordered,
+      cardName,
+      addressOnCart,
+      cartUrl: str(body.cartUrl, 300) ?? undefined,
+    }).catch((err) => console.error('Cardmarket notify email failed:', err));
+  }
+
+  await prisma.order.update({
+    where: { id: orderId },
+    data: { cardmarketLastError: note },
+  });
+  return NextResponse.json({ applied: true, alreadyTold, inCart, ordered });
 }
 
 /**

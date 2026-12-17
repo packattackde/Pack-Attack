@@ -66,6 +66,8 @@ type CartBlocker = {
   game?: string;
   shipping?: { name: string; street: string; city: string; zip: string; country: string };
   items?: PullforgeOrderShipment['items'];
+  /** Cardmarket already refused more copies of this card. Do not click add again. */
+  copyLimit?: boolean;
 };
 type PollResponse = { job: Job | null; queued: number; blockedBy: CartBlocker | null };
 
@@ -442,9 +444,11 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
     }
     const ordered = blocker.items?.length ?? 0;
     const missing = copiesStillNeeded(cart.itemCount, ordered);
+    const copyLimit = blocker.copyLimit === true;
     if (
       missing != null &&
       missing > 0 &&
+      !copyLimit &&
       blocker.items &&
       blocker.items.length > 0 &&
       blocker.shipping &&
@@ -466,26 +470,54 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
       } catch (error) {
         if (error instanceof CardmarketBotCheckError) throw error;
         const message = errorMessage(error);
-        const stopped =
-          message.includes('cannot be told apart') ||
-          /maximum amount of items/i.test(message);
+        // Only Cardmarket's new-buyer copy limit. Any other shortfall keeps trying sellers.
+        const atCopyLimit = /maximum amount of items/i.test(message);
+        if (atCopyLimit && blocker.shipping && blocker.game) {
+          let addressOnCart = false;
+          try {
+            const state = await fulfillment.cartAddressState(blocker.shipping);
+            if (state !== 'match') {
+              await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
+            }
+            const after = await fulfillment.cartAddressState(blocker.shipping);
+            addressOnCart = after === 'match';
+          } catch (addressError) {
+            if (addressError instanceof CardmarketBotCheckError) throw addressError;
+            addressOnCart = false;
+            log(
+              `Address was not saved for order ${blocker.orderId}. ${errorMessage(addressError)}`
+            );
+          }
+          await reportResult({
+            orderId: blocker.orderId,
+            needsHuman: true,
+            itemCount: cart.itemCount,
+            cardName: blocker.items?.[0]?.cardName ?? 'this card',
+            addressOnCart,
+          });
+          topUpRetryAt = Number.POSITIVE_INFINITY;
+          log(
+            `Order ${blocker.orderId}: ${cart.itemCount} of ${ordered} are in the cart. A person has to add the rest.` +
+              (addressOnCart ? ' The address is on the order.' : ' The address is not on the order yet.')
+          );
+          return;
+        }
+        const stopped = message.includes('cannot be told apart') || atCopyLimit;
         topUpRetryAt = stopped ? Number.POSITIVE_INFINITY : Date.now() + 45_000;
         log(
-          /maximum amount of items/i.test(message)
-            ? `Order ${blocker.orderId}: Cardmarket will not take more copies of this card. ${message}`
-            : topUpRetryAt === Number.POSITIVE_INFINITY
-              ? `Order ${blocker.orderId}: the cart is short and the missing cards are different printings, so nothing else was added. ${message}`
-              : `Order ${blocker.orderId}: the missing cards were not added. Trying again in 45s. ${message}`
+          topUpRetryAt === Number.POSITIVE_INFINITY
+            ? `Order ${blocker.orderId}: the cart is short and the missing cards are different printings, so nothing else was added. ${message}`
+            : `Order ${blocker.orderId}: the missing cards were not added. Trying again in 45s. ${message}`
         );
       }
       return;
     }
-    // Still short. Do not open the address list over a cart that is not finished.
-    if (missing != null && missing > 0) return;
+    // Still short, and Cardmarket has not refused the rest. Do not open the address list yet.
+    if (missing != null && missing > 0 && !copyLimit) return;
     if (cart.itemCount > 0 && blocker.shipping && Date.now() >= addressRetryAt) {
       try {
         const state = await fulfillment.cartAddressState(blocker.shipping);
-        if (state === 'other') {
+        if (state === 'other' || (copyLimit && state !== 'match')) {
           await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
           addressRetryAt = 0;
           log(`Saved the shipping address for order ${blocker.orderId}.`);

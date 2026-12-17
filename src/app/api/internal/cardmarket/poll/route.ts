@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyFulfillmentScriptKey } from '@/lib/fulfillment-script-auth';
 import { assertSingleCardmarketGameForLines } from '@/lib/cardmarket-browser/cardmarket-game';
+import { isProductCopyLimit } from '@/lib/cardmarket-queue-state';
 import {
   claimNextCardmarketJob,
   countQueuedCardmarketOrders,
@@ -109,6 +110,7 @@ export async function POST(request: Request) {
             zip: blocker.shippingZip,
             country: blocker.shippingCountry,
           },
+          copyLimit: isProductCopyLimit(blocker.cardmarketLastError ?? ''),
           items: blocker.items.map((item) => ({
             itemId: item.id,
             cardName: item.cardName,
