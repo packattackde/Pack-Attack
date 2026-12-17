@@ -738,9 +738,9 @@ export function BattleDrawClient({
                                     initial={{ y: -10 }}
                                     animate={{ y: 0 }}
                                     transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }}
-                                    className="w-24 h-32 mb-3 relative"
+                                    className="relative w-24 aspect-[63/88] mb-3 overflow-hidden rounded-lg bg-[#100d22]"
                                   >
-                                    <img src={pull.itemImage} alt={pull.itemName || ''} className="w-full h-full object-cover rounded-lg" />
+                                    <img src={pull.itemImage} alt={pull.itemName || ''} className="absolute inset-0 w-full h-full object-contain" />
                                   </motion.div>
                                 ) : (
                                   <div className="w-24 h-32 mb-3 bg-[#100d22] rounded-lg flex items-center justify-center">
@@ -877,7 +877,7 @@ export function BattleDrawClient({
                           } ${isTransferred ? 'opacity-60' : ''}`}
                         >
                           {pull.itemImage ? (
-                            <img src={pull.itemImage} alt="" className="w-8 h-11 rounded object-cover shrink-0" />
+                            <img src={pull.itemImage} alt="" className="w-8 h-11 rounded object-contain bg-[#100d22] shrink-0" />
                           ) : (
                             <div className="w-8 h-11 rounded bg-[#100d22] flex items-center justify-center shrink-0">
                               <span className="text-[#555577] text-xs">?</span>

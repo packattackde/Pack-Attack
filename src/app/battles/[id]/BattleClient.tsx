@@ -597,11 +597,11 @@ export function BattleClient({ battle, currentUserId, isAdmin }: {
                               )}
                               <div className="text-[10px] text-[#666688] mb-1.5 font-medium truncate">{pName}</div>
                               {pull.itemImage ? (
-                                <div className="mx-auto w-16 h-[88px] mb-2">
-                                  <img src={pull.itemImage} alt={pull.itemName || ''} className="w-full h-full object-cover rounded-lg" />
+                                <div className="relative mx-auto w-16 aspect-[63/88] mb-2 overflow-hidden rounded-lg bg-[#100d22]">
+                                  <img src={pull.itemImage} alt={pull.itemName || ''} className="absolute inset-0 w-full h-full object-contain" />
                                 </div>
                               ) : (
-                                <div className="mx-auto w-16 h-[88px] mb-2 bg-[#100d22] rounded-lg flex items-center justify-center">
+                                <div className="mx-auto w-16 aspect-[63/88] mb-2 bg-[#100d22] rounded-lg flex items-center justify-center">
                                   <span className="text-[#333355] text-xl">?</span>
                                 </div>
                               )}
@@ -640,9 +640,9 @@ export function BattleClient({ battle, currentUserId, isAdmin }: {
                 return (
                   <div key={pull.id} className={`rounded-lg p-2.5 flex items-center gap-2.5 border ${getRarityColor(pull.itemRarity)} bg-[#0e0e2a]`}>
                     {pull.itemImage ? (
-                      <img src={pull.itemImage} alt={pull.itemName || ''} className="w-10 h-10 rounded-lg object-cover shrink-0" />
+                      <img src={pull.itemImage} alt={pull.itemName || ''} className="w-10 h-14 rounded-lg object-contain bg-[#100d22] shrink-0" />
                     ) : (
-                      <div className="w-10 h-10 rounded-lg bg-[#100d22] flex items-center justify-center shrink-0">
+                      <div className="w-10 h-14 rounded-lg bg-[#100d22] flex items-center justify-center shrink-0">
                         <span className="text-[#333355] text-sm">?</span>
                       </div>
                     )}

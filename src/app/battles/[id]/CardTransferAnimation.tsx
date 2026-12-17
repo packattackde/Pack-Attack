@@ -128,53 +128,47 @@ export function CardTransferAnimation({
         </div>
       </div>
 
-      {/* Animation canvas */}
-      <div className={`relative ${embedded ? 'h-[180px] sm:h-[200px]' : 'h-[240px] sm:h-[260px]'} px-4`}>
-        {/* Left column: losers */}
-        <div className="absolute left-4 top-0 bottom-0 w-[26%] flex flex-col justify-center gap-3 z-10">
-          {losers.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#100d22]/70 border border-red-500/20 backdrop-blur-sm"
-            >
-              <div className="w-7 h-7 rounded-full bg-gradient-to-br from-red-500/60 to-red-700/60 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                {p.user.name?.[0]?.toUpperCase() || '?'}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-white truncate">
-                  {p.user.name || p.user.email}
+      {/* Loser → winner, with the won cards centered in the winner's pile */}
+      <div className={`relative ${embedded ? 'px-3 pb-2' : 'px-5 pb-3'}`}>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+          <div className="flex flex-col justify-center gap-2 w-full sm:w-44 shrink-0">
+            {losers.map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#100d22]/70 border border-red-500/20 backdrop-blur-sm"
+              >
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-red-500/60 to-red-700/60 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                  {p.user.name?.[0]?.toUpperCase() || '?'}
                 </div>
-                <div className="text-[10px] text-red-400/80 uppercase tracking-wider font-medium">
-                  {t('loserShort')}
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-white truncate">
+                    {p.user.name || p.user.email}
+                  </div>
+                  <div className="text-[10px] text-red-400/80 uppercase tracking-wider font-medium">
+                    {t('loserShort')}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
 
-        {/* Middle arrow / path */}
-        <div className="absolute left-[32%] right-[32%] top-1/2 -translate-y-1/2 flex items-center pointer-events-none z-0">
-          <div className="flex-1 h-px bg-gradient-to-r from-red-500/40 via-[#ff2ea6]/50 to-amber-400/60" />
-          <ArrowRight className="w-5 h-5 text-[#ff2ea6] mx-1 drop-shadow-[0_0_8px_rgba(255,46,166,0.6)]" />
-          <div className="flex-1 h-px bg-gradient-to-r from-[#ff2ea6]/50 via-amber-400/60 to-amber-400/80" />
-        </div>
+          <div className="flex items-center justify-center shrink-0 text-[#ff2ea6]" aria-hidden>
+            <ArrowRight className="w-5 h-5 rotate-90 sm:rotate-0 drop-shadow-[0_0_8px_rgba(255,46,166,0.6)]" />
+          </div>
 
-        {/* Right column: winner */}
-        <div className="absolute right-4 top-1/2 -translate-y-1/2 w-[30%] z-10">
           <div
-            className={`relative rounded-xl p-3 border bg-gradient-to-br from-[#ff2ea6]/20 to-[#8b5cf6]/10 border-[#ff2ea6]/40 ${
+            className={`w-full sm:flex-1 rounded-xl p-3 border bg-gradient-to-br from-[#ff2ea6]/20 to-[#8b5cf6]/10 border-[#ff2ea6]/40 ${
               flown ? 'winner-landing-pulse' : ''
             }`}
           >
-            {/* Crown + avatar */}
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center justify-center gap-2 mb-3">
               <div className="relative shrink-0">
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 flex items-center justify-center shadow-[0_0_18px_rgba(251,191,36,0.4)]">
                   <Trophy className="w-4 h-4 text-black" />
                 </div>
                 <Crown className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 text-[#ff2ea6] drop-shadow-[0_0_6px_rgba(255,46,166,0.8)]" />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 text-center sm:text-left">
                 <div className="text-xs font-bold text-white truncate">
                   {winner?.user.name || winner?.user.email || '—'}
                 </div>
@@ -183,81 +177,51 @@ export function CardTransferAnimation({
                 </div>
               </div>
             </div>
-            {/* Landing pile placeholder (cards land here visually) */}
-            <div className={`${embedded ? 'h-[90px]' : 'h-[120px]'} relative rounded-md bg-black/20 border border-dashed border-[#ff2ea6]/20`} />
+
+            <div className="flex flex-wrap items-end justify-center gap-2">
+              {transferredPulls.map((pull, i) => {
+                const glow = getRarityGlow(pull.itemRarity);
+                return (
+                  <div
+                    key={pull.id}
+                    className="transfer-card w-14 sm:w-16"
+                    style={{
+                      opacity: flown ? 1 : 0,
+                      transform: flown ? 'translateY(0) scale(1)' : 'translateX(-12px) scale(0.92)',
+                      transition: 'opacity 500ms ease-out, transform 500ms cubic-bezier(0.25, 0.8, 0.3, 1)',
+                      transitionDelay: `${i * 90}ms`,
+                    }}
+                  >
+                    <div
+                      className="relative aspect-[63/88] w-full rounded-md overflow-hidden border bg-[#100d22]"
+                      style={{
+                        borderColor: glow,
+                        boxShadow: flown ? `0 0 0 1px ${glow}, 0 0 14px ${glow}` : undefined,
+                      }}
+                    >
+                      {pull.itemImage ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={pull.itemImage}
+                          alt={pull.itemName || ''}
+                          className="absolute inset-0 w-full h-full object-contain"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center text-[#333355] text-lg">
+                          ?
+                        </div>
+                      )}
+                      <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 px-1 rounded bg-black/80 border border-amber-400/40 text-[8px] font-bold text-amber-400 tabular-nums leading-tight py-[1px]">
+                        {pull.coinValue.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
-
-        {/* The flying cards — absolutely positioned on top of everything */}
-        {transferredPulls.map((pull, i) => {
-          // Stagger + slight vertical spread so cards don't overlap in-flight
-          const stackOffsetX = i * 4; // px — card pile stagger when landed
-          const stackOffsetY = i * 3;
-          const initialRotate = -6 + (i % 3) * 2;
-          const landedRotate = 4 + (i % 3) * 2;
-          const glow = getRarityGlow(pull.itemRarity);
-
-          return (
-            <div
-              key={pull.id}
-              className="transfer-card absolute"
-              style={{
-                // Left column: cards start at loser side (left: ~10%)
-                // Right column: cards end at winner side (right: ~14%)
-                left: flown ? 'auto' : '10%',
-                right: flown ? `calc(14% + ${stackOffsetX}px)` : 'auto',
-                top: `calc(50% - 44px + ${flown ? stackOffsetY : 0}px)`,
-                width: 56,
-                height: 80,
-                transform: `rotate(${flown ? landedRotate : initialRotate}deg) scale(${flown ? 0.85 : 1})`,
-                transition:
-                  'left 800ms cubic-bezier(0.25, 0.8, 0.3, 1), right 800ms cubic-bezier(0.25, 0.8, 0.3, 1), transform 800ms cubic-bezier(0.25, 0.8, 0.3, 1), filter 800ms ease-out',
-                transitionDelay: `${i * 180}ms`,
-                zIndex: 20 + i,
-                filter: flown
-                  ? `drop-shadow(0 6px 12px rgba(0,0,0,0.5)) drop-shadow(0 0 8px ${glow})`
-                  : `drop-shadow(0 3px 6px rgba(0,0,0,0.35))`,
-              }}
-              aria-hidden
-            >
-              <div
-                className="relative w-full h-full rounded-md overflow-hidden border"
-                style={{
-                  borderColor: glow,
-                  boxShadow: flown ? `0 0 0 1px ${glow}, 0 0 14px ${glow}` : undefined,
-                  background: '#100d22',
-                }}
-              >
-                {pull.itemImage ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={pull.itemImage}
-                    alt={pull.itemName || ''}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-[#333355] text-lg">
-                    ?
-                  </div>
-                )}
-                {/* Value chip bottom-right */}
-                <div className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/80 border border-amber-400/40 text-[8px] font-bold text-amber-400 tabular-nums leading-tight py-[1px]">
-                  {pull.coinValue.toFixed(2)}
-                </div>
-                {/* Motion trail while flying */}
-                {!flown && (
-                  <div
-                    className="absolute inset-0 pointer-events-none opacity-60 motion-trail"
-                    style={{
-                      background: `linear-gradient(115deg, transparent 40%, ${glow} 55%, transparent 70%)`,
-                    }}
-                  />
-                )}
-              </div>
-            </div>
-          );
-        })}
       </div>
 
       {/* Caption showing what arrived at winner — list of card names */}
