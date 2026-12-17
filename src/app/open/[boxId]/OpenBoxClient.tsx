@@ -10,6 +10,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { emitCoinBalanceUpdate } from '@/lib/coin-events';
 import { PackOpeningFlow } from '@/components/PackOpeningFlow';
+import { FairSeedPanel } from '@/components/FairSeedPanel';
+import type { FairProof } from '@/lib/fair-check';
 import { resolveBoosterHeroImage } from '@/components/NeonForgeBoosterPack';
 import { CardFaceImage } from '@/components/CardFaceImage';
 import { getChaseCardFromPool, type OpenBoxData } from '@/lib/get-box-for-open';
@@ -281,6 +283,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   const [opening, setOpening] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [pulls, setPulls] = useState<any[]>([]);
+  const [fairProofs, setFairProofs] = useState<FairProof[]>([]);
   const [userCoins, setUserCoins] = useState<number | null>(initialUserCoins);
   const [openedCardIds, setOpenedCardIds] = useState<Set<string>>(new Set());
   const [featuredPullId, setFeaturedPullId] = useState<string | null>(null);
@@ -355,6 +358,30 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
     return () => clearRevealTimeouts();
   }, []);
 
+  const openLockedPack = async (boxId: string, batchSize: number) => {
+    const commitRes = await fetch('/api/packs/commit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ boxId }),
+    });
+    const commit = await commitRes.json();
+    if (!commitRes.ok) {
+      return { ok: false as const, status: commitRes.status, error: commit.error as string | undefined, data: null };
+    }
+    const res = await fetch('/api/packs/open', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        boxId,
+        quantity: batchSize,
+        openId: commit.openId,
+        digitalWithdrawalConsent: true as const,
+      }),
+    });
+    const data = await res.json();
+    return { ok: res.ok, status: res.status, error: data.error as string | undefined, data };
+  };
+
   const handleOpen = async () => {
     if (!box || opening) return;
 
@@ -372,37 +399,29 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
     setOpening(true);
     setOpenedCardIds(new Set());
     setPulls([]);
+    setFairProofs([]);
     setActiveOpeningPulls(null);
     pendingPullsRef.current = [];
     setFeaturedPullId(null);
     setFeaturedCardId(null);
 
     try {
-      const res = await fetch('/api/packs/open', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          boxId: box.id,
-          quantity,
-          digitalWithdrawalConsent: true as const,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
+      const opened = await openLockedPack(box.id, quantity);
+      if (!opened.ok || !opened.data) {
         addToast({
           title: 'Error',
-          description: data.error || t('failedToOpen'),
+          description: opened.error || t('failedToOpen'),
           variant: 'destructive',
         });
         setDeckPhase('idle');
         setOpening(false);
         return;
       }
+      const data = opened.data;
 
       const pullsData = data.pulls || [];
       pendingPullsRef.current = pullsData;
+      setFairProofs(data.fairness ? [data.fairness] : []);
 
       const animatablePulls = normalizePullsForOpening(pullsData);
       const bestId = pickBestPullId(animatablePulls);
@@ -455,6 +474,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
     let totalSpent = 0;
     let boxesOpened = 0;
     const sessionPulls: any[] = [];
+    const sessionProofs: FairProof[] = [];
 
     try {
       while (!autoStopRef.current) {
@@ -467,34 +487,23 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
         const batchSize = Math.min(4, Math.floor(remainingBudget / boxCost));
         if (batchSize === 0) break;
 
-        const res = await fetch('/api/packs/open', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            boxId: box.id,
-            quantity: batchSize,
-            digitalWithdrawalConsent: true as const,
-          }),
-        });
-
-        const data = await res.json();
-
-        if (!res.ok) {
-          if (res.status === 429) {
-            // Respect Retry-After header, default to 5 seconds
-            const retryAfter = parseInt(res.headers.get('Retry-After') || '5', 10);
-            await new Promise<void>(r => setTimeout(r, retryAfter * 1000));
-            continue; // retry this iteration
+        const opened = await openLockedPack(box.id, batchSize);
+        if (!opened.ok || !opened.data) {
+          if (opened.status === 429) {
+            await new Promise<void>(r => setTimeout(r, 5000));
+            continue;
           }
-          addToast({ title: 'Error', description: data.error || t('failedToOpen'), variant: 'destructive' });
+          addToast({ title: 'Error', description: opened.error || t('failedToOpen'), variant: 'destructive' });
           break;
         }
+        const data = opened.data;
 
         const batchCost = boxCost * batchSize;
         coinsLeft = data.remainingCoins;
         totalSpent += batchCost;
         boxesOpened += batchSize;
         sessionPulls.push(...(data.pulls || []));
+        if (data.fairness) sessionProofs.push(data.fairness);
 
         setAutoCoinsSpent(totalSpent);
         setAutoBoxesOpened(boxesOpened);
@@ -508,6 +517,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
       setIsAutoOpening(false);
       if (sessionPulls.length > 0) {
         setPulls(sessionPulls);
+        setFairProofs(sessionProofs);
         setDeckPhase('summary');
       }
     }
@@ -1127,6 +1137,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
           <div className="relative flex flex-col items-center w-full max-w-2xl py-8">
 
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">{t('openingResults')}</p>
+            <FairSeedPanel proofs={fairProofs} />
             <h2 className="text-2xl font-bold text-[#f0f0f5] mb-6">
               {(() => {
                 const boxes = Math.round(pulls.length / (box.cardsPerPack || 1));

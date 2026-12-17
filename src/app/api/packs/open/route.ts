@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma, withRetry } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { rateLimit } from '@/lib/rate-limit';
 import { awardXp } from '@/lib/level';
-import { drawByPullRate } from '@/lib/weighted-draw';
+import { cardFromSeed, weightsFromCards } from '@/lib/fair-draw';
 
 const openPackSchema = z.object({
   boxId: z.string(),
   quantity: z.number().int().min(1).max(4),
+  openId: z.string().min(1),
   /** § 356 Abs. 5 BGB — express consent to immediate digital performance */
   digitalWithdrawalConsent: z.literal(true),
 });
@@ -38,7 +40,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { boxId, quantity } = openPackSchema.parse(body);
+    const { boxId, quantity, openId } = openPackSchema.parse(body);
     // Consent flag validated by schema; pulls timestamped below serve as audit trail.
 
     const box = await withRetry(
@@ -75,37 +77,60 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cardsForDrawing = box.cards.map(card => ({
-      id: card.id,
-      pullRate: Number(card.pullRate),
-    }));
+    const locked = await prisma.packOpen.findFirst({
+      where: {
+        id: openId,
+        userId: user.id,
+        boxId: box.id,
+        usedAt: null,
+        createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
+      },
+    });
+    if (!locked) {
+      return NextResponse.json(
+        { error: 'The draw lock expired. Open the pack again.' },
+        { status: 409 }
+      );
+    }
 
+    const weights = weightsFromCards(
+      box.cards.map((card) => ({ id: card.id, pullRate: Number(card.pullRate) }))
+    );
+    const drawn: Array<{ index: number; cardId: string; roll: number }> = [];
     const pullsData: Array<{
       userId: string;
       boxId: string;
       cardId: string;
       cardValue: typeof box.cards[0]['coinValue'];
+      packOpenId: string;
+      fairIndex: number;
     }> = [];
 
-    for (let i = 0; i < quantity; i++) {
-      for (let j = 0; j < box.cardsPerPack; j++) {
-        const cardId = drawByPullRate(cardsForDrawing).id;
-        const card = box.cards.find(c => c.id === cardId);
-        
-        if (card) {
-          pullsData.push({
-            userId: user.id,
-            boxId: box.id,
-            cardId: card.id,
-            cardValue: card.coinValue,
-          });
-        }
-      }
+    const cardCount = quantity * box.cardsPerPack;
+    for (let index = 0; index < cardCount; index++) {
+      const picked = cardFromSeed(weights, locked.seed, box.id, index);
+      const card = box.cards.find((row) => row.id === picked.cardId);
+      if (!card) throw new Error('Total pull rate is zero');
+      drawn.push({ index, cardId: card.id, roll: picked.roll });
+      pullsData.push({
+        userId: user.id,
+        boxId: box.id,
+        cardId: card.id,
+        cardValue: card.coinValue,
+        packOpenId: locked.id,
+        fairIndex: index,
+      });
     }
 
     // One conditional update locks the user row. A second open cannot pass
     // the same balance check, and the response is only the rows this open created.
     const pulls = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.packOpen.updateMany({
+        where: { id: locked.id, userId: user.id, usedAt: null },
+        data: { usedAt: new Date(), weights: weights as unknown as Prisma.InputJsonValue },
+      });
+      if (claimed.count !== 1) throw new Error('SEED_USED');
+
       const deducted = await tx.user.updateMany({
         where: { id: user.id, coins: { gte: totalCost } },
         data: { coins: { decrement: totalCost } },
@@ -159,6 +184,13 @@ export async function POST(request: NextRequest) {
       totalCost,
       remainingCoins: Number(balanceAfter?.coins ?? 0),
       levelResult,
+      fairness: {
+        seed: locked.seed,
+        seedHash: locked.seedHash,
+        boxId: box.id,
+        weights,
+        cards: drawn,
+      },
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -169,6 +201,9 @@ export async function POST(request: NextRequest) {
     }
     if (error instanceof Error && error.message === 'BOX_UNAVAILABLE') {
       return NextResponse.json({ error: 'Box not found' }, { status: 404 });
+    }
+    if (error instanceof Error && error.message === 'SEED_USED') {
+      return NextResponse.json({ error: 'The draw lock expired. Open the pack again.' }, { status: 409 });
     }
     console.error('Error opening pack:', error);
     return NextResponse.json({ error: 'Failed to open pack' }, { status: 500 });

@@ -35,6 +35,7 @@ model User {
   // Relations
   accounts            Account[] // OAuth accounts (Twitch, etc.)
   pulls               Pull[]
+  packOpens           PackOpen[]
   transactions        Transaction[]
   sales               SaleHistory[]
   battlesCreated      Battle[]            @relation("BattleCreator")
@@ -144,6 +145,7 @@ model Box {
   createdByShop   Shop?          @relation(fields: [createdByShopId], references: [id], onDelete: SetNull)
   cards           Card[]
   pulls           Pull[]
+  packOpens       PackOpen[]
   battles         Battle[]
   battleRoundBoxes BattleRoundBox[]
   shopBoxOrders   ShopBoxOrder[]
@@ -203,15 +205,36 @@ model Pull {
   card       Card?       @relation(fields: [cardId], references: [id], onDelete: SetNull)
   cardValue  Decimal?    @db.Decimal(10, 2)
   timestamp  DateTime    @default(now())
+  packOpenId String?
+  packOpen   PackOpen?   @relation(fields: [packOpenId], references: [id], onDelete: SetNull)
+  fairIndex  Int?
   battlePull BattlePull?
   cartItem   CartItem?
 
   // PERFORMANCE: Indexes for common query patterns
   @@index([userId])
+  @@index([packOpenId])
   @@index([timestamp])
   @@index([userId, timestamp]) // User stats queries
   @@index([cardId]) // Card lookup queries
   @@index([boxId]) // Box-related queries
+}
+
+/** One pack open. The seed is stored before the cards are drawn, and shown afterwards. */
+model PackOpen {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  boxId     String
+  box       Box       @relation(fields: [boxId], references: [id], onDelete: Restrict)
+  seed      String
+  seedHash  String
+  weights   Json
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+  pulls     Pull[]
+
+  @@index([userId, boxId, usedAt])
 }
 
 model Cart {
