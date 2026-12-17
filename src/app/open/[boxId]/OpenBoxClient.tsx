@@ -1137,7 +1137,6 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
           <div className="relative flex flex-col items-center w-full max-w-2xl py-8">
 
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">{t('openingResults')}</p>
-            <FairSeedPanel proofs={fairProofs} />
             <h2 className="text-2xl font-bold text-[#f0f0f5] mb-6">
               {(() => {
                 const boxes = Math.round(pulls.length / (box.cardsPerPack || 1));
@@ -1162,22 +1161,15 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
               const groups = Object.values(groupMap).sort(
                 (a, b) => (b.card?.coinValue ?? 0) - (a.card?.coinValue ?? 0)
               );
-              const n = groups.length;
-              const gridClass =
-                n === 1 ? 'grid-cols-1 max-w-[140px] mx-auto' :
-                n === 2 ? 'grid-cols-2 max-w-xs mx-auto' :
-                n <= 4  ? 'grid-cols-2 sm:grid-cols-4 max-w-md mx-auto' :
-                n <= 6  ? 'grid-cols-3' :
-                          'grid-cols-3 sm:grid-cols-4 md:grid-cols-5';
               return (
-                <div className={`grid gap-3 w-full mb-8 ${gridClass}`}>
+                <div className="mb-8 flex w-full flex-wrap justify-center gap-3">
                   {groups.map((group) => {
                     const rarityGlow = getRarityGlow(group.card?.rarity);
                     const fx = getRarityEffects(rarityGlow.lindwurm);
                     const isFeatured = group.isFeatured;
                     const shimmerBg = `linear-gradient(105deg, transparent, ${rarityGlow.glowColor.replace('1)', '0.35)')}, transparent)`;
                     return (
-                      <div key={group.cardId} className="relative flex flex-col">
+                      <div key={group.cardId} className="relative flex w-[min(240px,calc(100vw-2rem))] flex-col">
                         {/* Count badge */}
                         {group.pullIds.length > 1 && (
                           <div className="absolute top-1.5 left-1.5 z-30 bg-[#06061a]/90 border border-[rgba(255,255,255,0.06)] text-[#f0f0f5] text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none pointer-events-none">
@@ -1241,6 +1233,8 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                 </div>
               );
             })()}
+
+            <FairSeedPanel proofs={fairProofs} />
 
             <p className="text-sm text-[#8888aa] text-center mb-5 max-w-md">
               {t('sellInCollectionHint')}
