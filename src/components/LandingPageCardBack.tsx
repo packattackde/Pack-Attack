@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { DEFAULT_CARD_BACK_SRC } from '@/lib/card-back';
-import { ForgeLightning, type ForgeBolt } from '@/components/ForgeLightning';
+import { ForgeLightning, makeBolt } from '@/components/ForgeLightning';
 import type { LandingBox, LandingCard, LandingPull, LandingStats } from '@/components/LandingPage';
 
 function rarityTone(rarity: string): string {
@@ -10,43 +10,14 @@ function rarityTone(rarity: string): string {
   return 'text-[#23e6ff]';
 }
 
-const HERO_BOLTS: ForgeBolt[] = [
-  {
-    d: 'M40 20 L120 110 L80 140 L180 250 L140 285 L230 410 L190 450 L280 580',
-    color: '#ff4ad4',
-    delay: '0.3s',
-    branches: ['M180 250 L250 210 L230 150', 'M230 410 L310 380 L290 310'],
-  },
-  {
-    d: 'M960 16 L870 120 L920 155 L800 270 L850 310 L750 450',
-    color: '#23e6ff',
-    delay: '1.8s',
-    branches: ['M800 270 L720 240 L740 170'],
-  },
-  {
-    d: 'M70 610 L160 490 L120 450 L220 330 L180 290 L270 170',
-    color: '#7af3ff',
-    delay: '3.1s',
-    branches: ['M220 330 L300 350 L340 290'],
-  },
-  {
-    d: 'M930 620 L840 500 L890 455 L780 330 L830 285 L740 160',
-    color: '#ff2ea6',
-    delay: '4.4s',
-    branches: ['M780 330 L700 360 L660 300'],
-  },
-  {
-    d: 'M430 8 L480 100 L440 135 L540 250 L500 290 L590 410',
-    color: '#ff7ad8',
-    delay: '2.4s',
-    branches: ['M540 250 L620 220 L600 150'],
-  },
-  {
-    d: 'M560 630 L610 520 L570 475 L670 350 L630 305 L730 180',
-    color: '#23e6ff',
-    delay: '5.5s',
-    branches: ['M670 350 L750 380 L790 320'],
-  },
+const HERO_BOLTS = [
+  makeBolt(7, 30, 8, 250, 620, '#ff4ad4', 0.2, 6.6),
+  makeBolt(19, 970, 12, 760, 600, '#23e6ff', 1.6, 8.2),
+  makeBolt(31, 80, 630, 300, 40, '#7af3ff', 2.9, 7.4),
+  makeBolt(53, 940, 620, 700, 30, '#ff2ea6', 4.2, 9),
+  makeBolt(71, 420, 4, 560, 420, '#ff7ad8', 3.4, 6.1),
+  makeBolt(89, 560, 636, 720, 160, '#23e6ff', 5.1, 7.8),
+  makeBolt(101, 8, 300, 180, 80, '#ff2ea6', 0.8, 5.7),
 ];
 
 function Gem({ className }: { className?: string }) {
@@ -97,23 +68,31 @@ function ForgeWord({
 }
 
 function LiveTicker({ pulls }: { pulls: LandingPull[] }) {
-  const row = pulls.length === 0
-    ? <span className="px-8 text-sm tracking-wide text-[#9a94b8]">No pulls yet — be the first to rip a pack.</span>
-    : [...pulls, ...pulls].map((p, i) => (
-        <span key={`${p.cardName}-${i}`} className="px-8 text-sm tracking-wide text-[#9a94b8]">
-          <b className="text-[#eeecf7]">{p.userName}</b>
-          {' pulled '}
-          <b className={rarityTone(p.rarity)}>{p.cardName}{p.rarity ? ` — ${p.rarity}` : ''}</b>
-        </span>
-      ));
+  let half = pulls;
+  while (half.length > 0 && half.length < 8) half = [...half, ...pulls];
+  const row = [...half, ...half];
+  const seconds = Math.max(120, half.length * 9);
   return (
     <div className="relative z-[2] flex items-center overflow-hidden border-y border-[#ff2ea6]/40 bg-[#070512] py-3">
       <div className="shrink-0 whitespace-nowrap border-r border-[#ff2ea6]/40 px-4 font-orbitron text-[0.68rem] font-bold tracking-[0.2em] text-[#ff2ea6]">
         <span className="animate-pulse">●</span> LIVE PULLS
       </div>
-      <div className="flex whitespace-nowrap" style={{ animation: pulls.length > 2 ? 'cardBackTicker 32s linear infinite' : undefined }}>
-        {row}
-      </div>
+      {pulls.length === 0 ? (
+        <span className="px-8 text-sm tracking-wide text-[#9a94b8]">No pulls yet — be the first to rip a pack.</span>
+      ) : (
+        <div
+          className="flex whitespace-nowrap hover:[animation-play-state:paused]"
+          style={{ animation: `cardBackTicker ${seconds}s linear infinite` }}
+        >
+          {row.map((p, i) => (
+            <span key={`${p.cardName}-${i}`} className="px-8 text-sm tracking-wide text-[#9a94b8]">
+              <b className="text-[#eeecf7]">{p.userName}</b>
+              {' pulled '}
+              <b className={rarityTone(p.rarity)}>{p.cardName}{p.rarity ? ` — ${p.rarity}` : ''}</b>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -216,8 +195,6 @@ export function LandingPageCardBack({
         </div>
       </header>
 
-      <LiveTicker pulls={pulls} />
-
       <section className="px-4 py-20 sm:px-6">
         <div className="mb-12 text-center">
           <p className="font-jp text-sm tracking-[0.4em] text-[#8b5cf6]">特徴 — FEATURES</p>
@@ -299,7 +276,9 @@ export function LandingPageCardBack({
         </ForgeFrame>
       </section>
 
-      <section className="px-4 pb-8 pt-6 sm:px-6">
+      <LiveTicker pulls={pulls} />
+
+      <section className="px-4 pb-8 pt-10 sm:px-6">
         <ForgeFrame className="mx-auto max-w-3xl">
           <div className="px-6 py-14 text-center">
             <p className="font-jp text-sm tracking-[0.4em] text-[#23e6ff]">参加する — JOIN THE FORGE</p>
