@@ -6,7 +6,7 @@ import {
   cardmarketProductSearchUrl,
   cardmarketShoppingCartUrl,
 } from './links';
-import { CardmarketBrowserSession } from './browser-session';
+import { CardmarketBrowserSession, CardmarketBrowserUnavailableError } from './browser-session';
 import { assertNotBotBlocked, CardmarketBotCheckError, gotoCardmarket } from './bot-guard';
 import {
   addCheapestListingMatchingRules,
@@ -382,9 +382,21 @@ export class CardmarketBrowserFulfillment {
     return match;
   }
 
-  async getCartSummary(game = 'Magic', options?: { reload?: boolean }): Promise<CartSummary> {
-    const page = await this.session.getPage();
+  async getCartSummary(
+    game = 'Magic',
+    options?: { reload?: boolean; readOnly?: boolean }
+  ): Promise<CartSummary> {
+    const page = options?.readOnly ? await this.session.peekPage() : await this.session.getPage();
+    if (!page) {
+      throw new CardmarketBrowserUnavailableError('The Cardmarket Chrome has no open page.');
+    }
     const url = cardmarketShoppingCartUrl({ game });
+    if (
+      options?.readOnly &&
+      (onAddressChooser(page.url()) || !page.url().includes(`/${game}/ShoppingCart`))
+    ) {
+      return { itemCount: -1, totalLabel: null, url: page.url() };
+    }
     // The tab is often already the cart (the last job, or the empty check). Reloading it
     // was a full Cardmarket page load for a read.
     // The address list lives under /ShoppingCart/Addresses. Reading it as the cart
@@ -577,7 +589,16 @@ export class CardmarketBrowserFulfillment {
       const choose = chooseButtons.nth(i);
       if (!(await choose.isVisible().catch(() => false))) continue;
       await choose.click();
-      await page.waitForLoadState('domcontentloaded', { timeout: 10_000 });
+      const opened = await Promise.race([
+        page.waitForURL(/\/ShoppingCart\/Addresses/i, { timeout: 4_000 }).then(() => true),
+        page.locator('.modal.show input[name="receiverName"]').waitFor({ state: 'visible', timeout: 4_000 }).then(() => true),
+        page.locator('.address-container').first().waitFor({ state: 'visible', timeout: 4_000 }).then(() => true),
+      ]).catch(() => false);
+      if (!opened) {
+        throw new Error(
+          'Choose shipping address did not open the address list, so the address was not put on the order.'
+        );
+      }
       await saveAndSelectAddress(page, address);
     }
     await assertAddressOnCart(page, address);
@@ -754,7 +775,7 @@ async function dismissCookieBanner(page: Page): Promise<void> {
 
 async function openNewCartAddressModal(page: Page): Promise<void> {
   const addAddress = page.getByRole('link', { name: /add address/i });
-  await addAddress.waitFor({ state: 'visible', timeout: 15_000 });
+  await addAddress.waitFor({ state: 'visible', timeout: 4_000 });
   await addAddress.click();
   await page.locator('.modal.show input[name="receiverName"]').waitFor({
     state: 'visible',
@@ -975,34 +996,56 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
   // Select is the ChangeShippingAddress submit on that card. The address already chosen has
   // no Select button (only Edit and Delete) — do not click another card's Select.
   const card = page.locator('.address-container').nth(index);
+  const form = card.locator('form[action*="ShippingAddress"], form[action*="ChangeShippingAddress"]').first();
   const formSelect = card.locator(
-    'form[action*="ChangeShippingAddress"] button[type="submit"], form[action*="ChangeShippingAddress"] input[type="submit"]'
+    'form[action*="ShippingAddress"] button[type="submit"], form[action*="ShippingAddress"] input[type="submit"], form[action*="ChangeShippingAddress"] button[type="submit"], form[action*="ChangeShippingAddress"] input[type="submit"]'
   );
   const textSelect = card
-    .locator('button, input[type="submit"]')
+    .locator('button, a, input[type="submit"]')
     .filter({ hasText: /^\s*select\s*$/i })
     .or(card.locator('input[type="submit"][value="Select" i]'));
-  const selectBtn = (await formSelect.count()) > 0 ? formSelect : textSelect;
-  if ((await selectBtn.count()) === 0) {
-    if (onAddressChooser(page.url())) {
-      await gotoCardmarket(page, page.url().replace(/\/Addresses(?:\?.*)?$/, ''));
-    }
-    return;
-  }
-  await selectBtn.first().evaluate((node) => {
-    const el = node as HTMLElement;
-    const form = el.closest('form');
-    if (form instanceof HTMLFormElement && typeof form.requestSubmit === 'function') {
-      if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) {
-        form.requestSubmit(el);
-        return;
+  if ((await form.count()) > 0 && (await formSelect.count()) === 0 && (await textSelect.count()) === 0) {
+    await form.evaluate((node) => {
+      const el = node as HTMLFormElement;
+      if (typeof el.requestSubmit === 'function') el.requestSubmit();
+      else el.submit();
+    });
+  } else {
+    const selectBtn = (await formSelect.count()) > 0 ? formSelect : textSelect;
+    if ((await selectBtn.count()) === 0) {
+      if (onAddressChooser(page.url())) {
+        await gotoCardmarket(page, page.url().replace(/\/Addresses(?:\?.*)?$/, ''));
       }
-      form.requestSubmit();
+      const chooseStill = await page
+        .locator('button, a')
+        .filter({ hasText: /choose shipping address/i })
+        .first()
+        .isVisible()
+        .catch(() => false);
+      if (chooseStill || onAddressChooser(page.url())) {
+        throw new Error(
+          'The matching address could not be selected, and Choose shipping address is still on the cart.'
+        );
+      }
       return;
     }
-    el.click();
-  });
-  await page.waitForURL((url) => !/\/ShoppingCart\/Addresses/i.test(url.toString()), { timeout: 15_000 }).catch(() => undefined);
+    await selectBtn.first().evaluate((node) => {
+      const el = node as HTMLElement;
+      const owner = el.closest('form');
+      if (owner instanceof HTMLFormElement && typeof owner.requestSubmit === 'function') {
+        if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) {
+          owner.requestSubmit(el);
+          return;
+        }
+        owner.requestSubmit();
+        return;
+      }
+      el.click();
+    });
+  }
+  await page
+    .waitForURL((url) => !/\/ShoppingCart\/Addresses/i.test(url.toString()), { timeout: 8_000 })
+    .catch(() => undefined);
   if (onAddressChooser(page.url())) {
     throw new Error('Select did not put the address on the order. The address list is still open.');
   }

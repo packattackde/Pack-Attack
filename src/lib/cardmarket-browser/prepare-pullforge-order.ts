@@ -57,6 +57,8 @@ export type PreparePullforgeOrderResult = {
   /** Things the admin must look at before paying (e.g. ship-to not set automatically). */
   warnings: string[];
   shipTo: 'customer' | 'warehouse' | 'manual';
+  /** True only after the cart page itself showed this order's address. */
+  addressOnCart: boolean;
   cart: Awaited<ReturnType<CardmarketBrowserFulfillment['getCartSummary']>>;
 };
 
@@ -283,6 +285,7 @@ export async function preparePullforgeOrderInCardmarket(
       lines,
       warnings,
       shipTo: shipTo.mode,
+      addressOnCart: shipTo.mode !== 'manual',
       cart,
     };
   } catch (error) {
@@ -307,12 +310,13 @@ export async function preparePullforgeOrderInCardmarket(
           lines,
           warnings,
           shipTo: shipTo.mode,
+          addressOnCart: shipTo.mode !== 'manual',
           cart,
         };
       }
       warnings.push(
         cartShowsAddedCards(cart.itemCount, lines.length)
-          ? `Cards are in the cart. The address step did not finish (${detail}). Check the address, then pay.`
+          ? `Cards are in the cart. The address is not on the order (${detail}). The order holds the queue until the address is on the cart or the cart is empty.`
           : `The cart was checked and shows ${cart.itemCount} article(s). ${detail}`
       );
       return {
@@ -321,6 +325,7 @@ export async function preparePullforgeOrderInCardmarket(
         lines,
         warnings,
         shipTo: 'manual',
+        addressOnCart: false,
         cart,
       };
     }

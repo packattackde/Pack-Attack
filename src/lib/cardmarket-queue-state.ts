@@ -17,6 +17,25 @@ export function cartShowsAddedCards(itemCount: number | null, added: number): bo
   return typeof itemCount === 'number' && itemCount > 0 && added > 0 && itemCount >= added;
 }
 
+/**
+ * What the worker is allowed to do with an order after it has touched the cart.
+ * pay: the cart count covers the cards and the address is on the order.
+ * hold: cards are in the cart, so the next order must wait, but it is not ready to pay.
+ * reject: the cart is empty or unreadable. Do not hold the queue.
+ */
+export function cartGate(input: {
+  itemCount: number | null;
+  cardsAdded: number;
+  addressOnCart: boolean;
+}): 'pay' | 'hold' | 'reject' {
+  const count = input.itemCount;
+  const hasItems = typeof count === 'number' && count > 0;
+  if (!hasItems) return 'reject';
+  if (input.cardsAdded > 0 && count < input.cardsAdded) return 'hold';
+  if (!input.addressOnCart) return 'hold';
+  return 'pay';
+}
+
 export function cardmarketQueueState(order: CardmarketQueueFields): CardmarketQueueState {
   if (order.cardmarketPaidAt) return 'paid';
   if (order.cardmarketPreparedAt) return 'ready';

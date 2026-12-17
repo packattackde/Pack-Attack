@@ -44,7 +44,6 @@ const HOST = process.env.CARDMARKET_WORKER_NAME?.trim() || hostname();
 
 const POLL_MS = intEnv('CARDMARKET_WORKER_POLL_MS', 3_000);
 /** While everything is fine: reload Cardmarket this often to notice a lost login early. */
-const SESSION_RECHECK_MS = intEnv('CARDMARKET_WORKER_SESSION_RECHECK_MS', 30 * 60_000);
 const JOB_TIMEOUT_MS = intEnv('CARDMARKET_WORKER_JOB_TIMEOUT_MS', 8 * 60_000);
 /** While waiting for a person: open Cardmarket in an empty browser at most this often. */
 const BLANK_NAVIGATE_MS = 2 * 60_000;
@@ -69,7 +68,8 @@ type PollResponse = { job: Job | null; queued: number; blockedBy: CartBlocker | 
 const config = { ...loadCardmarketBrowserConfigFromEnv(), applyStoredSession: false };
 
 let session: Session | null = null;
-let lastActiveCheckAt = 0;
+/** One Chrome connection for the life of the process. Connecting and dropping it every poll was breaking the cart. */
+let sharedBrowser: CardmarketBrowserFulfillment | null = null;
 let lastBlankNavigateAt = 0;
 let cartBlockedBy: string | null = null;
 /** How often to look at a cart that is waiting to be paid. Often enough to notice it was emptied. */
@@ -78,11 +78,10 @@ const CART_WATCH_MS = 20_000;
 let lastCartWatchAt = 0;
 /** The cart still has someone else's cards, so a claim was put back. */
 let cartOccupied = false;
-/** Address save is tried once per hold. Retrying it every look is what froze the line. */
-const addressSaveTried = new Set<string>();
+/** Next time an address save may be tried. A failure waits, instead of giving up or looping every look. */
+let addressRetryAt = 0;
 /** One automatic sign-in attempt per logged-out episode (repeated failures can lock an account). */
 let autoLoginTried = false;
-const requeueCounts = new Map<string, number>();
 let currentJob: { job: Job; fulfillment: CardmarketBrowserFulfillment } | null = null;
 let stopping = false;
 const startBuildId = readBuildId();
@@ -98,6 +97,17 @@ function log(message: string): void {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+function browserSession(): CardmarketBrowserFulfillment {
+  if (!sharedBrowser) sharedBrowser = new CardmarketBrowserFulfillment(config);
+  return sharedBrowser;
+}
+
+async function dropBrowser(): Promise<void> {
+  const current = sharedBrowser;
+  sharedBrowser = null;
+  if (current) await current.close().catch(() => undefined);
 }
 
 function readBuildId(): string | null {
@@ -147,41 +157,37 @@ const SESSION_MESSAGES: Record<Exclude<WorkerState, 'idle'>, string> = {
 };
 
 /**
- * Look at the Cardmarket browser.
- * - active: load the Cardmarket start page and read the login state.
- * - passive: only read the page that is open. An empty browser (about:blank) is sent to Cardmarket
- *   now and then; a page a person may be using is never navigated away.
- * - readonly: read the open page and nothing else — no navigation, no closing of extra tabs.
+ * Look at the Cardmarket browser without dropping the connection.
+ * Loading the homepage over an open cart is what trips the security check, so this only
+ * navigates when the window is blank. A payment page and a security check are left alone.
  */
-async function inspectSession(mode: 'active' | 'passive' | 'readonly'): Promise<Session> {
-  const fulfillment = new CardmarketBrowserFulfillment(config);
+async function inspectSession(mode: 'readonly' | 'blank'): Promise<Session> {
+  const fulfillment = browserSession();
   try {
-    const readOnly = mode === 'readonly';
-    let navigate = mode === 'active';
-    if (!navigate) {
-      const url = await fulfillment.currentUrl({ readOnly });
-      const emptyBrowser = /^(about:|chrome:|edge:)/i.test(url) || url === '';
-      if (emptyBrowser && mode === 'passive' && Date.now() - lastBlankNavigateAt > BLANK_NAVIGATE_MS) {
-        navigate = true;
-      } else if (!/cardmarket\.com/i.test(url) && !emptyBrowser) {
-        // Some other site (e.g. a payment page): leave it alone and keep what we knew.
-        return (
-          session ?? {
-            state: 'needs_login',
-            username: null,
-            message: `The browser is on ${safeHost(url)}, not on Cardmarket.`,
-          }
-        );
-      }
+    let navigate = false;
+    const url = await fulfillment.currentUrl({ readOnly: true });
+    const emptyBrowser = /^(about:|chrome:|edge:)/i.test(url) || url === '';
+    if (!emptyBrowser && !/cardmarket\.com/i.test(url)) {
+      return (
+        session ?? {
+          state: 'needs_login',
+          username: null,
+          message: `The browser is on ${safeHost(url)}, not on Cardmarket.`,
+        }
+      );
     }
-    if (navigate) lastBlankNavigateAt = Date.now();
+    if (mode === 'blank' && emptyBrowser && Date.now() - lastBlankNavigateAt > BLANK_NAVIGATE_MS) {
+      navigate = true;
+      lastBlankNavigateAt = Date.now();
+    }
 
-    const result = await fulfillment.checkSession({ navigate, readOnly });
+    const result = await fulfillment.checkSession({ navigate, readOnly: !navigate });
     if (result.state === 'ok') {
       return { state: 'idle', username: result.username, message: null };
     }
     return { state: result.state, username: null, message: SESSION_MESSAGES[result.state] };
   } catch (error) {
+    await dropBrowser();
     if (error instanceof CardmarketBrowserUnavailableError) {
       return { state: 'no_browser', username: null, message: error.message };
     }
@@ -190,8 +196,6 @@ async function inspectSession(mode: 'active' | 'passive' | 'readonly'): Promise<
       username: null,
       message: `Could not check the Cardmarket browser: ${errorMessage(error).slice(0, 300)}`,
     };
-  } finally {
-    await fulfillment.close().catch(() => undefined);
   }
 }
 
@@ -212,7 +216,7 @@ function hasLoginCredentials(): boolean {
 /** Sign in with the account from the environment (once per logged-out episode). */
 async function tryAutoLogin(): Promise<Session> {
   log('Not logged in — signing in with the configured Cardmarket account.');
-  const fulfillment = new CardmarketBrowserFulfillment(config);
+  const fulfillment = browserSession();
   try {
     const ok = await fulfillment.loginWithEnvCredentials();
     if (!ok) {
@@ -241,8 +245,6 @@ async function tryAutoLogin(): Promise<Session> {
       username: null,
       message: `Automatic sign-in failed: ${errorMessage(error).slice(0, 300)}`,
     };
-  } finally {
-    await fulfillment.close().catch(() => undefined);
   }
 }
 
@@ -265,9 +267,10 @@ async function runJob(job: Job): Promise<void> {
   const items = job.shipment.items.length;
   log(`Order ${job.orderId}: filling the cart (${items} item${items === 1 ? '' : 's'}).`);
   const startedAt = Date.now();
-  const fulfillment = new CardmarketBrowserFulfillment(config);
+  const fulfillment = browserSession();
   currentJob = { job, fulfillment };
   let timer: NodeJS.Timeout | undefined;
+  let timedOut = false;
   const ref = { orderId: job.orderId, claimedAt: job.claimedAt };
   // Keep reporting while the job runs, otherwise the admin page would show the worker as offline.
   const alive = setInterval(() => {
@@ -287,12 +290,13 @@ async function runJob(job: Job): Promise<void> {
         timer = setTimeout(() => reject(new JobTimeoutError()), JOB_TIMEOUT_MS);
       }),
     ]);
-    requeueCounts.delete(job.orderId);
     await reportResult({ ...ref, success: true, result });
     const seconds = Math.round((Date.now() - startedAt) / 1000);
     log(
-      `Order ${job.orderId}: cart ready in ${seconds}s (${result.cart.itemCount} item(s), ${result.cart.totalLabel ?? 'total unknown'})` +
-        (result.warnings.length ? ` — ${result.warnings.length} warning(s)` : '')
+      result.addressOnCart
+        ? `Order ${job.orderId}: cart ready in ${seconds}s (${result.cart.itemCount} item(s), ${result.cart.totalLabel ?? 'total unknown'})` +
+            (result.warnings.length ? ` — ${result.warnings.length} warning(s)` : '')
+        : `Order ${job.orderId}: cards are in the cart but the address is not on the order. Holding the queue.`
     );
   } catch (error) {
     if (stopping) return; // the shutdown handler already put the order back
@@ -309,22 +313,11 @@ async function runJob(job: Job): Promise<void> {
             ? 'needs_login'
             : 'no_browser';
       session = { state, username: null, message: SESSION_MESSAGES[state] };
-      const seen = requeueCounts.get(job.orderId) ?? 0;
-      if (seen < 1) {
-        // Not the order's fault: keep it queued and wait until a person fixed the browser.
-        requeueCounts.set(job.orderId, seen + 1);
-        await reportResult({ ...ref, success: false, requeue: true });
-        log(`Order ${job.orderId}: paused (${state}); stays in the queue.`);
-      } else {
-        requeueCounts.delete(job.orderId);
-        await reportResult({
-          ...ref,
-          success: false,
-          error: `${errorMessage(error)} (This stopped the order twice in a row — check the Cardmarket browser, then click Retry.)`,
-        });
-        log(`Order ${job.orderId}: failed twice with ${state}.`);
-      }
+      // The order is fine. A login or a security check must not take it out of the queue.
+      await reportResult({ ...ref, success: false, requeue: true });
+      log(`Order ${job.orderId}: paused (${state}); stays in the queue.`);
     } else {
+      if (error instanceof JobTimeoutError) timedOut = true;
       const message =
         error instanceof JobTimeoutError
           ? `Filling the cart took longer than ${Math.round(JOB_TIMEOUT_MS / 60_000)} minutes and was stopped. ` +
@@ -339,9 +332,11 @@ async function runJob(job: Job): Promise<void> {
   } finally {
     clearInterval(alive);
     if (timer) clearTimeout(timer);
-    await fulfillment.abort();
+    if (timedOut) {
+      await fulfillment.abort().catch(() => undefined);
+      sharedBrowser = null;
+    }
     currentJob = null;
-    lastActiveCheckAt = Date.now();
   }
 }
 
@@ -365,6 +360,7 @@ async function holdCartIfItHasItems(
         cartUrl: cart.url,
         game: gameForJob(job),
         shipTo: 'manual',
+        addressOnCart: false,
         warnings: [
           `${reason} Cards already in the cart were left there. This order holds the queue until the cart is empty.`,
         ],
@@ -410,14 +406,14 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
   if (!blocker.game) return;
   if (Date.now() - lastCartWatchAt < CART_WATCH_MS) return;
 
-  const fulfillment = new CardmarketBrowserFulfillment(config);
+  const fulfillment = browserSession();
   try {
     const pageUrl = await fulfillment.currentUrl({ readOnly: true });
     if (/checkout|payment|paypal/i.test(pageUrl)) {
       lastCartWatchAt = Date.now();
       return;
     }
-    let cart = await fulfillment.getCartSummary(blocker.game);
+    let cart = await fulfillment.getCartSummary(blocker.game, { readOnly: true });
     if (cart.itemCount === 0) {
       cart = await fulfillment.getCartSummary(blocker.game, { reload: true });
     }
@@ -429,22 +425,23 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
           `Order ${blocker.orderId} was added once and the cart is empty now. It was not added again.`
         );
       }
-      addressSaveTried.delete(blocker.orderId);
+      addressRetryAt = 0;
       cartOccupied = false;
       return;
     }
-    if (cart.itemCount > 0 && blocker.shipping && !addressSaveTried.has(blocker.orderId)) {
-      addressSaveTried.add(blocker.orderId);
+    if (cart.itemCount > 0 && blocker.shipping && Date.now() >= addressRetryAt) {
       try {
         const state = await fulfillment.cartAddressState(blocker.shipping);
         if (state === 'other') {
           await fulfillment.setCartShippingAddress(blocker.shipping, blocker.game);
+          addressRetryAt = 0;
           log(`Saved the shipping address for order ${blocker.orderId}.`);
         }
       } catch (error) {
         if (error instanceof CardmarketBotCheckError) throw error;
+        addressRetryAt = Date.now() + 45_000;
         log(
-          `Address was not saved for order ${blocker.orderId}. It will not be tried again. ${errorMessage(error)}`
+          `Address was not saved for order ${blocker.orderId}. Trying again in 45s. ${errorMessage(error)}`
         );
       }
     }
@@ -457,8 +454,6 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
     }
     log(`Could not read the cart for order ${blocker.orderId}: ${errorMessage(error)}`);
     lastCartWatchAt = Date.now();
-  } finally {
-    await fulfillment.close().catch(() => undefined);
   }
 }
 
@@ -474,14 +469,9 @@ async function tick(): Promise<void> {
     }
   }
 
-  const now = Date.now();
-  const recheckDue = session?.state === 'idle' && now - lastActiveCheckAt > SESSION_RECHECK_MS;
-  // A security check belongs to the person in that window. Read it only — do not attach in a way
-  // that closes tabs or loads another page over it.
+  // A security check belongs to the person in that window. Read it only — do not load another page over it.
   const waitingOnPerson = session?.state === 'bot_check' || session?.state === 'needs_login';
-  const look = waitingOnPerson ? 'readonly' : recheckDue ? 'active' : 'passive';
-  session = await inspectSession(look);
-  if (recheckDue && look === 'active') lastActiveCheckAt = now;
+  session = await inspectSession(waitingOnPerson ? 'readonly' : 'blank');
 
   if (session.state === 'no_browser' && START_CHROME) {
     await ensureCdpChrome().catch((error) => log(errorMessage(error)));
@@ -513,7 +503,7 @@ async function tick(): Promise<void> {
   if (!claimed.job) return;
 
   // One cart. Do not put the next order in until this game's cart is empty.
-  const fulfillment = new CardmarketBrowserFulfillment(config);
+  const fulfillment = browserSession();
   try {
     const cart = await fulfillment.getCartSummary(gameForJob(claimed.job));
     lastCartWatchAt = Date.now();
@@ -548,8 +538,6 @@ async function tick(): Promise<void> {
     }).catch((reportError) => log(`Could not put the order back: ${errorMessage(reportError)}`));
     log(`Could not read the cart, so order ${claimed.job.orderId} stays queued. ${errorMessage(error)}`);
     return;
-  } finally {
-    await fulfillment.close().catch(() => undefined);
   }
 
   await runJob(claimed.job);

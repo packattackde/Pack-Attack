@@ -8,6 +8,8 @@ export type CardmarketCartReadyPayload = {
   /** Things to check before paying (shown highlighted). */
   warnings?: string[];
   cartUrl?: string;
+  /** False when cards are in the cart but the address is not on the order yet. */
+  readyToPay?: boolean;
 };
 
 type NotifyResult = { sent: boolean; recipients: string[]; error?: string };
@@ -60,6 +62,7 @@ async function sendToAdmins(subject: string, bodyHtml: string): Promise<NotifyRe
 export async function notifyAdminsCardmarketCartReady(
   payload: CardmarketCartReadyPayload
 ): Promise<NotifyResult> {
+  const readyToPay = payload.readyToPay !== false;
   const cartUrl = payload.cartUrl ?? cardmarketShoppingCartUrl();
   const orderList = payload.pullforgeOrderIds.map((id) => `<li><code>${esc(id)}</code></li>`).join('');
   const lineList = (payload.lines ?? [])
@@ -70,10 +73,16 @@ export async function notifyAdminsCardmarketCartReady(
     .join('');
 
   return sendToAdmins(
-    `Cardmarket cart ready — ${payload.pullforgeOrderIds.length} Pullforge order(s)`,
+    readyToPay
+      ? `Cardmarket cart ready — ${payload.pullforgeOrderIds.length} Pullforge order(s)`
+      : `Cardmarket cart is holding — address is not on the order`,
     `
-      <h2 style="color:#fff;">Cardmarket cart prepared</h2>
-      <p>Pullforge order(s) were added to the Cardmarket basket. <strong>Payment is not done</strong> — check the cart, pay on Cardmarket, then click “Mark paid” on the order.</p>
+      <h2 style="color:#fff;">${readyToPay ? 'Cardmarket cart prepared' : 'Cardmarket cart is not ready to pay'}</h2>
+      <p>${
+        readyToPay
+          ? 'Pullforge order(s) were added to the Cardmarket basket. <strong>Payment is not done</strong> — check the cart, pay on Cardmarket, then click “Mark paid” on the order.'
+          : 'Cards are in the Cardmarket cart, but the shipping address is <strong>not</strong> on the order. Do not pay yet. The buying agent will keep trying to save the address. The next order waits until this cart is empty.'
+      }</p>
       <ul>${orderList}</ul>
       ${lineList ? `<p style="color:#94a3b8;">In the cart:</p><ul>${lineList}</ul>` : ''}
       ${warningList ? `<p style="color:#fbbf24;">Check before paying:</p><ul>${warningList}</ul>` : ''}

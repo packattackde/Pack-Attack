@@ -6,7 +6,7 @@ import {
   notifyAdminsCardmarketCartReady,
   notifyAdminsCardmarketOrderFailed,
 } from '@/lib/cardmarket-browser/notify-admin';
-import { shouldMarkCartReady } from '@/lib/cardmarket-queue-state';
+import { cartGate } from '@/lib/cardmarket-queue-state';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +42,7 @@ function sanitizeResult(raw: unknown): Prisma.InputJsonObject {
       .map((w) => str(w, 600))
       .filter((w): w is string => w !== null),
     lines,
+    addressOnCart: r.addressOnCart === true,
     cart: {
       itemCount: typeof cart.itemCount === 'number' ? cart.itemCount : null,
       totalLabel: str(cart.totalLabel, 200),
@@ -77,16 +78,29 @@ export async function POST(request: Request) {
   // meantime has a different (or no) claim time and is left alone.
   const claim: Prisma.OrderWhereInput = {
     id: orderId,
-    cardmarketStartedAt: claimedAt,
+    // A stored timestamp can differ by a millisecond from the ISO string the worker sends back.
+    // An exact match then drops the report and the order stays "running", which blocks the queue.
+    cardmarketStartedAt: {
+      gte: new Date(claimedAt.getTime() - 2_000),
+      lte: new Date(claimedAt.getTime() + 2_000),
+    },
     cardmarketPreparedAt: null,
   };
 
   if (body.success === true) {
     const result = sanitizeResult(body.result);
-    const reported = result as { cart?: { itemCount?: number | null }; shipTo?: string | null };
+    const reported = result as {
+      cart?: { itemCount?: number | null };
+      addressOnCart?: boolean;
+      lines?: unknown[];
+    };
     const itemCount = typeof reported.cart?.itemCount === 'number' ? reported.cart.itemCount : null;
-    const addressSaved = reported.shipTo === 'customer' || reported.shipTo === 'warehouse';
-    if (!shouldMarkCartReady(itemCount, addressSaved)) {
+    const gate = cartGate({
+      itemCount,
+      cardsAdded: Array.isArray(reported.lines) ? reported.lines.length : 0,
+      addressOnCart: reported.addressOnCart === true,
+    });
+    if (gate === 'reject') {
       const error =
         itemCount === 0
           ? 'The Cardmarket cart was empty, so this order was not left holding the queue.'
@@ -150,6 +164,7 @@ export async function POST(request: Request) {
       lines,
       warnings: result.warnings as string[],
       cartUrl: (result.cartUrl as string | null) ?? undefined,
+      readyToPay: gate === 'pay',
     }).catch((err) => console.error('Cardmarket notify email failed:', err));
 
     return NextResponse.json({ applied: true, state: 'ready' });

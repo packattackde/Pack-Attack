@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cardmarketQueueState,
+  cartGate,
   cartIsConfirmedEmpty,
   cartShowsAddedCards,
   parseCartItemCount,
@@ -62,6 +63,17 @@ describe('when a report may hold the cart', () => {
     assert.equal(shouldMarkCartReady(-1, false), false);
     assert.equal(shouldMarkCartReady(null, false), false);
     assert.equal(shouldMarkCartReady(-1, true), true);
+  });
+});
+
+describe('cart gates', () => {
+  it('is ready to pay only when the count covers the cards and the address is on the cart', () => {
+    assert.equal(cartGate({ itemCount: 2, cardsAdded: 2, addressOnCart: true }), 'pay');
+    assert.equal(cartGate({ itemCount: 2, cardsAdded: 2, addressOnCart: false }), 'hold');
+    assert.equal(cartGate({ itemCount: 1, cardsAdded: 2, addressOnCart: true }), 'hold');
+    assert.equal(cartGate({ itemCount: 0, cardsAdded: 1, addressOnCart: true }), 'reject');
+    assert.equal(cartGate({ itemCount: -1, cardsAdded: 1, addressOnCart: true }), 'reject');
+    assert.equal(cartGate({ itemCount: null, cardsAdded: 1, addressOnCart: false }), 'reject');
   });
 });
 
