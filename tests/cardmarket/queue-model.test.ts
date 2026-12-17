@@ -207,7 +207,7 @@ describe('identical copies are one printing', () => {
     assert.equal(groups[1]!.copies.length, 1);
   });
 
-  it('does not merge a different language, number, or product URL', () => {
+  it('does not merge a different language, number, or a different product URL', () => {
     const groups = groupIdenticalPrintings([
       { cardName: 'Fabled Passage', collectorNumber: '244', language: 'en' },
       { cardName: 'Fabled Passage', collectorNumber: '244', language: 'de' },
@@ -216,10 +216,32 @@ describe('identical copies are one printing', () => {
         cardName: 'Fabled Passage',
         collectorNumber: '244',
         language: 'en',
+        cardmarketProductUrl: 'https://www.cardmarket.com/en/Magic/Products/Singles/Throne-of-Eldraine/Fabled-Passage-V2',
+      },
+      {
+        cardName: 'Fabled Passage',
+        collectorNumber: '244',
+        language: 'en',
         cardmarketProductUrl: 'https://www.cardmarket.com/en/Magic/Products/Singles/Throne-of-Eldraine/Fabled-Passage',
       },
     ]);
     assert.equal(groups.length, 4);
+  });
+
+  it('keeps ten copies as one printing when only the copy already in the cart has a product URL', () => {
+    const page = 'https://www.cardmarket.com/en/Magic/Products/Singles/Throne-of-Eldraine/Fabled-Passage';
+    const copies = Array.from({ length: 10 }, (_, i) => ({
+      itemId: `id-${i}`,
+      cardName: 'Fabled Passage',
+      setName: 'Throne of Eldraine',
+      collectorNumber: '244',
+      language: 'English',
+      cardmarketProductUrl: i === 3 ? page : null,
+    }));
+    const groups = groupIdenticalPrintings(copies);
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0]!.copies.length, 10);
+    assert.equal(groups[0]!.item.cardmarketProductUrl, page);
   });
 });
 

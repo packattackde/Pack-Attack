@@ -84,11 +84,22 @@ export function printingKey(item: PullforgeOrderLine): string {
     item.setCode ?? '',
     item.collectorNumber ?? '',
     item.language ?? '',
-    item.cardmarketProductUrl ?? '',
     item.sourceGame ?? '',
   ]
     .join('\n')
     .toLowerCase();
+}
+
+function productUrl(item: PullforgeOrderLine): string {
+  return (item.cardmarketProductUrl ?? '').trim().toLowerCase();
+}
+
+/** A saved product URL and a blank one are the same card. Two different URLs are not. */
+function sameProductUrl(a: PullforgeOrderLine, b: PullforgeOrderLine): boolean {
+  const left = productUrl(a);
+  const right = productUrl(b);
+  if (!left || !right) return true;
+  return left === right;
 }
 
 export function groupIdenticalPrintings<T extends PullforgeOrderLine>(
@@ -97,9 +108,14 @@ export function groupIdenticalPrintings<T extends PullforgeOrderLine>(
   const groups: Array<{ item: T; copies: T[] }> = [];
   for (const item of items) {
     const key = printingKey(item);
-    const found = groups.find((group) => printingKey(group.item) === key);
-    if (found) found.copies.push(item);
-    else groups.push({ item, copies: [item] });
+    const found = groups.find((group) => printingKey(group.item) === key && sameProductUrl(group.item, item));
+    if (found) {
+      found.copies.push(item);
+      // One copy already has the Cardmarket page from the last add. Use that page for the rest.
+      if (!productUrl(found.item) && productUrl(item)) found.item = item;
+    } else {
+      groups.push({ item, copies: [item] });
+    }
   }
   return groups;
 }
@@ -145,7 +161,10 @@ export async function preparePullforgeOrderInCardmarket(
       `The Cardmarket cart already has ${existing.itemCount} item(s). They were left in place and this order was not added. Pay or finish that cart, then retry.`
     );
   }
-  if (options.topUp && (!samePrinting || shortfall == null)) {
+  if (options.topUp && shortfall == null) {
+    throw new Error('The cart could not be read, so the missing copies were not added.');
+  }
+  if (options.topUp && !samePrinting) {
     throw new Error(
       `The cart already has ${existing.itemCount} item(s) and the missing copies of this order cannot be told apart. They were left in place.`
     );
