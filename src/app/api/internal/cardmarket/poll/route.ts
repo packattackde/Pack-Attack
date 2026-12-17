@@ -109,6 +109,16 @@ export async function POST(request: Request) {
             zip: blocker.shippingZip,
             country: blocker.shippingCountry,
           },
+          items: blocker.items.map((item) => ({
+            itemId: item.id,
+            cardName: item.cardName,
+            sourceGame: item.sourceGame,
+            setName: item.setName,
+            setCode: item.setCode,
+            collectorNumber: item.collectorNumber,
+            language: item.language,
+            cardmarketProductUrl: item.cardmarketProductUrl,
+          })),
         }
       : null,
   });

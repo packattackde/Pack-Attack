@@ -13,6 +13,70 @@ export type CardmarketQueueFields = {
  * The cart page showed at least this many articles. An unread count is not a confirmation:
  * clicking add is not enough to say the card is in the cart.
  */
+/** How many articles appeared between two cart reads. A typed amount is not a count. */
+export function copiesLanded(before: number, after: number): number {
+  if (!Number.isInteger(before) || !Number.isInteger(after)) return 0;
+  if (before < 0 || after < 0 || after <= before) return 0;
+  return after - before;
+}
+
+/**
+ * Copies still missing from the cart. Null when the cart count was not read,
+ * so a later step does not add a full extra set on top of an unknown cart.
+ */
+export function copiesStillNeeded(inCart: number, ordered: number): number | null {
+  if (!Number.isInteger(inCart) || inCart < 0) return null;
+  if (!Number.isInteger(ordered) || ordered < 1) return 0;
+  return Math.max(0, ordered - inCart);
+}
+
+/**
+ * Buy from the cheapest sellers until the order is filled. A seller who has
+ * fewer copies than we ask for only contributes what they have.
+ */
+export function fillFromSellerStocks(stocks: number[], need: number): number {
+  let left = Math.max(0, need);
+  for (const stock of stocks) {
+    if (left <= 0) break;
+    const have = Number.isInteger(stock) && stock > 0 ? stock : 0;
+    left -= Math.min(have, left);
+  }
+  return Math.max(0, need) - left;
+}
+
+/**
+ * The live add loop: ask the next seller for what is still missing. A click that
+ * adds nothing (sold out, or the amount box was ignored and the row is gone) moves
+ * on. A click never counts for more than the copies still needed.
+ */
+export function copiesFromSellerClicks(
+  sellers: Array<{ seller: string; stock: number; perClick: number }>,
+  need: number
+): number {
+  const rows = sellers.map((seller) => ({
+    seller: seller.seller,
+    stock: Number.isInteger(seller.stock) ? seller.stock : 0,
+    perClick: Number.isInteger(seller.perClick) ? seller.perClick : 0,
+  }));
+  let left = Number.isInteger(need) && need > 0 ? need : 0;
+  const wanted = left;
+  const exhausted = new Set<string>();
+  let guard = 0;
+  while (left > 0 && guard < wanted + 3) {
+    guard += 1;
+    const seller = rows.find((row) => !exhausted.has(row.seller));
+    if (!seller) break;
+    const added = Math.min(Math.max(0, seller.perClick), Math.max(0, seller.stock), left);
+    if (added < 1) {
+      exhausted.add(seller.seller);
+      continue;
+    }
+    seller.stock -= added;
+    left -= added;
+  }
+  return wanted - left;
+}
+
 export function cartShowsAddedCards(itemCount: number | null, added: number): boolean {
   return typeof itemCount === 'number' && itemCount > 0 && added > 0 && itemCount >= added;
 }
@@ -27,11 +91,14 @@ export function cartGate(input: {
   itemCount: number | null;
   cardsAdded: number;
   addressOnCart: boolean;
+  /** How many cards the Pullforge order contains. A 1-of-10 cart is not ready to pay. */
+  ordered?: number;
 }): 'pay' | 'hold' | 'reject' {
   const count = input.itemCount;
   const hasItems = typeof count === 'number' && count > 0;
   if (!hasItems) return 'reject';
   if (input.cardsAdded > 0 && count < input.cardsAdded) return 'hold';
+  if (typeof input.ordered === 'number' && input.ordered > 0 && count < input.ordered) return 'hold';
   if (!input.addressOnCart) return 'hold';
   return 'pay';
 }

@@ -7,11 +7,12 @@ import type { ShippingAddressInput } from './types';
 import { cardmarketShoppingCartUrl } from './links';
 import { assertSingleCardmarketGameForLines } from './cardmarket-game';
 import { resolveShipToForCardmarket } from './ship-to';
-import { cartShowsAddedCards } from '../cardmarket-queue-state';
+import { cartShowsAddedCards, copiesLanded, copiesStillNeeded } from '../cardmarket-queue-state';
 import {
   CARDMARKET_SHIPPING_PER_SELLER_EUR,
   cardmarketLanguageName,
   confirmedOfferPlan,
+  sellerKey,
   type ParsedListing,
 } from './seller-rules';
 
@@ -68,6 +69,11 @@ export type PreparePullforgeOrderOptions = {
    * and wait for a person. `false` (queue worker): only check, and fail with a typed error.
    */
   interactiveLogin?: boolean;
+  /**
+   * The cart already holds part of this order. Add only the missing copies.
+   * Used when a 10-card order stopped after the first copy.
+   */
+  topUp?: boolean;
 };
 
 /** Same printing: one search and one add, however many copies the order asks for. */
@@ -129,16 +135,33 @@ export async function preparePullforgeOrderInCardmarket(
   const warnings: string[] = [];
   // A cart that already has cards belongs to the person who pays. Never clear it.
   const existing = await fulfillment.getCartSummary(game);
-  if (existing.itemCount > 0) {
+  const samePrinting = groupIdenticalPrintings(order.items).length === 1;
+  const shortfall = copiesStillNeeded(
+    existing.itemCount < 0 ? -1 : existing.itemCount,
+    order.items.length
+  );
+  if (existing.itemCount > 0 && !options.topUp) {
     throw new Error(
       `The Cardmarket cart already has ${existing.itemCount} item(s). They were left in place and this order was not added. Pay or finish that cart, then retry.`
     );
   }
+  if (options.topUp && (!samePrinting || shortfall == null)) {
+    throw new Error(
+      `The cart already has ${existing.itemCount} item(s) and the missing copies of this order cannot be told apart. They were left in place.`
+    );
+  }
+  if (options.topUp && shortfall === 0) {
+    // Every copy is already in the cart. Do not add more.
+  }
 
 
   const lines: PreparedCartLine[] = [];
+  const skipAdds = options.topUp && shortfall === 0;
   try {
     const groups = groupIdenticalPrintings(order.items);
+    if (skipAdds) {
+      // The cart already has every copy. Fall through to the address and the cart check.
+    } else {
     // Shipping is per seller, not per copy. Ten of one card is one seller, not ten searches.
     const extraEur = CARDMARKET_SHIPPING_PER_SELLER_EUR * Math.max(0, groups.length - 1);
     const opened: Array<{
@@ -187,65 +210,79 @@ export async function preparePullforgeOrderInCardmarket(
     // The offers were just read. The click checks the seller and the price again.
     // Opening every product a second time is what pushed a multi-copy order past the time limit.
     const plan = confirmedOfferPlan(opened.map((row) => row.listings));
+    // Running total from the cart page. A later card must not treat the earlier cards as its own.
+    let cartCount = options.topUp && existing.itemCount > 0 ? existing.itemCount : 0;
 
     for (let i = 0; i < opened.length; i++) {
       const row = opened[i]!;
-      const pick = plan[i]!;
       const item = row.item;
+      const wantedCopies = options.topUp ? (shortfall ?? row.copies.length) : row.copies.length;
+      const preferred = sellerKey(plan[i]?.seller);
+      const offers = [...row.listings].sort((a, b) => {
+        const aPreferred = sellerKey(a.seller) === preferred ? 0 : 1;
+        const bPreferred = sellerKey(b.seller) === preferred ? 0 : 1;
+        if (aPreferred !== bPreferred) return aPreferred - bPreferred;
+        return (a.priceEur ?? Number.POSITIVE_INFINITY) - (b.priceEur ?? Number.POSITIVE_INFINITY);
+      });
+      const exhausted = new Set<string>();
+      let need = wantedCopies;
+      let guard = 0;
       try {
-        const added = await fulfillment.addPlannedListing(
-          row.productUrl,
-          pick,
-          item.language,
-          row.copies.length
-        );
-        const got = Math.max(0, Math.min(added.copiesAdded, row.copies.length));
-        for (const copy of row.copies.slice(0, got)) {
-          lines.push({
-            itemId: copy.itemId,
-            cardName: copy.cardName,
-            productUrl: row.productUrl,
-            matchedBy: row.matchedBy,
-            seller: added.seller,
-            itemLocation: added.itemLocation,
-            salesCount: added.salesCount,
-            priceLabel: added.priceLabel,
-            condition: added.condition ?? null,
-            language: added.language ?? null,
-          });
+        while (need > 0 && guard < wantedCopies + 3) {
+          guard += 1;
+          const offer = offers.find((listing) => !exhausted.has(sellerKey(listing.seller)));
+          if (!offer) {
+            throw new Error(
+              `Only ${wantedCopies - need} of ${wantedCopies} copies could be added. No further seller had the rest at the rules.`
+            );
+          }
+          const before = cartCount;
+          let added: Awaited<ReturnType<CardmarketBrowserFulfillment['addPlannedListing']>>;
+          try {
+            added = await fulfillment.addPlannedListing(row.productUrl, offer, item.language, need);
+          } catch (error) {
+            if (error instanceof CardmarketBotCheckError) throw error;
+            exhausted.add(sellerKey(offer.seller));
+            continue;
+          }
+          const cart = await fulfillment.getCartSummary(game, { reload: true });
+          if (typeof cart.itemCount !== 'number' || cart.itemCount < 0) {
+            throw new Error(
+              'The cart could not be read after the add, so no further copies were added.'
+            );
+          }
+          const landed = copiesLanded(before, cart.itemCount);
+          if (landed < 1) {
+            exhausted.add(sellerKey(offer.seller));
+            continue;
+          }
+          const take = Math.min(landed, need);
+          const start = row.copies.length - need;
+          for (const copy of row.copies.slice(start, start + take)) {
+            lines.push({
+              itemId: copy.itemId,
+              cardName: copy.cardName,
+              productUrl: row.productUrl,
+              matchedBy: row.matchedBy,
+              seller: added.seller,
+              itemLocation: added.itemLocation,
+              salesCount: added.salesCount,
+              priceLabel: added.priceLabel,
+              condition: added.condition ?? null,
+              language: added.language ?? null,
+            });
+          }
+          need -= take;
+          cartCount = cart.itemCount;
         }
-        if (got < row.copies.length) {
+        if (need > 0) {
           throw new Error(
-            `Only ${got} of ${row.copies.length} copies could be added from ${added.seller ?? 'the chosen seller'}.`
+            `The cart has ${cartCount} of the ${order.items.length} cards in this order. The rest were not added.`
           );
         }
-        const cheapest = row.listings.reduce(
-          (min, listing) => Math.min(min, listing.priceEur ?? Number.POSITIVE_INFINITY),
-          Number.POSITIVE_INFINITY
-        );
-        if (row.matchedBy === 'set-approx') {
+        if (exhausted.size > 0) {
           warnings.push(
-            `${lineLabel(item)}: the set name only matched approximately — check the printing in the cart (${row.productUrl}).`
-          );
-        } else if (row.matchedBy === 'only-result') {
-          warnings.push(
-            `${lineLabel(item)}: no set stored on this order line; took the only Cardmarket result (${row.productUrl}).`
-          );
-        }
-        if (added.condition == null || added.language == null) {
-          warnings.push(
-            `${lineLabel(item)}: could not read condition/language from the listing row — check them in the cart.`
-          );
-        }
-        const wantedLanguage = cardmarketLanguageName(item.language);
-        if (added.language && added.language.toLowerCase() !== wantedLanguage.toLowerCase()) {
-          warnings.push(
-            `${lineLabel(item)}: wanted ${wantedLanguage} but the listing row reads ${added.language}. Check the cart.`
-          );
-        }
-        if ((added.priceEur ?? 0) > cheapest + 0.02) {
-          warnings.push(
-            `${lineLabel(item)}: paying ${added.priceLabel} at ${added.seller} because shipping is ${CARDMARKET_SHIPPING_PER_SELLER_EUR} € per seller and this seller has another card from the order.`
+            `${lineLabel(item)}: one seller did not have all ${wantedCopies} copies, so the rest were taken from other sellers.`
           );
         }
       } catch (error) {
@@ -254,6 +291,7 @@ export async function preparePullforgeOrderInCardmarket(
         }
         throw error;
       }
+    }
     }
 
     if (shipTo.mode === 'manual') {
@@ -289,47 +327,31 @@ export async function preparePullforgeOrderInCardmarket(
       cart,
     };
   } catch (error) {
-    // Cards are already in the cart: do not empty it, and do not drop the hold.
-    // A partial fill used to report a plain error, so the cart had cards and no order owned
-    // them. Every later order then waited forever.
-    if (lines.length > 0 && !(error instanceof CardmarketBotCheckError)) {
-      const detail = error instanceof Error ? error.message : String(error);
-      let cart;
-      try {
-        cart = await fulfillment.getCartSummary(game);
-      } catch {
-        throw error;
-      }
-      // Empty or unreadable: do not mark the order ready. A ready order holds the queue.
-      if (!cartShowsAddedCards(cart.itemCount, 1)) throw error;
-      const cartCheckFailed = detail.startsWith('The cart was checked after the add');
-      if (cartShowsAddedCards(cart.itemCount, lines.length) && cartCheckFailed) {
-        return {
-          cartUrl: cardmarketShoppingCartUrl({ game }),
-          game,
-          lines,
-          warnings,
-          shipTo: shipTo.mode,
-          addressOnCart: shipTo.mode !== 'manual',
-          cart,
-        };
-      }
-      warnings.push(
-        cartShowsAddedCards(cart.itemCount, lines.length)
-          ? `Cards are in the cart. The address is not on the order (${detail}). The order holds the queue until the address is on the cart or the cart is empty.`
-          : `The cart was checked and shows ${cart.itemCount} article(s). ${detail}`
-      );
-      return {
-        cartUrl: cardmarketShoppingCartUrl({ game }),
-        game,
-        lines,
-        warnings,
-        shipTo: 'manual',
-        addressOnCart: false,
-        cart,
-      };
+    // A short cart is not a finished order. One copy of a ten-card order used to land here
+    // and get reported as done, with the address blamed for the missing nine.
+    if (error instanceof CardmarketBotCheckError) throw error;
+    const detail = error instanceof Error ? error.message : String(error);
+    let cart;
+    try {
+      cart = await fulfillment.getCartSummary(game);
+    } catch {
+      throw error;
     }
-    throw error;
+    if (!cartShowsAddedCards(cart.itemCount, order.items.length)) {
+      throw error;
+    }
+    warnings.push(
+      `All ${order.items.length} cards are in the cart. The address is not on the order (${detail}). The order holds the queue until the address is on the cart or the cart is empty.`
+    );
+    return {
+      cartUrl: cardmarketShoppingCartUrl({ game }),
+      game,
+      lines,
+      warnings,
+      shipTo: 'manual',
+      addressOnCart: false,
+      cart,
+    };
   }
 }
 

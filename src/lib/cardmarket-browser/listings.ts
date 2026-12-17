@@ -1,4 +1,5 @@
 import type { Locator, Page } from 'playwright';
+import { copiesLanded } from '../cardmarket-queue-state';
 import { gotoCardmarket } from './bot-guard';
 import {
   CARDMARKET_GERMANY_COUNTRY_INPUT,
@@ -259,12 +260,14 @@ export async function addListingFromSeller(
 
     const { enforceSingleTab } = await import('./single-tab');
     const before = await headerCartCount(page);
-    const copiesAdded = await fillRowCopies(row, copies);
+    await fillRowCopies(row, copies);
     await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
     await waitForCartCountToRise(page, before);
     await enforceSingleTab(page);
     const after = await headerCartCount(page);
-    const seen = before >= 0 && after > before ? Math.min(copiesAdded, after - before) : copiesAdded;
+    // The number typed into the amount box is not a count. Only a rising header badge counts,
+    // and the cart page is checked again by the caller before the order is called done.
+    const seen = copiesLanded(before, after);
     return {
       ...match,
       priceEur: price,

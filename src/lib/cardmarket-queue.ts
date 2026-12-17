@@ -55,7 +55,19 @@ export async function findCardmarketCartBlocker(excludeOrderId?: string) {
       shippingZip: true,
       shippingCountry: true,
       cardmarketPreparedAt: true,
-      items: { select: { cardName: true, sourceGame: true, cardmarketProductUrl: true } },
+      items: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          cardName: true,
+          sourceGame: true,
+          setName: true,
+          setCode: true,
+          collectorNumber: true,
+          language: true,
+          cardmarketProductUrl: true,
+        },
+      },
     },
   });
 }

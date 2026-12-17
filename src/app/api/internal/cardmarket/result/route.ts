@@ -69,6 +69,12 @@ export async function POST(request: Request) {
   }
 
   const orderId = str(body.orderId, 60);
+  if (body.topUp === true) {
+    if (!orderId) return NextResponse.json({ error: 'orderId is required' }, { status: 400 });
+    if (body.success !== true) return NextResponse.json({ applied: false });
+    return applyCartTopUp(orderId, body.result);
+  }
+
   const claimedAt = typeof body.claimedAt === 'string' ? new Date(body.claimedAt) : null;
   if (!orderId || !claimedAt || Number.isNaN(claimedAt.getTime())) {
     return NextResponse.json({ error: 'orderId and claimedAt are required' }, { status: 400 });
@@ -95,10 +101,12 @@ export async function POST(request: Request) {
       lines?: unknown[];
     };
     const itemCount = typeof reported.cart?.itemCount === 'number' ? reported.cart.itemCount : null;
+    const ordered = await prisma.orderItem.count({ where: { orderId } });
     const gate = cartGate({
       itemCount,
       cardsAdded: Array.isArray(reported.lines) ? reported.lines.length : 0,
       addressOnCart: reported.addressOnCart === true,
+      ordered,
     });
     if (gate === 'reject') {
       const error =
@@ -159,13 +167,15 @@ export async function POST(request: Request) {
         .filter(Boolean)
         .join(' · ')
     );
-    notifyAdminsCardmarketCartReady({
-      pullforgeOrderIds: [orderId],
-      lines,
-      warnings: result.warnings as string[],
-      cartUrl: (result.cartUrl as string | null) ?? undefined,
-      readyToPay: gate === 'pay',
-    }).catch((err) => console.error('Cardmarket notify email failed:', err));
+    if (ordered > 0 && itemCount != null && itemCount >= ordered) {
+      notifyAdminsCardmarketCartReady({
+        pullforgeOrderIds: [orderId],
+        lines,
+        warnings: result.warnings as string[],
+        cartUrl: (result.cartUrl as string | null) ?? undefined,
+        readyToPay: gate === 'pay',
+      }).catch((err) => console.error('Cardmarket notify email failed:', err));
+    }
 
     return NextResponse.json({ applied: true, state: 'ready' });
   }
@@ -190,4 +200,67 @@ export async function POST(request: Request) {
     console.error('Cardmarket notify email failed:', err)
   );
   return NextResponse.json({ applied: true, state: 'error' });
+}
+
+/**
+ * The cart already holds this order and the worker added the copies that were missing.
+ * Does not mark the order paid and does not release the hold.
+ */
+async function applyCartTopUp(orderId: string, raw: unknown) {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, cardmarketPreparedAt: { not: null }, cardmarketPaidAt: null },
+    select: { id: true, _count: { select: { items: true } } },
+  });
+  if (!order) return NextResponse.json({ applied: false });
+
+  const ordered = order._count.items;
+  const result = sanitizeResult(raw);
+  const cart = result.cart as { itemCount?: number | null };
+  const itemCount = typeof cart.itemCount === 'number' ? cart.itemCount : null;
+  if (itemCount == null || itemCount < 1) return NextResponse.json({ applied: false });
+
+  const lines = Array.isArray(result.lines) ? result.lines : [];
+  const addressOnCart = result.addressOnCart === true;
+  const gate = cartGate({
+    itemCount,
+    cardsAdded: lines.length,
+    addressOnCart,
+    ordered,
+  });
+
+  await prisma.order.update({
+    where: { id: orderId },
+    data: {
+      cardmarketResult: result,
+      cardmarketLastError:
+        itemCount < ordered ? `Cart has ${itemCount} of ${ordered} cards. Still adding the rest.` : null,
+    },
+  });
+
+  const savedLines = lines as Array<{ itemId?: string | null; productUrl?: string | null }>;
+  await Promise.all(
+    savedLines
+      .filter((line) => line.itemId && line.productUrl)
+      .map((line) =>
+        prisma.orderItem.updateMany({
+          where: { id: line.itemId!, orderId },
+          data: { cardmarketProductUrl: line.productUrl! },
+        })
+      )
+  );
+
+  if (itemCount >= ordered) {
+    const readable = (result.lines as Array<Record<string, string | number | null>>).map((l) =>
+      [l.cardName, l.priceLabel, l.seller ? `seller ${l.seller}` : null, l.productUrl].filter(Boolean).join(' · ')
+    );
+    notifyAdminsCardmarketCartReady({
+      pullforgeOrderIds: [orderId],
+      lines: readable,
+      warnings: result.warnings as string[],
+      cartUrl: (result.cartUrl as string | null) ?? undefined,
+      readyToPay: gate === 'pay',
+    }).catch((err) => console.error('Cardmarket notify email failed:', err));
+  }
+
+  return NextResponse.json({ applied: true, state: gate, itemCount, ordered });
 }

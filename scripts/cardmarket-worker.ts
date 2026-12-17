@@ -36,7 +36,11 @@ import {
 } from '../src/lib/cardmarket-browser/prepare-pullforge-order';
 import { ensureCdpChrome } from './cardmarket-ensure-cdp';
 import { assertSingleCardmarketGameForLines } from '../src/lib/cardmarket-browser/cardmarket-game';
-import { cartIsConfirmedEmpty, shouldMarkCartReady } from '../src/lib/cardmarket-queue-state';
+import {
+  cartIsConfirmedEmpty,
+  copiesStillNeeded,
+  shouldMarkCartReady,
+} from '../src/lib/cardmarket-queue-state';
 
 const BASE = (process.env.PULLFORGE_URL?.trim() || 'https://pack-attack.de').replace(/\/$/, '');
 const KEY = process.env.FULFILLMENT_SCRIPT_KEY?.trim().replace(/\r/g, '') ?? '';
@@ -61,6 +65,7 @@ type CartBlocker = {
   orderId: string;
   game?: string;
   shipping?: { name: string; street: string; city: string; zip: string; country: string };
+  items?: PullforgeOrderShipment['items'];
 };
 type PollResponse = { job: Job | null; queued: number; blockedBy: CartBlocker | null };
 
@@ -80,6 +85,8 @@ let lastCartWatchAt = 0;
 let cartOccupied = false;
 /** Next time an address save may be tried. A failure waits, instead of giving up or looping every look. */
 let addressRetryAt = 0;
+/** Back off after a short cart could not be filled, so a sold-out seller is not clicked every poll. */
+let topUpRetryAt = 0;
 /** One automatic sign-in attempt per logged-out episode (repeated failures can lock an account). */
 let autoLoginTried = false;
 let currentJob: { job: Job; fulfillment: CardmarketBrowserFulfillment } | null = null;
@@ -292,11 +299,14 @@ async function runJob(job: Job): Promise<void> {
     ]);
     await reportResult({ ...ref, success: true, result });
     const seconds = Math.round((Date.now() - startedAt) / 1000);
+    const shown = result.cart.itemCount;
     log(
-      result.addressOnCart
-        ? `Order ${job.orderId}: cart ready in ${seconds}s (${result.cart.itemCount} item(s), ${result.cart.totalLabel ?? 'total unknown'})` +
+      typeof shown === 'number' && shown < items
+        ? `Order ${job.orderId}: cart has ${shown} of ${items} cards. Not done.`
+        : result.addressOnCart
+          ? `Order ${job.orderId}: cart ready in ${seconds}s (${shown} of ${items} item(s), ${result.cart.totalLabel ?? 'total unknown'})` +
             (result.warnings.length ? ` — ${result.warnings.length} warning(s)` : '')
-        : `Order ${job.orderId}: cards are in the cart but the address is not on the order. Holding the queue.`
+          : `Order ${job.orderId}: all ${items} cards are in the cart but the address is not on the order. Holding the queue.`
     );
   } catch (error) {
     if (stopping) return; // the shutdown handler already put the order back
@@ -414,7 +424,7 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
       return;
     }
     let cart = await fulfillment.getCartSummary(blocker.game, { readOnly: true });
-    if (cart.itemCount === 0) {
+    if (cart.itemCount <= 0) {
       cart = await fulfillment.getCartSummary(blocker.game, { reload: true });
     }
     lastCartWatchAt = Date.now();
@@ -426,7 +436,45 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
         );
       }
       addressRetryAt = 0;
+      topUpRetryAt = 0;
       cartOccupied = false;
+      return;
+    }
+    const ordered = blocker.items?.length ?? 0;
+    const missing = copiesStillNeeded(cart.itemCount, ordered);
+    if (
+      missing != null &&
+      missing > 0 &&
+      blocker.items &&
+      blocker.items.length > 0 &&
+      blocker.shipping &&
+      Date.now() >= topUpRetryAt
+    ) {
+      log(`Order ${blocker.orderId}: cart has ${cart.itemCount} of ${ordered}. Adding the missing ${missing}.`);
+      try {
+        const result = await preparePullforgeOrderInCardmarket(
+          fulfillment,
+          { orderId: blocker.orderId, shipping: blocker.shipping, items: blocker.items },
+          { interactiveLogin: false, topUp: true }
+        );
+        await reportResult({ orderId: blocker.orderId, topUp: true, success: true, result });
+        topUpRetryAt = 0;
+        log(
+          `Order ${blocker.orderId}: cart now shows ${result.cart.itemCount} of ${ordered}` +
+            (result.addressOnCart ? ', address on the order.' : '. Address is still not on the order.')
+        );
+      } catch (error) {
+        if (error instanceof CardmarketBotCheckError) throw error;
+        const message = errorMessage(error);
+        topUpRetryAt = message.includes('cannot be told apart')
+          ? Number.POSITIVE_INFINITY
+          : Date.now() + 45_000;
+        log(
+          topUpRetryAt === Number.POSITIVE_INFINITY
+            ? `Order ${blocker.orderId}: the cart is short and the missing cards are different printings, so nothing else was added. ${message}`
+            : `Order ${blocker.orderId}: the missing cards were not added. Trying again in 45s. ${message}`
+        );
+      }
       return;
     }
     if (cart.itemCount > 0 && blocker.shipping && Date.now() >= addressRetryAt) {
