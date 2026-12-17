@@ -81,7 +81,17 @@ export default async function Home({
           where: { isActive: true, imageUrl: { not: '' } },
           orderBy: [{ featured: 'desc' }, { popularity: 'desc' }, { createdAt: 'desc' }],
           take: 3,
-          select: { id: true, name: true, imageUrl: true, price: true },
+          select: {
+            id: true,
+            name: true,
+            imageUrl: true,
+            price: true,
+            cards: {
+              orderBy: { coinValue: 'desc' },
+              take: 1,
+              select: { name: true, imageUrlGatherer: true, imageUrlScryfall: true },
+            },
+          },
         }),
       ]);
 
@@ -112,12 +122,17 @@ export default async function Home({
 
     const heroCards = uniqueCards([...fromPulls, ...fromCatalog]);
 
-    const boxes: LandingBox[] = featuredBoxes.map((b) => ({
-      id: b.id,
-      name: b.name,
-      imageUrl: b.imageUrl,
-      price: Number(b.price),
-    }));
+    const boxes: LandingBox[] = featuredBoxes.map((b) => {
+      const chase = b.cards[0];
+      const cardImage = chase?.imageUrlGatherer?.trim() || chase?.imageUrlScryfall?.trim() || '';
+      return {
+        id: b.id,
+        name: b.name,
+        imageUrl: cardImage || b.imageUrl,
+        cardName: chase?.name || '',
+        price: Number(b.price),
+      };
+    });
 
     const stats: LandingStats = {
       packsRipped: formatCount(pullCount),

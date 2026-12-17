@@ -261,18 +261,19 @@ export function LandingPageCardBack({
             <p className="font-jp text-sm tracking-[0.4em] text-[#8b5cf6]">ボックス — BOXES</p>
             <h2 className="mt-2 font-orbitron text-3xl tracking-[0.18em] sm:text-4xl">LIVE IN THE DISTRICT</h2>
           </div>
-          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-3">
+          <div className="mx-auto grid max-w-5xl grid-cols-1 justify-items-center gap-10 sm:grid-cols-3">
             {boxes.map((box) => (
-              <Link key={box.id} href={`/open/${box.id}`} className="block transition-transform hover:-translate-y-1">
-                <ForgeFrame>
-                  <div className="px-4 py-3 font-orbitron text-xs tracking-[0.16em] text-[#b7b1cf]">{box.name}</div>
-                  <div className="relative aspect-video bg-[#05040c]">
-                    <img src={box.imageUrl} alt={box.name} className="absolute inset-0 h-full w-full object-cover" />
-                    <span className="absolute bottom-2 right-2 bg-[#ff2ea6] px-2 py-1 font-orbitron text-xs font-bold text-[#14041f]">
-                      {box.price.toLocaleString()} coins
-                    </span>
-                  </div>
-                </ForgeFrame>
+              <Link key={box.id} href={`/open/${box.id}`} className="group flex w-full max-w-[260px] flex-col items-center text-center transition-transform hover:-translate-y-1">
+                <div className="relative aspect-[5/7] w-full overflow-hidden rounded-xl border border-[#23e6ff]/35 bg-black shadow-[0_18px_40px_rgba(0,0,0,0.6),0_0_28px_rgba(255,46,166,0.22)]">
+                  <img src={box.imageUrl} alt={box.cardName || box.name} className="h-full w-full object-contain" />
+                </div>
+                <h3 className="mt-4 font-orbitron text-sm leading-snug tracking-wide text-[#eeecf7] group-hover:text-[#23e6ff] sm:text-base">{box.name}</h3>
+                {box.cardName && box.cardName !== box.name && (
+                  <p className="mt-1 text-sm text-[#9a94b8]">{box.cardName}</p>
+                )}
+                <span className="mt-3 bg-[#ff2ea6] px-3 py-1 font-orbitron text-xs font-bold text-[#14041f]">
+                  {box.price.toLocaleString()} coins
+                </span>
               </Link>
             ))}
           </div>

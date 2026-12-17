@@ -18,6 +18,7 @@ export type LandingBox = {
   id: string;
   name: string;
   imageUrl: string;
+  cardName: string;
   price: number;
 };
 
@@ -344,19 +345,17 @@ export function LandingPage({
           <div className="font-jp text-[#8b5cf6] tracking-[8px] text-sm drop-shadow-[0_0_12px_rgba(139,92,246,0.7)]">ボックス — BOXES</div>
           <h2 className="font-orbitron text-[clamp(1.4rem,5vw,2.5rem)] tracking-wider mt-2.5 text-[#eeecf7] drop-shadow-[0_0_22px_rgba(35,230,255,0.4)]">LIVE IN THE DISTRICT</h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-[1160px] mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 max-w-[900px] mx-auto justify-items-center">
           {boxes.map((box) => (
-            <Link key={box.id} href={`/open/${box.id}`} className="rounded-[10px] overflow-hidden border border-[rgba(139,92,246,0.4)] bg-[#0c0a1a] shadow-[0_14px_38px_rgba(0,0,0,0.55)] hover:-translate-y-1.5 hover:border-[#ff2ea6] hover:shadow-[0_0_28px_rgba(255,46,166,0.3)] transition-all">
-              <div className="flex items-center gap-1.5 px-3 py-2.5 bg-gradient-to-b from-[#191430] to-[#120e26] border-b border-[rgba(139,92,246,0.3)]">
-                <i className="w-2.5 h-2.5 rounded-full bg-[#ff2ea6] shadow-[0_0_6px_#ff2ea6]" />
-                <i className="w-2.5 h-2.5 rounded-full bg-[#e8b34b] shadow-[0_0_6px_#e8b34b]" />
-                <i className="w-2.5 h-2.5 rounded-full bg-[#23e6ff] shadow-[0_0_6px_#23e6ff]" />
-                <em className="ml-2 not-italic font-orbitron text-[0.68rem] text-[#9a94b8] tracking-[2px] truncate">{box.name}</em>
+            <Link key={box.id} href={`/open/${box.id}`} className="group flex w-full max-w-[240px] flex-col items-center text-center transition-transform hover:-translate-y-1.5">
+              <div className="relative aspect-[5/7] w-full overflow-hidden rounded-xl border border-[rgba(139,92,246,0.45)] bg-black shadow-[0_14px_38px_rgba(0,0,0,0.55)] group-hover:border-[#ff2ea6] group-hover:shadow-[0_0_28px_rgba(255,46,166,0.3)]">
+                <img src={box.imageUrl} alt={box.cardName || box.name} className="h-full w-full object-contain" />
               </div>
-              <div className="relative aspect-video bg-[#0c0a1a]">
-                <img src={box.imageUrl} alt={box.name} className="absolute inset-0 w-full h-full object-cover" />
-                <div className="absolute bottom-2 right-2 font-orbitron text-xs px-2 py-1 rounded bg-[#ff2ea6] text-[#14041f] font-bold">{box.price.toLocaleString()} coins</div>
-              </div>
+              <h3 className="mt-4 font-orbitron text-sm leading-snug tracking-wide text-[#eeecf7] group-hover:text-[#ff2ea6]">{box.name}</h3>
+              {box.cardName && box.cardName !== box.name && (
+                <p className="mt-1 text-sm text-[#9a94b8]">{box.cardName}</p>
+              )}
+              <span className="mt-3 rounded bg-[#ff2ea6] px-3 py-1 font-orbitron text-xs font-bold text-[#14041f]">{box.price.toLocaleString()} coins</span>
             </Link>
           ))}
         </div>
