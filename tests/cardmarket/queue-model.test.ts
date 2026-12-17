@@ -6,6 +6,7 @@ import {
   cartIsConfirmedEmpty,
   cartShowsAddedCards,
   copiesFromSellerClicks,
+  copyAttemptLimit,
   copiesLanded,
   copiesStillNeeded,
   fillFromSellerStocks,
@@ -175,6 +176,12 @@ describe('multi-copy adds are proven by the cart, then filled from the next sell
       ),
       4
     );
+  });
+
+  it('keeps looking past sellers who already sold their copy', () => {
+    assert.equal(copyAttemptLimit(20, 2), 24);
+    assert.ok(copyAttemptLimit(20, 2) > 2 + 3);
+    assert.equal(copyAttemptLimit(0, 10), 12);
   });
 });
 

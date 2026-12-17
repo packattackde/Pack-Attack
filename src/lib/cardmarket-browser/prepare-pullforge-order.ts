@@ -7,7 +7,12 @@ import type { ShippingAddressInput } from './types';
 import { cardmarketShoppingCartUrl } from './links';
 import { assertSingleCardmarketGameForLines } from './cardmarket-game';
 import { resolveShipToForCardmarket } from './ship-to';
-import { cartShowsAddedCards, copiesLanded, copiesStillNeeded } from '../cardmarket-queue-state';
+import {
+  cartShowsAddedCards,
+  copiesLanded,
+  copiesStillNeeded,
+  copyAttemptLimit,
+} from '../cardmarket-queue-state';
 import {
   CARDMARKET_SHIPPING_PER_SELLER_EUR,
   cardmarketLanguageName,
@@ -247,7 +252,11 @@ export async function preparePullforgeOrderInCardmarket(
       let need = wantedCopies;
       let guard = 0;
       try {
-        while (need > 0 && guard < wantedCopies + 3) {
+        // A sold-out seller still costs one try. The limit has to cover every seller on the
+        // page, not just the copies still missing, or a 2-card remainder stops on the sellers
+        // who already sold their copy.
+        const attemptLimit = copyAttemptLimit(offers.length, wantedCopies);
+        while (need > 0 && guard < attemptLimit) {
           guard += 1;
           const offer = offers.find((listing) => !exhausted.has(sellerKey(listing.seller)));
           if (!offer) {

@@ -49,6 +49,13 @@ export function fillFromSellerStocks(stocks: number[], need: number): number {
  * adds nothing (sold out, or the amount box was ignored and the row is gone) moves
  * on. A click never counts for more than the copies still needed.
  */
+/** How many seller clicks a fill may use. Sold-out rows must not eat the copies still needed. */
+export function copyAttemptLimit(sellerCount: number, copiesNeeded: number): number {
+  const sellers = Number.isInteger(sellerCount) && sellerCount > 0 ? sellerCount : 0;
+  const copies = Number.isInteger(copiesNeeded) && copiesNeeded > 0 ? copiesNeeded : 0;
+  return sellers + copies + 2;
+}
+
 export function copiesFromSellerClicks(
   sellers: Array<{ seller: string; stock: number; perClick: number }>,
   need: number

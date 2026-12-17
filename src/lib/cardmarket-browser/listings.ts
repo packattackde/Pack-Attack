@@ -218,7 +218,9 @@ export async function addListingFromSeller(
     throw new Error('The chosen offer has no seller or price.');
   }
 
-  for (let site = 1; site <= MAX_LISTING_PAGES; site++) {
+  // The offer was taken from the first page. If that row is gone, it was bought or pulled.
+  // Walking later pages for a missing row is what made a sold-out seller cost half a minute.
+  for (let site = 1; site <= 1; site++) {
     if (site > 1) {
       const href = await page
         .locator('a[aria-label="Next page"]')
@@ -235,15 +237,7 @@ export async function addListingFromSeller(
       .filter((row) => sellerKey(row.seller) === wantedSeller && listingMatchesRules(row, rules))
       .sort((a, b) => (a.priceEur ?? Number.POSITIVE_INFINITY) - (b.priceEur ?? Number.POSITIVE_INFINITY));
     const match = mine[0];
-    if (!match || (match.priceEur ?? Number.POSITIVE_INFINITY) > ceiling) {
-      const href = await page
-        .locator('a[aria-label="Next page"]')
-        .first()
-        .getAttribute('href')
-        .catch(() => null);
-      if (!listingPageUrl(page.url(), href)) break;
-      continue;
-    }
+    if (!match || (match.priceEur ?? Number.POSITIVE_INFINITY) > ceiling) break;
 
     const row = page.locator('.article-row').nth(match.rowIndex);
     const sellerText = (await row.locator('a[href*="/Users/"]').first().textContent())?.trim() ?? '';
