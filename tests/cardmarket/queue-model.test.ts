@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cardmarketQueueState,
+  cartShowsAddedCards,
   parseCartItemCount,
   shouldMarkCartReady,
 } from '../../src/lib/cardmarket-queue-state';
@@ -59,6 +60,17 @@ describe('when a report may hold the cart', () => {
     assert.equal(shouldMarkCartReady(-1, false), false);
     assert.equal(shouldMarkCartReady(null, false), false);
     assert.equal(shouldMarkCartReady(-1, true), true);
+  });
+});
+
+describe('cart confirmation after add', () => {
+  it('counts only a cart page that shows at least the cards that were added', () => {
+    assert.equal(cartShowsAddedCards(1, 1), true);
+    assert.equal(cartShowsAddedCards(4, 4), true);
+    assert.equal(cartShowsAddedCards(3, 4), false);
+    assert.equal(cartShowsAddedCards(0, 1), false);
+    assert.equal(cartShowsAddedCards(-1, 1), false);
+    assert.equal(cartShowsAddedCards(null, 1), false);
   });
 });
 

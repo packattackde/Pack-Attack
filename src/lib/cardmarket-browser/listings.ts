@@ -257,8 +257,9 @@ export async function addListingFromSeller(
     }
 
     const { enforceSingleTab } = await import('./single-tab');
+    const before = await headerCartCount(page);
     await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
-    await page.waitForTimeout(250);
+    await waitForCartCountToRise(page, before);
     await enforceSingleTab(page);
     return { ...match, priceEur: price, priceLabel: priceText || match.priceLabel };
   }
@@ -276,8 +277,35 @@ export async function addCheapestListingMatchingRules(
 
   const { enforceSingleTab } = await import('./single-tab');
   const row = page.locator('.article-row').nth(pick.rowIndex);
+  const before = await headerCartCount(page);
   await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
-  await page.waitForTimeout(600);
+  await waitForCartCountToRise(page, before);
   await enforceSingleTab(page);
   return pick;
+}
+
+/** Number on the header cart link. -1 when the page does not show one. No nested functions. */
+async function headerCartCount(page: Page): Promise<number> {
+  return page
+    .evaluate(() => {
+      const el = document.querySelector('#shoppingCartIcon, a[href*="/ShoppingCart"]');
+      const text = ((el && el.textContent) || '').replace(/\s+/g, ' ');
+      const match = text.match(/\d+/);
+      return match ? Number.parseInt(match[0], 10) : -1;
+    })
+    .catch(() => -1);
+}
+
+/** Give the add request time to land before the tab leaves the product page. */
+async function waitForCartCountToRise(page: Page, before: number): Promise<void> {
+  if (before < 0) {
+    await page.waitForTimeout(800);
+    return;
+  }
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(200);
+    const now = await headerCartCount(page);
+    if (now > before) return;
+  }
 }

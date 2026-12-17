@@ -9,6 +9,14 @@ export type CardmarketQueueFields = {
   cardmarketLastError: string | null;
 };
 
+/**
+ * The cart page showed at least this many articles. An unread count is not a confirmation:
+ * clicking add is not enough to say the card is in the cart.
+ */
+export function cartShowsAddedCards(itemCount: number | null, added: number): boolean {
+  return typeof itemCount === 'number' && itemCount > 0 && added > 0 && itemCount >= added;
+}
+
 export function cardmarketQueueState(order: CardmarketQueueFields): CardmarketQueueState {
   if (order.cardmarketPaidAt) return 'paid';
   if (order.cardmarketPreparedAt) return 'ready';

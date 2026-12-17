@@ -7,7 +7,7 @@ import type { ShippingAddressInput } from './types';
 import { cardmarketShoppingCartUrl } from './links';
 import { assertSingleCardmarketGameForLines } from './cardmarket-game';
 import { resolveShipToForCardmarket } from './ship-to';
-import { shouldMarkCartReady } from '../cardmarket-queue-state';
+import { cartShowsAddedCards } from '../cardmarket-queue-state';
 import {
   CARDMARKET_SHIPPING_PER_SELLER_EUR,
   cardmarketLanguageName,
@@ -238,10 +238,15 @@ export async function preparePullforgeOrderInCardmarket(
       await fulfillment.setCartShippingAddress(shipTo.mkmAddress, game);
     }
 
-    const cart = await fulfillment.summarizeCart(game);
-    if (cart.itemCount >= 0 && cart.itemCount < order.items.length) {
+    // Open the cart and read it. A click on "add" is not proof the card is in there.
+    const cart = await fulfillment.getCartSummary(game);
+    if (!cartShowsAddedCards(cart.itemCount, lines.length)) {
+      const shown =
+        typeof cart.itemCount === 'number' && cart.itemCount >= 0
+          ? `the cart shows ${cart.itemCount}`
+          : 'the cart did not show an article count';
       throw new Error(
-        `Cardmarket cart has ${cart.itemCount} item(s) but the order has ${order.items.length}.`
+        `The cart was checked after the add and does not contain the ${lines.length} card(s) (${shown}).`
       );
     }
 
@@ -259,18 +264,30 @@ export async function preparePullforgeOrderInCardmarket(
     // them. Every later order then waited forever.
     if (lines.length > 0 && !(error instanceof CardmarketBotCheckError)) {
       const detail = error instanceof Error ? error.message : String(error);
-      warnings.push(
-        lines.length === order.items.length
-          ? `Cards are in the cart. The address step did not finish (${detail}). Check the address, then pay.`
-          : `Stopped before every card was added (${detail}). Cards already in the cart were left there. This order holds the queue until the cart is empty.`
-      );
-      const cart = await fulfillment.getCartSummary(game).catch(() => ({
-        itemCount: lines.length,
-        totalLabel: null,
-        url: cardmarketShoppingCartUrl({ game }),
-      }));
+      let cart;
+      try {
+        cart = await fulfillment.getCartSummary(game);
+      } catch {
+        throw error;
+      }
       // Empty or unreadable: do not mark the order ready. A ready order holds the queue.
-      if (!shouldMarkCartReady(cart.itemCount, false)) throw error;
+      if (!cartShowsAddedCards(cart.itemCount, 1)) throw error;
+      const cartCheckFailed = detail.startsWith('The cart was checked after the add');
+      if (cartShowsAddedCards(cart.itemCount, lines.length) && cartCheckFailed) {
+        return {
+          cartUrl: cardmarketShoppingCartUrl({ game }),
+          game,
+          lines,
+          warnings,
+          shipTo: shipTo.mode,
+          cart,
+        };
+      }
+      warnings.push(
+        cartShowsAddedCards(cart.itemCount, lines.length)
+          ? `Cards are in the cart. The address step did not finish (${detail}). Check the address, then pay.`
+          : `The cart was checked and shows ${cart.itemCount} article(s). ${detail}`
+      );
       return {
         cartUrl: cardmarketShoppingCartUrl({ game }),
         game,
