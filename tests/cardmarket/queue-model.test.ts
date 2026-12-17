@@ -7,6 +7,7 @@ import {
   cartShowsAddedCards,
   copiesFromSellerClicks,
   copyAttemptLimit,
+  isProductCopyLimit,
   copiesLanded,
   copiesStillNeeded,
   fillFromSellerStocks,
@@ -176,6 +177,16 @@ describe('multi-copy adds are proven by the cart, then filled from the next sell
       ),
       4
     );
+  });
+
+  it('stops when Cardmarket refuses more copies of the same card', () => {
+    assert.equal(
+      isProductCopyLimit(
+        'Fabled Passage => You have exceeded the maximum amount of items you can add to your shopping cart for this product as a new buyer.'
+      ),
+      true
+    );
+    assert.equal(isProductCopyLimit('Only 0 of 2 copies could be added. No further seller had the rest at the rules.'), false);
   });
 
   it('keeps looking past sellers who already sold their copy', () => {

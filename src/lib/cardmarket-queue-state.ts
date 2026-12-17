@@ -49,6 +49,14 @@ export function fillFromSellerStocks(stocks: number[], need: number): number {
  * adds nothing (sold out, or the amount box was ignored and the row is gone) moves
  * on. A click never counts for more than the copies still needed.
  */
+/**
+ * Cardmarket refused another copy of this product. A new buyer account hits this
+ * before the seller runs out. Trying the next seller does not get past it.
+ */
+export function isProductCopyLimit(message: string): boolean {
+  return /maximum amount of items you can add to your shopping cart for this product/i.test(message);
+}
+
 /** How many seller clicks a fill may use. Sold-out rows must not eat the copies still needed. */
 export function copyAttemptLimit(sellerCount: number, copiesNeeded: number): number {
   const sellers = Number.isInteger(sellerCount) && sellerCount > 0 ? sellerCount : 0;

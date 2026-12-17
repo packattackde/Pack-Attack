@@ -12,6 +12,7 @@ import {
   copiesLanded,
   copiesStillNeeded,
   copyAttemptLimit,
+  isProductCopyLimit,
 } from '../cardmarket-queue-state';
 import {
   CARDMARKET_SHIPPING_PER_SELLER_EUR,
@@ -291,6 +292,7 @@ export async function preparePullforgeOrderInCardmarket(
             added = await fulfillment.addPlannedListing(row.productUrl, offer, item.language, need);
           } catch (error) {
             if (error instanceof CardmarketBotCheckError) throw error;
+            if (error instanceof Error && isProductCopyLimit(error.message)) throw error;
             exhausted.add(sellerKey(offer.seller));
             continue;
           }

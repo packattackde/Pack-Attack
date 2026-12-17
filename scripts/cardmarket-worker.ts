@@ -466,13 +466,16 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
       } catch (error) {
         if (error instanceof CardmarketBotCheckError) throw error;
         const message = errorMessage(error);
-        topUpRetryAt = message.includes('cannot be told apart')
-          ? Number.POSITIVE_INFINITY
-          : Date.now() + 45_000;
+        const stopped =
+          message.includes('cannot be told apart') ||
+          /maximum amount of items/i.test(message);
+        topUpRetryAt = stopped ? Number.POSITIVE_INFINITY : Date.now() + 45_000;
         log(
-          topUpRetryAt === Number.POSITIVE_INFINITY
-            ? `Order ${blocker.orderId}: the cart is short and the missing cards are different printings, so nothing else was added. ${message}`
-            : `Order ${blocker.orderId}: the missing cards were not added. Trying again in 45s. ${message}`
+          /maximum amount of items/i.test(message)
+            ? `Order ${blocker.orderId}: Cardmarket will not take more copies of this card. ${message}`
+            : topUpRetryAt === Number.POSITIVE_INFINITY
+              ? `Order ${blocker.orderId}: the cart is short and the missing cards are different printings, so nothing else was added. ${message}`
+              : `Order ${blocker.orderId}: the missing cards were not added. Trying again in 45s. ${message}`
         );
       }
       return;

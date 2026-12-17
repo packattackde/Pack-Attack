@@ -1,5 +1,5 @@
 import type { Locator, Page } from 'playwright';
-import { copiesLanded } from '../cardmarket-queue-state';
+import { copiesLanded, isProductCopyLimit } from '../cardmarket-queue-state';
 import { gotoCardmarket } from './bot-guard';
 import {
   CARDMARKET_GERMANY_COUNTRY_INPUT,
@@ -256,6 +256,14 @@ export async function addListingFromSeller(
     const before = await headerCartCount(page);
     await fillRowCopies(row, copies);
     await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
+    const limit = page.locator('.alert-danger').first();
+    const limitText = await limit
+      .waitFor({ state: 'visible', timeout: 2000 })
+      .then(() => limit.textContent())
+      .catch(() => null);
+    if (limitText && isProductCopyLimit(limitText)) {
+      throw new Error(limitText.replace(/\s+/g, ' ').trim());
+    }
     await waitForCartCountToRise(page, before);
     await enforceSingleTab(page);
     const after = await headerCartCount(page);
