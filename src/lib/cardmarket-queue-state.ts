@@ -161,6 +161,83 @@ export function parseCartItemCount(text: string): number {
   return -1;
 }
 
+/**
+ * Article count on the header cart link. The price comes first
+ * ("Cart( 22,80 € )8"), so the last number that is not a price is the count.
+ * No number left after the price is removed means the badge was not read (-1).
+ */
+export function parseHeaderCartCount(text: string): number {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (!flat) return -1;
+  const withoutPrices = flat
+    .replace(/\d{1,3}(?:\.\d{3})*,\d{2}/g, ' ')
+    .replace(/\d+\.\d{2}/g, ' ');
+  const nums = withoutPrices.match(/\d+/g);
+  if (!nums || nums.length === 0) return -1;
+  const last = Number.parseInt(nums[nums.length - 1]!, 10);
+  return Number.isInteger(last) ? last : -1;
+}
+
+/**
+ * How many copies to send for one seller. Unknown stock stays at one copy,
+ * which is the row's own default. A known stock never asks for more than it has.
+ */
+export function copiesToAsk(wanted: number, stock: number | null): number {
+  const ask = Number.isInteger(wanted) && wanted > 0 ? wanted : 1;
+  if (stock == null || !Number.isInteger(stock) || stock < 1) return 1;
+  return Math.min(ask, stock);
+}
+
+export type AddReply = {
+  /** ok: resultsCode generalOK. error: Cardmarket refused. unknown: the cart page decides. */
+  verdict: 'ok' | 'error' | 'unknown';
+  message: string;
+};
+
+function decodeCardmarketField(value: string): string {
+  const trimmed = value.trim();
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(trimmed) || trimmed.length < 4 || trimmed.length % 4 !== 0) {
+    return trimmed;
+  }
+  try {
+    const decoded = Buffer.from(trimmed, 'base64').toString('utf8');
+    if (decoded && !decoded.includes('\0') && /[A-Za-z]/.test(decoded)) return decoded;
+  } catch {
+    /* the tag was plain text */
+  }
+  return trimmed;
+}
+
+function tagValue(xml: string, name: string): string {
+  const match = xml.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, 'i'));
+  return match?.[1]?.trim() ?? '';
+}
+
+/**
+ * Cardmarket's add reply. Success is resultsCode generalOK. A refusal is
+ * resultType error, or any other resultsCode. The message is the decoded
+ * systemMessage (the new-buyer limit is in there). No verdict leaves the
+ * decision to the cart page.
+ */
+export function parseAddReply(xml: string): AddReply {
+  const resultsCode = decodeCardmarketField(tagValue(xml, 'resultsCode'));
+  const resultType = decodeCardmarketField(tagValue(xml, 'resultType'));
+  const systemMessage = decodeCardmarketField(tagValue(xml, 'systemMessage'))
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const type = resultType.trim().toLowerCase();
+  const code = resultsCode.trim();
+  if (type === 'error' || (code && code !== 'generalOK')) {
+    return { verdict: 'error', message: systemMessage || code || resultType };
+  }
+  if (code === 'generalOK') return { verdict: 'ok', message: systemMessage };
+  return { verdict: 'unknown', message: systemMessage };
+}
+
 /** One cart line as reported by the worker (stored in Order.cardmarketResult). */
 export type CardmarketResultLine = {
   itemId: string | null;

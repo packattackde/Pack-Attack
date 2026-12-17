@@ -993,55 +993,59 @@ async function selectCartShippingAddress(page: Page, address: ShippingAddressInp
     );
   }
 
-  // Select is the ChangeShippingAddress submit on that card. The address already chosen has
-  // no Select button (only Edit and Delete) — do not click another card's Select.
+  // Select may sit beside the address card, not inside it. Widen only as far as the row
+  // that still contains this one card, so a neighbour's Select is never pressed.
+  // Edit and Delete are not Select. Same label rule as isAddressSelectLabel.
   const card = page.locator('.address-container').nth(index);
-  const form = card.locator('form[action*="ShippingAddress"], form[action*="ChangeShippingAddress"]').first();
-  const formSelect = card.locator(
-    'form[action*="ShippingAddress"] button[type="submit"], form[action*="ShippingAddress"] input[type="submit"], form[action*="ChangeShippingAddress"] button[type="submit"], form[action*="ChangeShippingAddress"] input[type="submit"]'
-  );
-  const textSelect = card
-    .locator('button, a, input[type="submit"]')
-    .filter({ hasText: /^\s*select\s*$/i })
-    .or(card.locator('input[type="submit"][value="Select" i]'));
-  if ((await form.count()) > 0 && (await formSelect.count()) === 0 && (await textSelect.count()) === 0) {
-    await form.evaluate((node) => {
-      const el = node as HTMLFormElement;
-      if (typeof el.requestSubmit === 'function') el.requestSubmit();
-      else el.submit();
-    });
-  } else {
-    const selectBtn = (await formSelect.count()) > 0 ? formSelect : textSelect;
-    if ((await selectBtn.count()) === 0) {
-      if (onAddressChooser(page.url())) {
-        await gotoCardmarket(page, page.url().replace(/\/Addresses(?:\?.*)?$/, ''));
-      }
-      const chooseStill = await page
-        .locator('button, a')
-        .filter({ hasText: /choose shipping address/i })
-        .first()
-        .isVisible()
-        .catch(() => false);
-      if (chooseStill || onAddressChooser(page.url())) {
-        throw new Error(
-          'The matching address could not be selected, and Choose shipping address is still on the cart.'
-        );
-      }
-      return;
+  const pressed = await card.evaluate((node) => {
+    let scope: Element = node;
+    for (let depth = 0; depth < 6; depth++) {
+      const parent = scope.parentElement;
+      if (!parent) break;
+      if (parent.querySelectorAll('.address-container').length > 1) break;
+      scope = parent;
     }
-    await selectBtn.first().evaluate((node) => {
-      const el = node as HTMLElement;
-      const owner = el.closest('form');
-      if (owner instanceof HTMLFormElement && typeof owner.requestSubmit === 'function') {
-        if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) {
-          owner.requestSubmit(el);
-          return;
-        }
-        owner.requestSubmit();
-        return;
+    const controls = scope.querySelectorAll('button, a, input[type="submit"], input[type="button"]');
+    let target: Element | null = null;
+    for (let i = 0; i < controls.length; i++) {
+      const el = controls[i];
+      if (!el) continue;
+      const aria = el.getAttribute('aria-label') || '';
+      const value = el instanceof HTMLInputElement ? el.value : '';
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const label = (aria || value || text).replace(/\s+/g, ' ').trim();
+      if (/^(select|auswählen)$/i.test(label)) {
+        target = el;
+        break;
       }
-      el.click();
-    });
+    }
+    if (!target) {
+      const forms = scope.querySelectorAll('form');
+      for (let i = 0; i < forms.length; i++) {
+        const form = forms[i];
+        if (!(form instanceof HTMLFormElement)) continue;
+        const action = form.getAttribute('action') || '';
+        if (/delete/i.test(action)) continue;
+        if (!/ChangeShippingAddress|ShippingAddress/i.test(action)) continue;
+        if (typeof form.requestSubmit === 'function') form.requestSubmit();
+        else form.submit();
+        return 'pressed';
+      }
+      return 'missing';
+    }
+    const owner = target.closest('form');
+    if (owner instanceof HTMLFormElement && typeof owner.requestSubmit === 'function') {
+      if (target instanceof HTMLButtonElement || target instanceof HTMLInputElement) owner.requestSubmit(target);
+      else owner.requestSubmit();
+      return 'pressed';
+    }
+    if (target instanceof HTMLElement) target.click();
+    return 'pressed';
+  });
+  if (pressed !== 'pressed') {
+    throw new Error(
+      'The matching address could not be selected, and Choose shipping address is still on the cart.'
+    );
   }
   await page
     .waitForURL((url) => !/\/ShoppingCart\/Addresses/i.test(url.toString()), { timeout: 8_000 })

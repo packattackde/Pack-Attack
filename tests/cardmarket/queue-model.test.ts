@@ -10,8 +10,11 @@ import {
   isProductCopyLimit,
   copiesLanded,
   copiesStillNeeded,
+  copiesToAsk,
   fillFromSellerStocks,
+  parseAddReply,
   parseCartItemCount,
+  parseHeaderCartCount,
   shouldMarkCartReady,
 } from '../../src/lib/cardmarket-queue-state';
 import { groupIdenticalPrintings } from '../../src/lib/cardmarket-browser/prepare-pullforge-order';
@@ -284,5 +287,50 @@ describe('cart item count', () => {
   it('empty is 0 and an unread page is not assumed to be one item', () => {
     assert.equal(parseCartItemCount('Your shopping cart is empty'), 0);
     assert.equal(parseCartItemCount('Choose Shipping Address'), -1);
+  });
+});
+
+describe('header cart badge', () => {
+  it('reads the article count and not the euro price', () => {
+    assert.equal(parseHeaderCartCount('Cart( 22,80 € )8'), 8);
+    assert.equal(parseHeaderCartCount('Cart( 22.80 € )8'), 8);
+    assert.equal(parseHeaderCartCount('Cart( 1.234,50 € )3'), 3);
+    assert.equal(parseHeaderCartCount('8'), 8);
+  });
+
+  it('does not invent a count from the price alone', () => {
+    assert.equal(parseHeaderCartCount('Cart( 22,80 € )'), -1);
+    assert.equal(parseHeaderCartCount(''), -1);
+    assert.equal(parseHeaderCartCount('Shopping cart'), -1);
+  });
+});
+
+describe('how many copies one seller is asked for', () => {
+  it('caps the request at the seller stock and stays at one when stock is unknown', () => {
+    assert.equal(copiesToAsk(10, 4), 4);
+    assert.equal(copiesToAsk(2, 10), 2);
+    assert.equal(copiesToAsk(10, null), 1);
+    assert.equal(copiesToAsk(10, 0), 1);
+  });
+});
+
+describe('Cardmarket add reply', () => {
+  it('accepts only resultsCode generalOK', () => {
+    const xml = `<ajaxResponse><resultsCode>${Buffer.from('generalOK').toString('base64')}</resultsCode></ajaxResponse>`;
+    assert.equal(parseAddReply(xml).verdict, 'ok');
+  });
+
+  it('treats resultType error as a refusal, including the new-buyer limit', () => {
+    const message =
+      'You have exceeded the maximum amount of items you can add to your shopping cart for this product as a new buyer.';
+    const xml = `<ajaxResponse><systemMessage>${Buffer.from(message).toString('base64')}</systemMessage><resultType>${Buffer.from('error').toString('base64')}</resultType></ajaxResponse>`;
+    const reply = parseAddReply(xml);
+    assert.equal(reply.verdict, 'error');
+    assert.equal(isProductCopyLimit(reply.message), true);
+  });
+
+  it('leaves an empty reply for the cart page to decide', () => {
+    assert.equal(parseAddReply('<ajaxResponse></ajaxResponse>').verdict, 'unknown');
+    assert.equal(parseAddReply('').verdict, 'unknown');
   });
 });

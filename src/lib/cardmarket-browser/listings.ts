@@ -1,6 +1,6 @@
 import type { Locator, Page } from 'playwright';
-import { copiesLanded, isProductCopyLimit } from '../cardmarket-queue-state';
-import { gotoCardmarket } from './bot-guard';
+import { copiesLanded, copiesToAsk, isProductCopyLimit, parseAddReply, parseHeaderCartCount } from '../cardmarket-queue-state';
+import { CardmarketBotCheckError, gotoCardmarket } from './bot-guard';
 import {
   CARDMARKET_GERMANY_COUNTRY_INPUT,
   listingMatchesRules,
@@ -253,23 +253,8 @@ export async function addListingFromSeller(
     }
 
     const { enforceSingleTab } = await import('./single-tab');
-    const before = await headerCartCount(page);
-    await fillRowCopies(row, copies);
-    await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
-    const limit = page.locator('.alert-danger').first();
-    const limitText = await limit
-      .waitFor({ state: 'visible', timeout: 2000 })
-      .then(() => limit.textContent())
-      .catch(() => null);
-    if (limitText && isProductCopyLimit(limitText)) {
-      throw new Error(limitText.replace(/\s+/g, ' ').trim());
-    }
-    await waitForCartCountToRise(page, before);
+    const seen = await submitRowAdd(page, row, copies);
     await enforceSingleTab(page);
-    const after = await headerCartCount(page);
-    // The number typed into the amount box is not a count. Only a rising header badge counts,
-    // and the cart page is checked again by the caller before the order is called done.
-    const seen = copiesLanded(before, after);
     return {
       ...match,
       priceEur: price,
@@ -291,36 +276,179 @@ export async function addCheapestListingMatchingRules(
 
   const { enforceSingleTab } = await import('./single-tab');
   const row = page.locator('.article-row').nth(pick.rowIndex);
-  const before = await headerCartCount(page);
-  await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
-  await waitForCartCountToRise(page, before);
+  await submitRowAdd(page, row, 1);
   await enforceSingleTab(page);
   return pick;
 }
 
-/** Set the row amount when the order wants several copies. One click then adds them all. */
-async function fillRowCopies(row: Locator, copies: number): Promise<number> {
-  const wanted = Math.max(1, Math.floor(copies));
-  if (wanted === 1) return 1;
-  const input = row.locator('input[type="number"]').first();
-  if ((await input.count()) === 0) return 1;
-  const maxAttr = await input.getAttribute('max');
-  const max = maxAttr ? Number.parseInt(maxAttr, 10) : wanted;
-  const set = Math.max(1, Math.min(wanted, Number.isFinite(max) && max > 0 ? max : wanted));
-  await input.fill(String(set));
-  return set;
+type RowAddFacts = { articleId: string; stock: number; hasToken: boolean };
+
+/** Article id, available copies, and whether the page has the session token. No nested functions. */
+async function readRowAddFacts(row: Locator): Promise<RowAddFacts> {
+  return row.evaluate((node) => {
+    const btn = node.querySelector('button[aria-label="Put in shopping cart"]');
+    const articleId = btn ? btn.getAttribute('data-id-amount') || '' : '';
+    let stock = -1;
+    const countEl = node.querySelector('.amount-container .item-count');
+    const countText = countEl ? countEl.textContent || '' : '';
+    const countMatch = countText.match(/\d+/);
+    if (countMatch) stock = Number.parseInt(countMatch[0], 10);
+    const select = node.querySelector('select[name^="amount"]');
+    if (select) {
+      const options = select.querySelectorAll('option');
+      for (let i = 0; i < options.length; i++) {
+        const option = options[i];
+        const value = option ? Number.parseInt(option.getAttribute('value') || option.textContent || '', 10) : NaN;
+        if (Number.isFinite(value) && value > stock) stock = value;
+      }
+    }
+    const amountInput = node.querySelector('input[name^="amount"], input[type="number"]');
+    if (amountInput) {
+      const max = Number.parseInt(amountInput.getAttribute('max') || '', 10);
+      if (Number.isFinite(max) && max > stock) stock = max;
+    }
+    const tokenInput = document.querySelector('input[name="__cmtkn"]');
+    const hasToken = tokenInput instanceof HTMLInputElement && tokenInput.value.length > 0;
+    return { articleId, stock, hasToken };
+  });
 }
 
-/** Number on the header cart link. -1 when the page does not show one. No nested functions. */
+/**
+ * The same request the Put in shopping cart button sends, from inside the logged-in page.
+ * Several copies of one article go in a single amount map. The session cookie stays in Chrome.
+ */
+async function postRowQuantity(
+  page: Page,
+  articleId: string,
+  quantity: number
+): Promise<{ status: number; body: string }> {
+  return page.evaluate(
+    async (input) => {
+      const tokenInput = document.querySelector('input[name="__cmtkn"]');
+      const token = tokenInput instanceof HTMLInputElement ? tokenInput.value : '';
+      const rawParts = location.pathname.split('/');
+      const parts: string[] = [];
+      for (let i = 0; i < rawParts.length; i++) {
+        const part = rawParts[i];
+        if (part) parts.push(part);
+      }
+      const language = parts[0] || 'en';
+      const game = parts[1] || 'Magic';
+      const actionUrl =
+        '/' + language + '/' + game + '/AjaxAction/ShoppingCart_Add_AddArticlesFromProductPage';
+      const idArticle: Record<string, string> = {};
+      const amount: Record<string, number> = {};
+      idArticle[input.articleId] = input.articleId;
+      amount[input.articleId] = input.quantity;
+      const form = new FormData();
+      form.set('__cmtkn', token);
+      form.set('idArticle', JSON.stringify(idArticle));
+      form.set('amount', JSON.stringify(amount));
+      const response = await fetch(actionUrl, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+        headers: { Accept: 'application/xml,text/xml,*/*' },
+      });
+      const body = await response.text();
+      return { status: response.status, body };
+    },
+    { articleId, quantity }
+  );
+}
+
+function throwIfAddRefused(body: string): void {
+  const reply = parseAddReply(body);
+  if (reply.verdict === 'error') {
+    throw new Error(reply.message || 'Cardmarket refused to add the card.');
+  }
+}
+
+function throwIfChallenge(status: number, body: string): void {
+  if (status === 403 || status === 503 || /just a moment|cf-chl|challenge-platform|cf-browser-verification/i.test(body)) {
+    throw new CardmarketBotCheckError();
+  }
+}
+
+/**
+ * Add this row. Prefer one in-page request with the quantity set. Fall back to the button
+ * when the row has no article id or the page has no token. A refused reply is thrown.
+ * generalOK returns the quantity Cardmarket accepted. The cart page still decides the order.
+ */
+async function submitRowAdd(page: Page, row: Locator, copies: number): Promise<number> {
+  const facts = await readRowAddFacts(row);
+  const stock = facts.stock > 0 ? facts.stock : null;
+  const quantity = copiesToAsk(copies, stock);
+  if (facts.articleId && facts.hasToken) {
+    const posted = await postRowQuantity(page, facts.articleId, quantity);
+    throwIfChallenge(posted.status, posted.body);
+    throwIfAddRefused(posted.body);
+    const reply = parseAddReply(posted.body);
+    if (reply.verdict === 'ok') return quantity;
+  } else {
+    await fillHiddenAmount(row, facts.articleId, quantity);
+    const before = await headerCartCount(page);
+    const responsePromise = page.waitForResponse(
+      (response) => response.url().includes('ShoppingCart_Add_AddArticlesFromProductPage'),
+      { timeout: 8_000 }
+    );
+    await row.locator('button[aria-label="Put in shopping cart"]:not([disabled])').click();
+    const response = await responsePromise.catch(() => null);
+    if (response) {
+      const body = await response.text().catch(() => '');
+      throwIfChallenge(response.status(), body);
+      throwIfAddRefused(body);
+    }
+    const limit = page.locator('.alert-danger').first();
+    const limitText = await limit
+      .waitFor({ state: 'visible', timeout: 2_000 })
+      .then(() => limit.textContent())
+      .catch(() => null);
+    if (limitText && isProductCopyLimit(limitText)) {
+      throw new Error(limitText.replace(/\s+/g, ' ').trim());
+    }
+    await waitForCartCountToRise(page, before);
+    return copiesLanded(before, await headerCartCount(page));
+  }
+  return 0;
+}
+
+/** Write the quantity into the hidden amount field the button submits. No nested functions. */
+async function fillHiddenAmount(row: Locator, articleId: string, quantity: number): Promise<void> {
+  await row.evaluate(
+    (node, input) => {
+      const hidden = input.articleId
+        ? node.querySelector(`input[name="amount[${input.articleId}]"]`)
+        : node.querySelector('input[name^="amount["]');
+      const numberInput = node.querySelector('input[type="number"]');
+      const select = input.articleId
+        ? node.querySelector(`select[name="amount[${input.articleId}]"]`)
+        : node.querySelector('select[name^="amount"]');
+      const field =
+        hidden instanceof HTMLInputElement
+          ? hidden
+          : numberInput instanceof HTMLInputElement
+            ? numberInput
+            : null;
+      if (select instanceof HTMLSelectElement) select.value = String(input.quantity);
+      if (field) {
+        field.value = String(input.quantity);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    },
+    { articleId, quantity }
+  );
+}
+
+/** Number on the header cart icon. The price is ignored. -1 when the badge has no count. */
 async function headerCartCount(page: Page): Promise<number> {
-  return page
-    .evaluate(() => {
-      const el = document.querySelector('#shoppingCartIcon, a[href*="/ShoppingCart"]');
-      const text = ((el && el.textContent) || '').replace(/\s+/g, ' ');
-      const match = text.match(/\d+/);
-      return match ? Number.parseInt(match[0], 10) : -1;
-    })
-    .catch(() => -1);
+  const icon = page.locator('#shoppingCartIcon').first();
+  const text =
+    (await icon.count().catch(() => 0)) > 0
+      ? await icon.textContent().catch(() => '')
+      : await page.locator('a[href*="/ShoppingCart"]').first().textContent().catch(() => '');
+  return parseHeaderCartCount(text ?? '');
 }
 
 /** Give the add request time to land before the tab leaves the product page. */
