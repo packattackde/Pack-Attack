@@ -187,7 +187,13 @@ export async function preparePullforgeOrderInCardmarket(
       // The cart already has every copy. Fall through to the address and the cart check.
     } else {
     // Shipping is per seller, not per copy. Ten of one card is one seller, not ten searches.
-    const extraEur = CARDMARKET_SHIPPING_PER_SELLER_EUR * Math.max(0, groups.length - 1);
+    // One copy can stop at the cheapest page. Several copies have to keep reading, or the
+    // second page of sellers is never offered and the cart stops short.
+    const copiesNeeded = groups.reduce((sum, group) => sum + group.copies.length, 0);
+    const extraEur = Math.max(
+      CARDMARKET_SHIPPING_PER_SELLER_EUR * Math.max(0, groups.length - 1),
+      copiesNeeded > 1 ? 100 : 0
+    );
     const opened: Array<{
       item: (typeof order.items)[number];
       copies: typeof order.items;
@@ -251,15 +257,30 @@ export async function preparePullforgeOrderInCardmarket(
       const exhausted = new Set<string>();
       let need = wantedCopies;
       let guard = 0;
+      let rescrapes = 0;
       try {
         // A sold-out seller still costs one try. The limit has to cover every seller on the
         // page, not just the copies still missing, or a 2-card remainder stops on the sellers
         // who already sold their copy.
-        const attemptLimit = copyAttemptLimit(offers.length, wantedCopies);
-        while (need > 0 && guard < attemptLimit) {
+        while (need > 0 && guard < copyAttemptLimit(offers.length, wantedCopies)) {
           guard += 1;
           const offer = offers.find((listing) => !exhausted.has(sellerKey(listing.seller)));
           if (!offer) {
+            // Buying the cheap copies drops them off the page. The next sellers move up.
+            if (rescrapes < 3) {
+              rescrapes += 1;
+              const fresh = await fulfillment.reloadPrintingOffers(row.productUrl, extraEur, item.language);
+              const known = new Set(offers.map((listing) => sellerKey(listing.seller)));
+              let foundNew = false;
+              for (const listing of fresh) {
+                const key = sellerKey(listing.seller);
+                if (!key || known.has(key)) continue;
+                offers.push(listing);
+                known.add(key);
+                foundNew = true;
+              }
+              if (foundNew) continue;
+            }
             throw new Error(
               `Only ${wantedCopies - need} of ${wantedCopies} copies could be added. No further seller had the rest at the rules.`
             );

@@ -477,6 +477,8 @@ async function noteIfHumanEmptiedCart(blocker: CartBlocker): Promise<void> {
       }
       return;
     }
+    // Still short. Do not open the address list over a cart that is not finished.
+    if (missing != null && missing > 0) return;
     if (cart.itemCount > 0 && blocker.shipping && Date.now() >= addressRetryAt) {
       try {
         const state = await fulfillment.cartAddressState(blocker.shipping);
