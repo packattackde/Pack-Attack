@@ -15,7 +15,7 @@ export async function Footer() {
   return (
     <footer
       role="contentinfo"
-      className="relative border-t border-[rgba(139,92,246,0.25)] bg-[#040310] mt-20"
+      className="relative z-10 mt-20 border-t border-[#ff2ea6]/45 bg-[#05040c] shadow-[0_0_28px_rgba(35,230,255,0.12)]"
     >
       <div className="container max-w-6xl py-10 sm:py-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">

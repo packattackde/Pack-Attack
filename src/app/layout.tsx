@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit, Syne, Orbitron, Rajdhani, Noto_Sans_JP } from "next/font/google";
+import { Outfit, Syne, Orbitron, Rajdhani } from "next/font/google";
 import { Providers } from "./providers";
 import { Navigation } from "@/components/Navigation";
+import { SiteAtmosphere } from "@/components/SiteAtmosphere";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Footer } from "@/components/Footer";
 import { CookieConsent } from "@/components/CookieConsent";
@@ -40,14 +41,6 @@ const rajdhani = Rajdhani({
   display: "swap",
   variable: "--font-rajdhani",
   preload: true,
-});
-
-const notoSansJP = Noto_Sans_JP({
-  subsets: ["latin"],
-  weight: ["400", "700", "900"],
-  display: "swap",
-  variable: "--font-noto-jp",
-  preload: false,
 });
 
 /**
@@ -216,8 +209,14 @@ export default async function RootLayout({
   const t = await getTranslations('common');
 
   return (
-    <html lang={locale} suppressHydrationWarning className={`scroll-smooth ${outfit.variable} ${syne.variable} ${orbitron.variable} ${rajdhani.variable} ${notoSansJP.variable}`}>
+    <html lang={locale} suppressHydrationWarning className={`scroll-smooth ${outfit.variable} ${syne.variable} ${orbitron.variable} ${rajdhani.variable}`}>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"
+          rel="stylesheet"
+        />
         {/* Preconnect to card image CDNs for faster loading */}
         <link rel="preconnect" href="https://cards.scryfall.io" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://images.pokemontcg.io" crossOrigin="anonymous" />
@@ -277,10 +276,11 @@ export default async function RootLayout({
             >
               {t('skipToContent')}
             </a>
+            <SiteAtmosphere />
             <Navigation />
             <main
               id="main-content"
-              className="safe-area-padding-bottom"
+              className="relative z-10 safe-area-padding-bottom"
             >
               {children}
             </main>

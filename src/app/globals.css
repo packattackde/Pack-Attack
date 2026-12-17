@@ -633,10 +633,12 @@ textarea:not([rows]) {
 body {
   color: var(--pa-text-primary);
   background:
-    radial-gradient(ellipse 55% 38% at 50% -5%, rgba(255, 46, 166, 0.12) 0%, transparent 100%),
-    radial-gradient(ellipse 45% 32% at 12% 90%, rgba(35, 230, 255, 0.08) 0%, transparent 100%),
-    radial-gradient(ellipse 40% 30% at 88% 85%, rgba(139, 92, 246, 0.10) 0%, transparent 100%),
-    linear-gradient(180deg, #05040c 0%, #0c0a1c 30%, #100d22 55%, #0c0a1c 80%, #05040c 100%);
+    linear-gradient(rgba(35, 230, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 46, 166, 0.04) 1px, transparent 1px),
+    radial-gradient(ellipse 50% 40% at 50% 0%, rgba(255, 46, 166, 0.16), transparent 60%),
+    radial-gradient(ellipse 40% 30% at 100% 100%, rgba(35, 230, 255, 0.1), transparent 55%),
+    #05040c;
+  background-size: 42px 42px, 42px 42px, auto, auto, auto;
   background-attachment: fixed;
   min-height: 100vh;
   min-height: 100dvh;
@@ -644,6 +646,23 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+}
+
+@keyframes forgeBolt {
+  0%, 100% { opacity: 0; }
+  6% { opacity: 1; }
+  8% { opacity: 0.2; }
+  11% { opacity: 1; }
+  16% { opacity: 0; }
+  48% { opacity: 0; }
+  50% { opacity: 0.85; }
+  53% { opacity: 0; }
+}
+@keyframes forgeCrawl { to { stroke-dashoffset: -220; } }
+.forge-bolt { animation: forgeBolt 3.4s linear infinite; }
+.forge-crawl { stroke-dasharray: 14 26; opacity: 0.8; animation: forgeCrawl 1.6s linear infinite, forgeBolt 3.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .forge-bolt, .forge-crawl { animation: none; opacity: 0.4; }
 }
 
 /* Neon District scanline overlay */

@@ -235,7 +235,7 @@ export function Navigation() {
   }, [session, feedbackCount]);
 
   return (
-    <nav ref={navRef} className="relative z-50 h-[72px] border-b border-[rgba(139,92,246,0.25)] bg-[linear-gradient(180deg,rgba(5,4,12,0.97),rgba(5,4,12,0.8))] backdrop-blur-[10px]" id="main-navigation">
+    <nav ref={navRef} className="relative z-50 h-[72px] border-b border-[#23e6ff]/45 bg-[#05040c]/92 shadow-[0_0_24px_rgba(255,46,166,0.22)] backdrop-blur-[10px]" id="main-navigation">
       <div className="container flex h-[72px] items-center gap-8">
         {/* Logo — Neon District hanko stamp */}
         <Link href="/" className="flex items-center gap-3 shrink-0 touch-target group">
@@ -266,7 +266,7 @@ export function Navigation() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold tracking-wide uppercase transition-all duration-150 touch-target ${
+                className={`relative flex items-center gap-2 px-4 py-2.5 rounded-xl font-orbitron text-xs font-bold tracking-[0.14em] uppercase transition-all duration-150 touch-target ${
                   isActive
                     ? 'bg-[rgba(255,46,166,0.08)] text-[#23e6ff] shadow-sm shadow-[rgba(35,230,255,0.15)]'
                     : 'text-[#9a94b8] hover:text-[#23e6ff] hover:bg-[rgba(35,230,255,0.04)] hover:drop-shadow-[0_0_6px_rgba(35,230,255,0.4)]'

@@ -150,35 +150,15 @@ export function LandingPageCardBack({
   const fan = shownCards.length > 0 ? shownCards : [null, null, null];
 
   return (
-    <div className="-mt-[72px] bg-[#05040c] text-[#eeecf7]">
-      <style dangerouslySetInnerHTML={{ __html: `
-        @keyframes cardBackTicker { to { transform: translateX(-50%); } }
-        @keyframes forgeBolt {
-          0%, 100% { opacity: 0; }
-          6% { opacity: 1; }
-          8% { opacity: 0.2; }
-          11% { opacity: 1; }
-          16% { opacity: 0; }
-          48% { opacity: 0; }
-          50% { opacity: 0.85; }
-          53% { opacity: 0; }
-        }
-        @keyframes forgeCrawl { to { stroke-dashoffset: -220; } }
-        .forge-bolt { animation: forgeBolt 3.4s linear infinite; }
-        .forge-crawl { stroke-dasharray: 14 26; opacity: 0.8; animation: forgeCrawl 1.6s linear infinite, forgeBolt 3.4s linear infinite; }
-        @media (prefers-reduced-motion: reduce) {
-          .forge-bolt, .forge-crawl { animation: none; opacity: 0.45; }
-        }
-      `}} />
+    <div className="bg-transparent text-[#eeecf7]">
+      <style dangerouslySetInnerHTML={{ __html: '@keyframes cardBackTicker { to { transform: translateX(-50%); } }' }} />
 
-      <header className="relative overflow-hidden bg-[#05040c] px-3 pb-8 pt-24 sm:px-6 sm:pt-28">
-        <Lightning className="absolute inset-0 h-full w-full opacity-80" />
-        <div className="relative z-10 mx-auto w-full max-w-6xl">
-          <div className="relative min-h-[760px] sm:aspect-[16/10] sm:min-h-[640px]">
-            <img src="/assets/landing/forge-frame.jpg" alt="" className="absolute inset-0 h-full w-full object-fill" />
-            <div className="pointer-events-none absolute inset-[12%] bg-[radial-gradient(ellipse_at_center,rgba(5,4,12,0.78)_0%,rgba(5,4,12,0.42)_58%,transparent_78%)]" />
-            <Lightning className="absolute inset-[7%] h-[86%] w-[86%]" />
-            <div className="relative z-10 flex h-full flex-col items-center justify-center px-[12%] py-[8%] text-center sm:px-[16%]">
+      <header className="relative px-3 pb-8 pt-4 sm:px-6">
+        <div className="relative mx-auto w-full max-w-6xl">
+          <img src="/assets/landing/forge-frame.jpg" alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />
+          <div className="pointer-events-none absolute inset-[10%] bg-[radial-gradient(ellipse_at_center,rgba(5,4,12,0.72)_0%,rgba(5,4,12,0.28)_62%,transparent_80%)]" />
+          <Lightning className="absolute inset-[8%]" />
+          <div className="relative z-10 px-8 py-16 text-center sm:px-24 sm:py-20">
             <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-[14px] bg-gradient-to-br from-[#ff5cc0] via-[#ff2ea6] to-[#a3176b] font-jp text-3xl font-black text-white shadow-[0_0_28px_rgba(255,46,166,0.85)]">
               引
             </div>
@@ -234,7 +214,6 @@ export function LandingPageCardBack({
                   />
                 );
               })}
-            </div>
             </div>
           </div>
         </div>
