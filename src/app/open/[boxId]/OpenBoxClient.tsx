@@ -1161,22 +1161,15 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
               const groups = Object.values(groupMap).sort(
                 (a, b) => (b.card?.coinValue ?? 0) - (a.card?.coinValue ?? 0)
               );
-              const n = groups.length;
-              const gridClass =
-                n === 1 ? 'grid-cols-1 max-w-[140px] mx-auto' :
-                n === 2 ? 'grid-cols-2 max-w-xs mx-auto' :
-                n <= 4  ? 'grid-cols-2 sm:grid-cols-4 max-w-md mx-auto' :
-                n <= 6  ? 'grid-cols-3' :
-                          'grid-cols-3 sm:grid-cols-4 md:grid-cols-5';
               return (
-                <div className={`grid gap-3 w-full mb-8 ${gridClass}`}>
+                <div className="mb-8 flex w-full flex-wrap items-start justify-center gap-3">
                   {groups.map((group) => {
                     const rarityGlow = getRarityGlow(group.card?.rarity);
                     const fx = getRarityEffects(rarityGlow.lindwurm);
                     const isFeatured = group.isFeatured;
                     const shimmerBg = `linear-gradient(105deg, transparent, ${rarityGlow.glowColor.replace('1)', '0.35)')}, transparent)`;
                     return (
-                      <div key={group.cardId} className="relative flex flex-col">
+                      <div key={group.cardId} className="relative flex w-[min(240px,calc(100vw-2rem))] shrink-0 flex-col">
                         {/* Count badge */}
                         {group.pullIds.length > 1 && (
                           <div className="absolute top-1.5 left-1.5 z-30 bg-[#06061a]/90 border border-[rgba(255,255,255,0.06)] text-[#f0f0f5] text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none pointer-events-none">
@@ -1184,7 +1177,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                           </div>
                         )}
                         {/* Outer wrapper: no overflow-hidden so sparks + glow bleed out */}
-                        <div className="relative aspect-[63/88] w-full">
+                        <div className="relative w-full" style={{ aspectRatio: '5 / 7' }}>
                           {/* Pulsing glow halo */}
                           {fx.glowClass && (
                             <div className={`absolute inset-0 rounded-xl pointer-events-none ${fx.glowClass}`} />
@@ -1201,7 +1194,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                             }}
                           >
                             {group.card?.imageUrlGatherer ? (
-                              <Image src={group.card.imageUrlGatherer} alt={group.card.name} fill className="object-cover" unoptimized />
+                              <Image src={group.card.imageUrlGatherer} alt={group.card.name} fill className="object-contain bg-black" unoptimized />
                             ) : (
                               <div className="w-full h-full bg-[#12123a] flex items-center justify-center">
                                 <span className="text-gray-600 text-xs">{t('noImage')}</span>
