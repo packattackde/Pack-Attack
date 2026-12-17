@@ -2,17 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { awardXp } from '@/lib/level';
 import { isValidCronBearerFromHeader } from '@/lib/cron-auth';
+import { drawByPullRate } from '@/lib/weighted-draw';
 
 type DrawCard = { id: string; name: string; coinValue: number; pullRate: number; imageUrlGatherer: string | null; imageUrlScryfall: string | null; rarity: string | null; boxId: string };
 
 function drawRandomCard(cards: DrawCard[]) {
-  const totalWeight = cards.reduce((sum, c) => sum + c.pullRate, 0);
-  let roll = Math.random() * totalWeight;
-  for (const card of cards) {
-    roll -= card.pullRate;
-    if (roll <= 0) return card;
-  }
-  return cards[cards.length - 1];
+  return drawByPullRate(cards);
 }
 
 async function cancelClaimedBattle(

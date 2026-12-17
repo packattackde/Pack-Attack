@@ -4,6 +4,7 @@ import { prisma, withRetry } from '@/lib/prisma';
 import { z } from 'zod';
 import { rateLimit } from '@/lib/rate-limit';
 import { awardXp } from '@/lib/level';
+import { drawByPullRate } from '@/lib/weighted-draw';
 
 const openPackSchema = z.object({
   boxId: z.string(),
@@ -11,29 +12,6 @@ const openPackSchema = z.object({
   /** § 356 Abs. 5 BGB — express consent to immediate digital performance */
   digitalWithdrawalConsent: z.literal(true),
 });
-
-function drawCard(cards: Array<{ id: string; pullRate: number }>) {
-  if (!cards || cards.length === 0) {
-    throw new Error('No cards available');
-  }
-
-  const total = cards.reduce((sum, card) => sum + card.pullRate, 0);
-  if (total === 0) {
-    throw new Error('Total pull rate is zero');
-  }
-
-  const random = Math.random() * total;
-  let cumulative = 0;
-
-  for (const card of cards) {
-    cumulative += card.pullRate;
-    if (random <= cumulative) {
-      return card.id;
-    }
-  }
-
-  return cards[cards.length - 1].id;
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -111,7 +89,7 @@ export async function POST(request: NextRequest) {
 
     for (let i = 0; i < quantity; i++) {
       for (let j = 0; j < box.cardsPerPack; j++) {
-        const cardId = drawCard(cardsForDrawing);
+        const cardId = drawByPullRate(cardsForDrawing).id;
         const card = box.cards.find(c => c.id === cardId);
         
         if (card) {

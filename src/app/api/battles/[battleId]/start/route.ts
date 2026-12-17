@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma, withRetry } from '@/lib/prisma';
 import { awardXp } from '@/lib/level';
+import { drawByPullRate } from '@/lib/weighted-draw';
 
 type CardData = {
   id: string;
@@ -15,13 +16,7 @@ type CardData = {
 };
 
 function drawRandomCard(cards: CardData[]): CardData {
-  const totalWeight = cards.reduce((sum, c) => sum + c.pullRate, 0);
-  let roll = Math.random() * totalWeight;
-  for (const card of cards) {
-    roll -= card.pullRate;
-    if (roll <= 0) return card;
-  }
-  return cards[cards.length - 1];
+  return drawByPullRate(cards);
 }
 
 export async function POST(
