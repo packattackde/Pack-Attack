@@ -1133,8 +1133,8 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
       {/* Summary Overlay */}
       {deckPhase === 'summary' && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/95 backdrop-blur-sm">
-          <div className="flex min-h-full items-start justify-center p-4 pb-16">
-          <div className="relative flex flex-col items-center w-full max-w-2xl py-8">
+          <div className="flex min-h-full justify-center p-4 pb-16">
+          <div className="relative m-auto flex w-full max-w-2xl flex-col items-center py-8">
 
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">{t('openingResults')}</p>
             <h2 className="text-2xl font-bold text-[#f0f0f5] mb-6">
