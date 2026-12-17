@@ -9,16 +9,45 @@ function rarityTone(rarity: string): string {
   return 'text-[#23e6ff]';
 }
 
-function Torii({ className }: { className?: string }) {
+const BOLTS = [
+  { d: 'M70 30 L150 120 L110 145 L210 250 L160 280 L250 400', color: '#ff4ad4', delay: '0s' },
+  { d: 'M930 20 L840 130 L890 160 L780 270 L830 300 L740 420', color: '#23e6ff', delay: '0.7s' },
+  { d: 'M180 560 L250 450 L210 410 L320 300', color: '#7af3ff', delay: '1.5s' },
+  { d: 'M820 580 L740 460 L790 420 L680 300', color: '#ff2ea6', delay: '2.1s' },
+  { d: 'M400 40 L450 130 L410 160 L520 270 L470 300', color: '#ff7ad8', delay: '1.1s' },
+  { d: 'M620 600 L670 490 L630 450 L730 340', color: '#23e6ff', delay: '2.6s' },
+  { d: 'M20 280 L110 230 L70 190 L160 110', color: '#ff2ea6', delay: '0.4s' },
+  { d: 'M980 320 L890 260 L930 210 L840 120', color: '#7af3ff', delay: '1.8s' },
+];
+
+function Lightning({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 72" className={className} aria-hidden="true">
-      <path
-        d="M4 16h56M8 16v7h48v-7M16 23v36M48 23v36M12 34h40M20 16c4-8 20-8 24 0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
+    <svg className={`pointer-events-none ${className ?? ''}`} viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">
+      {BOLTS.map((bolt) => (
+        <g key={bolt.d}>
+          <path d={bolt.d} fill="none" stroke={bolt.color} strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" opacity="0.35" style={{ filter: `drop-shadow(0 0 8px ${bolt.color})` }} />
+          <path
+            d={bolt.d}
+            fill="none"
+            stroke={bolt.color}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            className="forge-bolt"
+            style={{ animationDelay: bolt.delay, filter: `drop-shadow(0 0 6px ${bolt.color})` }}
+          />
+          <path
+            d={bolt.d}
+            fill="none"
+            stroke="#fff"
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            className="forge-crawl"
+            style={{ animationDelay: bolt.delay }}
+          />
+        </g>
+      ))}
     </svg>
   );
 }
@@ -60,7 +89,7 @@ function ForgeWord({
   return (
     <div
       className="relative font-orbitron font-black leading-[0.86] tracking-[0.04em]"
-      style={{ fontSize: 'clamp(3.1rem, 11vw, 7.2rem)', filter: glow }}
+      style={{ fontSize: 'clamp(2.4rem, 6.4vw, 5.4rem)', filter: glow }}
     >
       <span className="absolute inset-0 text-center text-[#080418]" style={{ WebkitTextStroke: '12px #080418' }} aria-hidden="true">{text}</span>
       <span className="absolute inset-0 text-center" style={{ WebkitTextStroke: `6px ${rim}`, color: rim }} aria-hidden="true">{text}</span>
@@ -93,10 +122,10 @@ function LiveTicker({ pulls }: { pulls: LandingPull[] }) {
 }
 
 const FEATURES = [
-  { title: 'PACK RIPPING', jp: 'パック開封', body: 'Crack boxes and packs with cinematic reveal animations. Every rare flash lights up the district.', mark: '開' },
-  { title: 'PULL BATTLES', jp: '開封バトル', body: 'Face other collectors head-to-head. Four battle modes decide who walks away with the loot.', mark: '戦' },
-  { title: 'COLLECTION VAULT', jp: 'コレクション', body: "Every pull is tracked, valued, and stored in your vault. Watch your collection's worth grow in real time.", mark: '集' },
-  { title: 'COIN ECONOMY', jp: 'コイン経済', body: 'Earn coins from battles and daily streaks. Spend them on new boxes — the forge never sleeps.', mark: '貨' },
+  { title: 'PACK RIPPING', jp: 'パック開封', body: 'Crack boxes and packs with cinematic reveal animations. Every rare flash lights up the district.' },
+  { title: 'PULL BATTLES', jp: '開封バトル', body: 'Face other collectors head-to-head. Four battle modes decide who walks away with the loot.' },
+  { title: 'COLLECTION VAULT', jp: 'コレクション', body: "Every pull is tracked, valued, and stored in your vault. Watch your collection's worth grow in real time." },
+  { title: 'COIN ECONOMY', jp: 'コイン経済', body: 'Earn coins from battles and daily streaks. Spend them on new boxes — the forge never sleeps.' },
 ];
 
 const MODES = [
@@ -122,32 +151,34 @@ export function LandingPageCardBack({
 
   return (
     <div className="-mt-[72px] bg-[#05040c] text-[#eeecf7]">
-      <style dangerouslySetInnerHTML={{ __html: '@keyframes cardBackTicker { to { transform: translateX(-50%); } }' }} />
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes cardBackTicker { to { transform: translateX(-50%); } }
+        @keyframes forgeBolt {
+          0%, 100% { opacity: 0; }
+          6% { opacity: 1; }
+          8% { opacity: 0.2; }
+          11% { opacity: 1; }
+          16% { opacity: 0; }
+          48% { opacity: 0; }
+          50% { opacity: 0.85; }
+          53% { opacity: 0; }
+        }
+        @keyframes forgeCrawl { to { stroke-dashoffset: -220; } }
+        .forge-bolt { animation: forgeBolt 3.4s linear infinite; }
+        .forge-crawl { stroke-dasharray: 14 26; opacity: 0.8; animation: forgeCrawl 1.6s linear infinite, forgeBolt 3.4s linear infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .forge-bolt, .forge-crawl { animation: none; opacity: 0.45; }
+        }
+      `}} />
 
-      <header
-        className="relative overflow-hidden px-4 pb-16 pt-28 sm:px-6 sm:pt-36"
-        style={{
-          background:
-            'radial-gradient(ellipse 50% 42% at 50% 38%, rgba(255,46,166,0.16), transparent 62%), radial-gradient(ellipse 36% 30% at 50% 62%, rgba(35,230,255,0.10), transparent 70%), #05040c',
-        }}
-      >
-        <div
-          className="pointer-events-none absolute inset-0 opacity-70"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(35,230,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,46,166,0.05) 1px, transparent 1px)',
-            backgroundSize: '42px 42px',
-            maskImage: 'radial-gradient(ellipse 70% 60% at 50% 42%, #000 30%, transparent 78%)',
-          }}
-        />
-
-        <ForgeFrame className="relative z-10 mx-auto max-w-3xl">
-          <Torii className="absolute left-3 top-3 hidden h-10 w-10 text-[#23e6ff]/80 sm:block" />
-          <Torii className="absolute right-3 top-3 hidden h-10 w-10 text-[#ff2ea6]/80 sm:block" />
-          <Torii className="absolute bottom-3 left-3 hidden h-10 w-10 text-[#ff2ea6]/70 sm:block" />
-          <Torii className="absolute bottom-3 right-3 hidden h-10 w-10 text-[#23e6ff]/70 sm:block" />
-
-          <div className="relative px-4 py-10 text-center sm:px-12 sm:py-14">
+      <header className="relative overflow-hidden bg-[#05040c] px-3 pb-8 pt-24 sm:px-6 sm:pt-28">
+        <Lightning className="absolute inset-0 h-full w-full opacity-80" />
+        <div className="relative z-10 mx-auto w-full max-w-6xl">
+          <div className="relative min-h-[760px] sm:aspect-[16/10] sm:min-h-[640px]">
+            <img src="/assets/landing/forge-frame.jpg" alt="" className="absolute inset-0 h-full w-full object-fill" />
+            <div className="pointer-events-none absolute inset-[12%] bg-[radial-gradient(ellipse_at_center,rgba(5,4,12,0.78)_0%,rgba(5,4,12,0.42)_58%,transparent_78%)]" />
+            <Lightning className="absolute inset-[7%] h-[86%] w-[86%]" />
+            <div className="relative z-10 flex h-full flex-col items-center justify-center px-[12%] py-[8%] text-center sm:px-[16%]">
             <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-[14px] bg-gradient-to-br from-[#ff5cc0] via-[#ff2ea6] to-[#a3176b] font-jp text-3xl font-black text-white shadow-[0_0_28px_rgba(255,46,166,0.85)]">
               引
             </div>
@@ -190,7 +221,7 @@ export function LandingPageCardBack({
               </Link>
             </div>
 
-            <div className="mt-10 flex items-end justify-center gap-3 sm:gap-5">
+            <div className="mt-6 flex items-end justify-center gap-2 sm:mt-8 sm:gap-4">
               {fan.map((card, i) => {
                 const tilt = i === 0 ? -8 : i === fan.length - 1 && fan.length > 1 ? 8 : 0;
                 return (
@@ -198,14 +229,15 @@ export function LandingPageCardBack({
                     key={card ? `${card.name}-${i}` : `back-${i}`}
                     src={card?.image || DEFAULT_CARD_BACK_SRC}
                     alt={card?.name || 'PullForge card back'}
-                    className="h-[132px] w-[92px] rounded-lg border border-white/15 object-cover shadow-[0_12px_30px_rgba(0,0,0,0.55)] sm:h-[176px] sm:w-[124px]"
-                    style={{ transform: `rotate(${tilt}deg) translateY(${tilt ? 8 : 0}px)` }}
+                    className="h-[92px] w-[64px] rounded-md border border-white/20 object-cover shadow-[0_10px_24px_rgba(0,0,0,0.6)] sm:h-[128px] sm:w-[90px]"
+                    style={{ transform: `rotate(${tilt}deg) translateY(${tilt ? 6 : 0}px)` }}
                   />
                 );
               })}
             </div>
+            </div>
           </div>
-        </ForgeFrame>
+        </div>
       </header>
 
       <LiveTicker pulls={pulls} />
@@ -215,16 +247,15 @@ export function LandingPageCardBack({
           <p className="font-jp text-sm tracking-[0.4em] text-[#8b5cf6]">特徴 — FEATURES</p>
           <h2 className="mt-2 font-orbitron text-3xl tracking-[0.18em] sm:text-4xl">FORGED IN NEON</h2>
         </div>
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((feature) => (
-            <ForgeFrame key={feature.title}>
-              <div className="relative px-5 py-7">
-                <span className="pointer-events-none absolute bottom-1 right-2 font-jp text-6xl font-black text-[#8b5cf6]/15">{feature.mark}</span>
-                <h3 className="font-orbitron text-sm tracking-[0.16em] text-[#23e6ff]">{feature.title}</h3>
-                <p className="mt-1 font-jp text-xs tracking-[0.25em] text-[#ff2ea6]">{feature.jp}</p>
-                <p className="mt-4 text-sm leading-relaxed text-[#9a94b8]">{feature.body}</p>
-              </div>
-            </ForgeFrame>
+            <div key={feature.title} className="relative border border-[#ff2ea6]/55 bg-[#070512]/90 px-6 py-4 text-center shadow-[0_0_18px_rgba(255,46,166,0.28),inset_0_0_18px_rgba(35,230,255,0.08)]">
+              <i className="absolute -left-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 bg-[#23e6ff] shadow-[0_0_10px_#23e6ff]" />
+              <i className="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 bg-[#ff2ea6] shadow-[0_0_10px_#ff2ea6]" />
+              <h3 className="font-orbitron text-xs tracking-[0.16em] text-[#f3eefe] sm:text-sm">{feature.title}</h3>
+              <p className="mt-1 font-jp text-[10px] tracking-[0.22em] text-[#ff2ea6]">{feature.jp}</p>
+              <p className="mt-2 text-xs leading-relaxed text-[#9a94b8]">{feature.body}</p>
+            </div>
           ))}
         </div>
       </section>
