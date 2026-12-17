@@ -69,8 +69,12 @@ describe('when a report may hold the cart', () => {
 describe('cart gates', () => {
   it('is ready to pay only when the count covers the cards and the address is on the cart', () => {
     assert.equal(cartGate({ itemCount: 2, cardsAdded: 2, addressOnCart: true }), 'pay');
+    assert.equal(cartGate({ itemCount: 10, cardsAdded: 10, addressOnCart: true }), 'pay');
     assert.equal(cartGate({ itemCount: 2, cardsAdded: 2, addressOnCart: false }), 'hold');
+    assert.equal(cartGate({ itemCount: 10, cardsAdded: 10, addressOnCart: false }), 'hold');
     assert.equal(cartGate({ itemCount: 1, cardsAdded: 2, addressOnCart: true }), 'hold');
+    assert.equal(cartGate({ itemCount: 4, cardsAdded: 10, addressOnCart: true }), 'hold');
+    assert.equal(cartGate({ itemCount: 1, cardsAdded: 0, addressOnCart: false }), 'hold');
     assert.equal(cartGate({ itemCount: 0, cardsAdded: 1, addressOnCart: true }), 'reject');
     assert.equal(cartGate({ itemCount: -1, cardsAdded: 1, addressOnCart: true }), 'reject');
     assert.equal(cartGate({ itemCount: null, cardsAdded: 1, addressOnCart: false }), 'reject');
@@ -80,7 +84,9 @@ describe('cart gates', () => {
 describe('an empty cart is only empty when the overview agrees', () => {
   it('rejects a zero count that still shows a price', () => {
     assert.equal(cartIsConfirmedEmpty(0, 'Cart overview157,93 €'), false);
+    assert.equal(cartIsConfirmedEmpty(0, 'Total157,93€'), false);
     assert.equal(cartIsConfirmedEmpty(0, 'Total 0,00 €'), true);
+    assert.equal(cartIsConfirmedEmpty(0, 'Total 0.00 €'), true);
     assert.equal(cartIsConfirmedEmpty(0, null), true);
     assert.equal(cartIsConfirmedEmpty(1, null), false);
     assert.equal(cartIsConfirmedEmpty(-1, null), false);
@@ -102,6 +108,21 @@ describe('identical copies are one printing', () => {
     assert.equal(groups.length, 2);
     assert.equal(groups[0]!.copies.length, 10);
     assert.equal(groups[1]!.copies.length, 1);
+  });
+
+  it('does not merge a different language, number, or product URL', () => {
+    const groups = groupIdenticalPrintings([
+      { cardName: 'Fabled Passage', collectorNumber: '244', language: 'en' },
+      { cardName: 'Fabled Passage', collectorNumber: '244', language: 'de' },
+      { cardName: 'Fabled Passage', collectorNumber: '245', language: 'en' },
+      {
+        cardName: 'Fabled Passage',
+        collectorNumber: '244',
+        language: 'en',
+        cardmarketProductUrl: 'https://www.cardmarket.com/en/Magic/Products/Singles/Throne-of-Eldraine/Fabled-Passage',
+      },
+    ]);
+    assert.equal(groups.length, 4);
   });
 });
 

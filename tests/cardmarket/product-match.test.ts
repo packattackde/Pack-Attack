@@ -97,6 +97,32 @@ describe('cardmarket product matching', () => {
     assert.match(!match.ok ? match.reason : '', /product URL/);
   });
 
+  it('does not buy Professor\'s Research from another set when the order says Deck Exclusives', () => {
+    const candidates = [
+      link(
+        'Journey-Together',
+        'Professors-Research-Professor-Sada-JTG155',
+        "Professor's Research (JTG 155)"
+      ),
+      link(
+        'Prismatic-Evolutions',
+        'Professors-Research-Professor-Oak-PRE122',
+        "Professor's Research (PRE 122)"
+      ),
+    ];
+    const match = pickProductCandidate(candidates, {
+      cardName: "Professor's Research [Professor Sada] - 189/198 (Non-Holo)",
+      setName: 'Deck Exclusives',
+      collectorNumber: '189',
+    });
+    assert.equal(match.ok, false);
+  });
+
+  it('does not treat Solemn Simulacrum #253 as Cardmarket #262', () => {
+    assert.equal(sameCollectorNumber('253', '262'), false);
+    assert.equal(sameCollectorNumber('262', '262'), true);
+  });
+
   it('fails instead of buying from another set', () => {
     const match = pickProductCandidate(
       [link('Base-Set', 'Charizard', 'Charizard'), link('Celebrations', 'Charizard', 'Charizard')],
