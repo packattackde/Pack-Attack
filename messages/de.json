@@ -1994,6 +1994,7 @@
   "footer": {
     "tagline": "Trading-Card-Packs online öffnen. Echte Karten, echte Spannung — versendet durch unsere Partnerhändler in der gesamten EU.",
     "colLegal": "Rechtliches",
+    "faq": "FAQ",
     "colService": "Service",
     "contact": "Kontakt",
     "odr": "EU-Streitbeilegung",
@@ -2045,5 +2046,144 @@
     "catAnalyticsDesc": "Anonyme Nutzungsstatistiken. Aktuell nicht genutzt.",
     "catMarketing": "Marketing",
     "catMarketingDesc": "Personalisierte Werbung. Aktuell nicht genutzt."
+  },
+  "faq": {
+    "metaTitle": "FAQ: So funktioniert PullForge",
+    "metaDescription": "Fragen und Antworten zu Konto, Coins, Pack-Öffnung, fairem Zug, Sammlung, Versand, Battles und Bestenliste auf PullForge.",
+    "kicker": "Fragen und Antworten",
+    "title": "So funktioniert PullForge",
+    "intro": "Diese Seite beschreibt die Abläufe, die PullForge heute anbietet. Die Bilder zeigen die aktuelle Oberfläche der Website. Rechtliche Details stehen in den AGB, in der Widerrufsbelehrung und unter Versand und Zahlung.",
+    "tocLabel": "Inhalt",
+    "sections": [
+      {
+        "id": "ueberblick",
+        "question": "Was kann ich auf PullForge machen?",
+        "paragraphs": [
+          "PullForge ist eine Plattform zum Öffnen von Trading-Card-Packs. Du meldest dich an, kaufst Coins, öffnest Boxen und behältst die gezogenen Karten in deiner Sammlung.",
+          "Karten in der Sammlung kannst du für Coins verkaufen oder in den Warenkorb legen und den Versand echter Karten anfordern. Den Versand führen Partnerhändler aus.",
+          "Außerdem kannst du Battles gegen andere Spieler starten oder ihnen beitreten. Die Battle-Bestenliste zeigt die Rangliste des laufenden und des letzten Monats.",
+          "Im Shop findest du Produkte verifizierter Händler, darunter Einzelkarten, versiegelte Produkte und Zubehör, sobald solche Produkte eingestellt sind."
+        ],
+        "image": "/faq/home.jpg",
+        "alt": "Startseite von PullForge mit dem Neon-District-Design",
+        "caption": "Die Startseite im aktuellen Design. Von hier führen die Buttons zur Registrierung und zu den Boxen."
+      },
+      {
+        "id": "konto",
+        "question": "Wie lege ich ein Konto an und melde mich an?",
+        "paragraphs": [
+          "PullForge ist nur für Erwachsene. Bevor du ein Konto erstellst, musst du bestätigen, dass du mindestens 18 Jahre alt bist. Ohne diese Bestätigung ist die Registrierung nicht möglich.",
+          "Danach legst du das Konto an und bestätigst deine E-Mail-Adresse über den Link in der Bestätigungsmail. Mit E-Mail und Passwort kannst du dich erst anmelden, wenn die E-Mail bestätigt ist.",
+          "Anmelden kannst du dich mit E-Mail und Passwort oder mit Twitch oder Discord. Wenn du dein Passwort vergessen hast, gibt es auf der Anmeldeseite den Weg zum Zurücksetzen."
+        ],
+        "image": "/faq/register.jpg",
+        "alt": "Altersabfrage vor der Registrierung",
+        "caption": "Vor der Registrierung fragt PullForge, ob du mindestens 18 Jahre alt bist."
+      },
+      {
+        "id": "coins",
+        "question": "Wie bekomme ich Coins?",
+        "paragraphs": [
+          "Coins sind das Guthaben, mit dem du Packs öffnest und den Einsatz für Battles bezahlst. Auf der Seite Coins kaufen wählst du ein Paket. Die Seite zeigt Pakete von 25 Coins für 5 Euro bis 1.250 Coins für 250 Euro.",
+          "Auf der Seite Coins kaufen bezahlst du per Karte über Stripe. Die Abrechnung erfolgt in Euro.",
+          "Coins sind ein digitales Guthaben nur innerhalb von PullForge. Sie lassen sich nicht in Euro oder eine andere Währung zurücktauschen und nicht an andere Personen übertragen. Die Einzelheiten stehen in den AGB und unter Versand und Zahlung.",
+          "Beim Levelaufstieg können Coins gutgeschrieben werden. Pro Kalendermonat werden davon höchstens 500 Coins sofort gutgeschrieben. Was darüber liegt, bleibt vorgemerkt und wird zu Beginn des nächsten Monats gutgeschrieben.",
+          "Die Battle-Bestenliste zeigt für die Plätze 1 bis 10 Coin-Preise an."
+        ],
+        "image": "/faq/coins.jpg",
+        "alt": "Seite zum Kauf von Coin-Paketen",
+        "caption": "Auf der Seite Coins kaufen wählst du ein Paket. Der Preis steht in Euro unter der Coin-Zahl."
+      },
+      {
+        "id": "boxen",
+        "question": "Wie öffne ich ein Pack?",
+        "paragraphs": [
+          "Unter Boxen siehst du die aktiven Boxen. Du kannst nach Spiel filtern, aktuell Magic: The Gathering und Pokémon. Jede Box zeigt den Preis in Coins und wie viele Karten ein Pack enthält.",
+          "Auf der Box-Seite siehst du, welche Karten im Pack vorkommen können, und wählst die Anzahl von 1 bis 4 Packs. Die Gesamtkosten sind Boxpreis mal Anzahl.",
+          "Vor dem Öffnen bestätigst du, dass das digitale Pack sofort geöffnet werden soll. Mit Beginn der Öffnung verlierst du für diesen Vorgang das Widerrufsrecht. Der Hinweis verweist auf die Widerrufsbelehrung.",
+          "Nach der Öffnung liegen die Karten in deiner Sammlung. Auf der Box-Seite kannst du auch Auto-Öffnen starten. Dann öffnet PullForge weiter, bis die Coins aufgebraucht sind, ein eingetragenes Coin-Limit erreicht ist oder du stoppst."
+        ],
+        "image": "/faq/open.jpg",
+        "alt": "Box-Seite Commander Staples mit Anzahl der Packs",
+        "caption": "Die Box-Seite zeigt Preis, Karten pro Pack, den möglichen Inhalt und die Anzahl von 1 bis 4."
+      },
+      {
+        "id": "ziehung",
+        "question": "Wie wird entschieden, welche Karte ich ziehe?",
+        "paragraphs": [
+          "Jede Karte in einer Box hat eine Pull-Rate. Die Rate wird in Schritten von 0,001 Prozent gespeichert. Eine Karte mit Rate 0 wird nie gezogen. Je höher die Rate einer Karte, desto größer ist ihr Anteil an der Ziehung.",
+          "Beim Öffnen eines Packs erzeugt der Server zuerst einen Seed aus 32 zufälligen Bytes. Dieser Zufall kommt aus der Kryptofunktion des Servers. Gespeichert wird der Seed zusammen mit seinem SHA-256-Hash. An die Seite geht zuerst nur der Hash. Dieser Hash ist die Sperre.",
+          "Die Sperre gilt 10 Minuten und kann nur einmal verwendet werden. Danach zieht der Server jede Karte aus dem Seed: Für jede Kartenposition bildet er einen HMAC-SHA256 mit dem Seed und der Box samt Position. Aus dem Ergebnis wird eine Zahl im Bereich der Pull-Raten. Werte, die den Bereich ungleich machen würden, werden verworfen und die nächste Berechnung wird genommen.",
+          "Nach der Öffnung zeigt die Leiste unten den Seed des fairen Zugs. Prüfen rechnet im Browser nach, ob der Hash zum Seed passt und ob jede Karte aus diesem Seed und den Pull-Raten dieser Öffnung folgt. Stimmt das, meldet die Seite, dass der Seed zu diesem Zug passt.",
+          "In Battles gilt ein anderer Weg. Dort zieht der Server jede Karte mit crypto.randomInt über dieselben Pull-Raten. Battles verwenden keinen fairen Seed und keine Sperre. Auch dort wird eine Karte mit Rate 0 nie gewählt."
+        ],
+        "image": "/faq/boxes.jpg",
+        "alt": "Übersicht der aktiven Boxen",
+        "caption": "Jede Box hat ihren eigenen Kartenpool und ihre eigenen Pull-Raten. Die Ziehung gilt immer für die gewählte Box."
+      },
+      {
+        "id": "sammlung",
+        "question": "Was passiert mit den Karten in der Sammlung?",
+        "paragraphs": [
+          "Jede gezogene Karte erscheint in der Sammlung mit Bild, Seltenheit, Spiel und Coin-Wert. Du kannst suchen, nach Seltenheit und Spiel filtern und sortieren.",
+          "In der Sammlung kannst du eine Karte für ihren Coin-Wert verkaufen. Der Verkauf ist etwa 30 Sekunden nach dem Ziehen möglich und nur in der Sammlung, nicht auf der Öffnungsseite. Ein Verkauf lässt sich nicht rückgängig machen. Du kannst auch mehrere Karten derselben Art oder alle Karten einer Seltenheit verkaufen.",
+          "Statt zu verkaufen kannst du eine Karte in den Warenkorb legen. Im Warenkorb forderst du den Versand der echten Karte an. Dort können auch Zusatzartikel liegen.",
+          "Den Versand führen Partnerhändler aus. Mögliche Ziele und Versandkosten siehst du vor dem Abschluss. Versand kannst du mit Coins oder in Euro bezahlen, je nachdem was der Bestellvorgang anbietet. Lieferzeiten und Verpackung stehen unter Versand und Zahlung."
+        ],
+        "image": "/faq/open.jpg",
+        "alt": "Box-Seite, von der gezogene Karten in die Sammlung gehen",
+        "caption": "Nach dem Öffnen liegen die Karten in der Sammlung. Verkaufen und Versand starten dort."
+      },
+      {
+        "id": "battles",
+        "question": "Wie funktionieren Battles?",
+        "paragraphs": [
+          "Unter Battles siehst du laufende und abgeschlossene Box Battles. Zum Erstellen wählst du 2, 3 oder 4 Spieler und 1 bis 10 Runden. Jede gewählte Box ist eine Runde. Dieselbe Box darf mehrfach vorkommen. Der Einsatz ist die Summe der Boxpreise und wird beim Erstellen und beim Beitreten in Coins abgezogen.",
+          "Ein Battle ist öffentlich oder privat. Ein privates Battle ist nur über den direkten Link erreichbar. Die Lobby bleibt 15 Minuten offen. Findet sich kein Gegner, wird der Einsatz erstattet. Ist die Lobby voll, startet das Battle nach 3 Minuten automatisch. Starten kann auch der Ersteller, wenn alle menschlichen Spieler bereit sind.",
+          "Die Gewinnlogik legt fest, wer gewinnt: der höchste Gesamtkartenwert, der niedrigste Gesamtkartenwert oder Teilen. Bei Teilen werden alle gezogenen Karten nach Wert sortiert und reihum auf die Spieler verteilt.",
+          "Bei höchstem oder niedrigstem Wert gewinnt ein Spieler nur, wenn sein Gesamtwert allein vorne liegt. Bei Gleichstand werden keine Karten übertragen. Gewinnt jemand, erhält er je nach Belohnungsmodus von jedem Verlierer die niedrigste oder die höchste Karte dieses Verlierers. Die Karte wechselt in die Sammlung des Gewinners.",
+          "Der Gewinner erhält 50 XP, die anderen Teilnehmenden 20 XP."
+        ],
+        "image": "/faq/battles.jpg",
+        "alt": "Liste abgeschlossener Box Battles",
+        "caption": "Die Battle-Seite zeigt abgeschlossene Battles mit Runden, Gewinnlogik und Ergebnis."
+      },
+      {
+        "id": "bestenliste",
+        "question": "Wie funktioniert die Bestenliste?",
+        "paragraphs": [
+          "Die Bestenliste ist eine Battle-Rangliste. Sie zeigt den laufenden Monat und den letzten Monat. Aufgenommen wird, wer in diesem Monat mindestens ein Battle gespielt hat. Bot-Konten zählen nicht.",
+          "Die Punkte sind der Kartenwert, den ein Spieler in gewonnenen Battles erzielt hat, plus 1.000 Punkte für jeden Sieg. Sortiert wird zuerst nach diesem Kartenwert, bei Gleichstand nach der Zahl der Siege.",
+          "Die Seite nennt für die Plätze 1 bis 10 Coin-Preise: 5.000 für Platz 1, 2.500 für Platz 2, 1.000 für Platz 3, je 500 für die Plätze 4 und 5 und je 250 für die Plätze 6 bis 10."
+        ],
+        "image": "/faq/leaderboard.jpg",
+        "alt": "Battle-Bestenliste mit Champion und Coin-Preisen",
+        "caption": "Die Bestenliste zeigt den laufenden Monat, die Punkte und die Coin-Preise der vorderen Plätze."
+      },
+      {
+        "id": "shop",
+        "question": "Was ist der Shop?",
+        "paragraphs": [
+          "Der Shop ist der Marktplatz für Karten und Produkte verifizierter Händler. Du kannst suchen und nach Kategorie und Spiel filtern.",
+          "Produkte legst du in den Shop-Warenkorb und schließt den Kauf über die Shop-Kasse ab. Dieser Warenkorb ist getrennt vom Warenkorb für Karten aus deiner Sammlung.",
+          "Welche Produkte sichtbar sind, hängt davon ab, was Händler gerade eingestellt haben."
+        ],
+        "image": "/faq/shop.jpg",
+        "alt": "Shop-Seite mit Suche und Warenkorb",
+        "caption": "Der Shop zeigt Suche, Filter und den Shop-Warenkorb. Die Produktliste hängt vom aktuellen Angebot der Händler ab."
+      },
+      {
+        "id": "level",
+        "question": "Wie steige ich im Level auf?",
+        "paragraphs": [
+          "Beim Öffnen von Packs erhältst du XP. Die Menge ist 10 mal Boxpreis mal Anzahl der Packs, gerundet.",
+          "Nach einem Battle erhält der Gewinner 50 XP und jeder andere Teilnehmende 20 XP.",
+          "Dein Level steht in der Navigation, sobald du angemeldet bist. Ein Klick darauf öffnet das Dashboard. Mit steigendem Level ändern sich die Titel, zum Beispiel Collector ab Level 5 und Elite ab Level 10."
+        ],
+        "image": "/faq/login.jpg",
+        "alt": "Anmeldeseite von PullForge",
+        "caption": "Level, Coin-Stand und Sammlung siehst du nach der Anmeldung. Die Anmeldung geht mit E-Mail, Twitch oder Discord."
+      }
+    ]
   }
 }

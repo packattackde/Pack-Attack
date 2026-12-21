@@ -68,6 +68,14 @@ export async function Footer() {
               </li>
               <li>
                 <Link
+                  href="/faq"
+                  className="text-[#c8c8d8] hover:text-[#ff2ea6] transition-colors"
+                >
+                  {t('faq')}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/widerruf"
                   className="text-[#c8c8d8] hover:text-[#ff2ea6] transition-colors"
                 >

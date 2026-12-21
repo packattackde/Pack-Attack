@@ -1994,6 +1994,7 @@
   "footer": {
     "tagline": "Open trading card packs online. Real cards, real thrills — shipped by our partner retailers across the EU.",
     "colLegal": "Legal",
+    "faq": "FAQ",
     "colService": "Service",
     "contact": "Contact",
     "odr": "EU Dispute Resolution",
@@ -2045,5 +2046,144 @@
     "catAnalyticsDesc": "Anonymous usage statistics. Currently not used.",
     "catMarketing": "Marketing",
     "catMarketingDesc": "Personalised advertising. Currently not used."
+  },
+  "faq": {
+    "metaTitle": "FAQ: How PullForge works",
+    "metaDescription": "Questions and answers about accounts, coins, pack opening, the fair draw, collection, shipping, battles and the leaderboard on PullForge.",
+    "kicker": "Questions and answers",
+    "title": "How PullForge works",
+    "intro": "This page describes the flows PullForge offers today. The pictures show the current site. Legal details are in the terms, the withdrawal notice, and Shipping and Payment.",
+    "tocLabel": "Contents",
+    "sections": [
+      {
+        "id": "ueberblick",
+        "question": "What can I do on PullForge?",
+        "paragraphs": [
+          "PullForge is a platform for opening trading card packs. You sign in, buy coins, open boxes, and keep the pulled cards in your collection.",
+          "Cards in the collection can be sold for coins, or placed in the cart so you can request shipment of the real cards. Partner retailers carry out the shipment.",
+          "You can also start battles against other players or join them. The battle leaderboard shows the ranking for the current month and the previous month.",
+          "The shop lists products from verified dealers, including single cards, sealed products and accessories, once such products are listed."
+        ],
+        "image": "/faq/home.jpg",
+        "alt": "PullForge homepage in the Neon District design",
+        "caption": "The homepage in the current design. The buttons lead to registration and to the boxes."
+      },
+      {
+        "id": "konto",
+        "question": "How do I create an account and sign in?",
+        "paragraphs": [
+          "PullForge is only for adults. Before you create an account, you must confirm that you are at least 18. Registration is not possible without that confirmation.",
+          "You then create the account and confirm your email address with the link in the confirmation email. Sign-in with email and password works only after the email is confirmed.",
+          "You can sign in with email and password, or with Twitch or Discord. If you forgot your password, the sign-in page has the reset path."
+        ],
+        "image": "/faq/register.jpg",
+        "alt": "Age check before registration",
+        "caption": "Before registration, PullForge asks whether you are at least 18."
+      },
+      {
+        "id": "coins",
+        "question": "How do I get coins?",
+        "paragraphs": [
+          "Coins are the balance used to open packs and pay the battle entry fee. On the Buy coins page you choose a package. The page shows packages from 25 coins for 5 euro to 1,250 coins for 250 euro.",
+          "On the Buy coins page you pay by card through Stripe. Billing is in euro.",
+          "Coins are a digital balance inside PullForge only. They cannot be exchanged back into euro or another currency, and they cannot be transferred to another person. The details are in the terms and on Shipping and Payment.",
+          "A level-up can credit coins. At most 500 of those coins are credited immediately in a calendar month. Anything above that stays pending and is credited at the start of the next month.",
+          "The battle leaderboard shows coin prizes for places 1 to 10."
+        ],
+        "image": "/faq/coins.jpg",
+        "alt": "Page for buying coin packages",
+        "caption": "On the Buy coins page you choose a package. The price in euro sits under the coin amount."
+      },
+      {
+        "id": "boxen",
+        "question": "How do I open a pack?",
+        "paragraphs": [
+          "Boxes lists the active boxes. You can filter by game, currently Magic: The Gathering and Pokémon. Each box shows the price in coins and how many cards one pack contains.",
+          "The box page shows which cards can appear in the pack, and you choose a quantity from 1 to 4 packs. The total cost is the box price times the quantity.",
+          "Before opening, you confirm that the digital pack should be opened immediately. Once opening starts, you lose the right of withdrawal for that action. The notice points to the withdrawal policy.",
+          "After opening, the cards are in your collection. The box page can also start Auto-open. PullForge then keeps opening until the coins are used up, a coin limit you entered is reached, or you stop."
+        ],
+        "image": "/faq/open.jpg",
+        "alt": "Commander Staples box page with pack quantity",
+        "caption": "The box page shows the price, cards per pack, the possible contents, and a quantity from 1 to 4."
+      },
+      {
+        "id": "ziehung",
+        "question": "How is the card I pull decided?",
+        "paragraphs": [
+          "Every card in a box has a pull rate. The rate is stored in steps of 0.001 percent. A card with rate 0 is never drawn. The higher a card's rate, the larger its share of the draw.",
+          "When a pack is opened, the server first creates a seed of 32 random bytes. That randomness comes from the server's cryptographic function. The seed is stored together with its SHA-256 hash. The page first receives only the hash. That hash is the lock.",
+          "The lock is valid for 10 minutes and can be used once. The server then draws each card from the seed: for each card position it computes an HMAC-SHA256 with the seed and the box plus position. The result becomes a number in the pull-rate range. Values that would make the range uneven are rejected and the next calculation is used.",
+          "After the opening, the bar at the bottom shows the fair-draw seed. Check recomputes in the browser whether the hash matches the seed and whether every card follows from that seed and the pull rates of that opening. If it does, the page reports that the seed matches this draw.",
+          "Battles use a different path. There the server draws each card with crypto.randomInt over the same pull rates. Battles do not use a fair seed or a lock. A card with rate 0 is never chosen there either."
+        ],
+        "image": "/faq/boxes.jpg",
+        "alt": "Overview of the active boxes",
+        "caption": "Each box has its own card pool and its own pull rates. The draw always applies to the chosen box."
+      },
+      {
+        "id": "sammlung",
+        "question": "What happens to cards in the collection?",
+        "paragraphs": [
+          "Every pulled card appears in the collection with image, rarity, game and coin value. You can search, filter by rarity and game, and sort.",
+          "In the collection you can sell a card for its coin value. Selling is possible about 30 seconds after the pull, and only in the collection, not on the opening page. A sale cannot be undone. You can also sell several copies of the same card, or every card of one rarity.",
+          "Instead of selling, you can put a card in the cart. From the cart you request shipment of the real card. Add-on items can also be in that cart.",
+          "Partner retailers carry out the shipment. Available destinations and shipping costs are shown before you finish. Shipping can be paid with coins or in euro, depending on what checkout offers. Delivery times and packaging are described on Shipping and Payment."
+        ],
+        "image": "/faq/open.jpg",
+        "alt": "Box page where pulled cards go to the collection",
+        "caption": "After opening, the cards are in the collection. Selling and shipping start there."
+      },
+      {
+        "id": "battles",
+        "question": "How do battles work?",
+        "paragraphs": [
+          "Battles shows running and finished box battles. To create one, you choose 2, 3 or 4 players and 1 to 10 rounds. Each chosen box is one round. The same box may be added more than once. The entry fee is the sum of the box prices and is deducted in coins when the battle is created and when a player joins.",
+          "A battle is public or private. A private battle can only be reached with the direct link. The lobby stays open for 15 minutes. If no opponent joins, the entry fee is refunded. When the lobby is full, the battle starts automatically after 3 minutes. The creator can also start it once every human player is ready.",
+          "The win condition decides the winner: highest total card value, lowest total card value, or share. In share mode, all pulled cards are sorted by value and dealt to the players in turn.",
+          "With highest or lowest value, a player wins only if that total stands alone in front. On a tie, no cards are transferred. If someone wins, that player receives, depending on the reward mode, each loser's lowest or highest card. The card moves into the winner's collection.",
+          "The winner receives 50 XP, and every other participant receives 20 XP."
+        ],
+        "image": "/faq/battles.jpg",
+        "alt": "List of finished box battles",
+        "caption": "The battles page shows finished battles with rounds, win condition and result."
+      },
+      {
+        "id": "bestenliste",
+        "question": "How does the leaderboard work?",
+        "paragraphs": [
+          "The leaderboard is a battle ranking. It shows the current month and the previous month. Anyone who played at least one battle in that month is listed. Bot accounts do not count.",
+          "Points are the card value a player achieved in won battles, plus 1,000 points for each win. Ranking is first by that card value, and on a tie by the number of wins.",
+          "The page lists coin prizes for places 1 to 10: 5,000 for place 1, 2,500 for place 2, 1,000 for place 3, 500 each for places 4 and 5, and 250 each for places 6 to 10."
+        ],
+        "image": "/faq/leaderboard.jpg",
+        "alt": "Battle leaderboard with champion and coin prizes",
+        "caption": "The leaderboard shows the current month, the points, and the coin prizes for the top places."
+      },
+      {
+        "id": "shop",
+        "question": "What is the shop?",
+        "paragraphs": [
+          "The shop is the marketplace for cards and products from verified dealers. You can search and filter by category and game.",
+          "You put products in the shop cart and complete the purchase through shop checkout. That cart is separate from the cart for cards from your collection.",
+          "Which products are visible depends on what dealers currently list."
+        ],
+        "image": "/faq/shop.jpg",
+        "alt": "Shop page with search and cart",
+        "caption": "The shop shows search, filters and the shop cart. The product list depends on what dealers currently offer."
+      },
+      {
+        "id": "level",
+        "question": "How do I level up?",
+        "paragraphs": [
+          "Opening packs awards XP. The amount is 10 times the box price times the number of packs, rounded.",
+          "After a battle, the winner receives 50 XP and every other participant receives 20 XP.",
+          "Your level is shown in the navigation once you are signed in. A click opens the dashboard. Titles change as the level rises, for example Collector from level 5 and Elite from level 10."
+        ],
+        "image": "/faq/login.jpg",
+        "alt": "PullForge sign-in page",
+        "caption": "Level, coin balance and collection are visible after sign-in. Sign-in works with email, Twitch or Discord."
+      }
+    ]
   }
 }
