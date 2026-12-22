@@ -133,6 +133,21 @@ export function PackOpeningFlow({
   const t = useTranslations('packFlow');
   const isCoarsePointer = useCoarsePointer();
   const safeCardFlip = useSafeCardFlip(isCoarsePointer);
+  const [touchUi, setTouchUi] = useState(false);
+
+  useEffect(() => {
+    const update = () => {
+      setTouchUi(
+        isCoarsePointer ||
+        window.matchMedia('(pointer: coarse), (hover: none)').matches ||
+        navigator.maxTouchPoints > 0 ||
+        window.innerWidth < 1024
+      );
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [isCoarsePointer]);
 
   useEffect(() => {
     if (!cardBackUrl) return;
@@ -169,6 +184,7 @@ export function PackOpeningFlow({
   const containerRef = useRef<HTMLDivElement>(null);
   const tearZoneRef = useRef<HTMLDivElement>(null);
   const isTearing = useRef(false);
+  const tearOrigin = useRef<{ x: number; y: number } | null>(null);
   const particleId = useRef(0);
   const lastParticleTime = useRef(0);
   const tearTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -222,20 +238,25 @@ export function PackOpeningFlow({
   const phaseRef = useRef(phase);
   const boosterPhaseRef = useRef(boosterPhase);
   const tearProgressRef = useRef(tearProgress);
+  const touchUiRef = useRef(touchUi);
   phaseRef.current = phase;
   boosterPhaseRef.current = boosterPhase;
   tearProgressRef.current = tearProgress;
+  touchUiRef.current = touchUi;
 
-  const startTear = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (phaseRef.current !== 'booster' || boosterPhaseRef.current !== 'tilt') return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Capture is optional; window-level moves still update the tear.
+  const beginTear = useCallback((clientX: number, clientY: number, target?: HTMLElement | null, pointerId?: number) => {
+    if (phaseRef.current !== 'booster') return;
+    // A cancelled or short swipe used to leave the pack in "tearing", which ignored every later touch.
+    if (boosterPhaseRef.current !== 'tilt' && boosterPhaseRef.current !== 'tearing') return;
+    if (isTearing.current) return;
+    if (target && pointerId != null) {
+      try {
+        target.setPointerCapture(pointerId);
+      } catch {
+        // Capture is optional; window-level moves still update the tear.
+      }
     }
+    tearOrigin.current = { x: clientX, y: clientY };
     isTearing.current = true;
     boosterPhaseRef.current = 'tearing';
     setBoosterPhase('tearing');
@@ -244,23 +265,34 @@ export function PackOpeningFlow({
     mouseY.set(0);
   }, [mouseX, mouseY]);
 
+  const startTear = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    beginTear(e.clientX, e.clientY, e.currentTarget, e.pointerId);
+  }, [beginTear]);
+
   const completeTear = useCallback(() => {
-    if (phase !== 'booster') return;
-    if (boosterPhase === 'torn' || boosterPhase === 'glow') return;
+    if (phaseRef.current !== 'booster') return;
+    if (boosterPhaseRef.current === 'torn' || boosterPhaseRef.current === 'glow') return;
     isTearing.current = false;
+    tearOrigin.current = null;
+    tearProgressRef.current = 100;
     setTearProgress(100);
     if ('vibrate' in navigator) navigator.vibrate([50, 30, 100]);
     if (oneClickRip) {
+      boosterPhaseRef.current = 'glow';
       setBoosterPhase('glow');
       setPhase('emerging');
       return;
     }
+    boosterPhaseRef.current = 'torn';
     setBoosterPhase('torn');
-  }, [phase, boosterPhase, oneClickRip]);
+  }, [oneClickRip]);
 
-  const moveTear = useCallback((e: React.PointerEvent<HTMLDivElement> | PointerEvent) => {
+  const moveTear = useCallback((e: { clientX: number; clientY: number; preventDefault?: () => void }) => {
     if (!isTearing.current || boosterPhaseRef.current !== 'tearing' || !tearZoneRef.current) return;
-    if ('preventDefault' in e) e.preventDefault();
+    e.preventDefault?.();
 
     const rect = tearZoneRef.current.getBoundingClientRect();
     const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
@@ -319,46 +351,99 @@ export function PackOpeningFlow({
     }
   }, [packFxTier, completeTear]);
 
-  const endTear = useCallback(() => {
-    if (isTearing.current && tearProgressRef.current >= 82) {
-      isTearing.current = false;
-      setCursorPressed(false);
+  const releaseTear = useCallback((allowTap: boolean, clientX?: number, clientY?: number) => {
+    if (!isTearing.current) return;
+    const origin = tearOrigin.current;
+    const moved = origin && clientX != null && clientY != null
+      ? Math.hypot(clientX - origin.x, clientY - origin.y)
+      : Number.POSITIVE_INFINITY;
+    isTearing.current = false;
+    tearOrigin.current = null;
+    setCursorPressed(false);
+    if (tearProgressRef.current >= 82) {
       completeTear();
       return;
     }
-    isTearing.current = false;
-    setCursorPressed(false);
+    // Phones often tap the pack instead of finishing a precise seam swipe.
+    if (allowTap && touchUiRef.current && moved < 16) {
+      completeTear();
+      return;
+    }
+    boosterPhaseRef.current = 'tilt';
+    setBoosterPhase('tilt');
   }, [completeTear]);
 
-  // Touch drags can leave the tear zone. Keep tracking on the window so a short swipe still opens the pack.
+  const endTear = useCallback((e?: { clientX: number; clientY: number }) => {
+    releaseTear(true, e?.clientX, e?.clientY);
+  }, [releaseTear]);
+
+  const cancelTear = useCallback(() => {
+    releaseTear(false);
+  }, [releaseTear]);
+
+  // Touch drags can leave the pack. Keep tracking on the window so a swipe still opens it.
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (!isTearing.current) return;
       moveTear(e);
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       if (!isTearing.current) return;
-      endTear();
+      endTear(e);
+    };
+    const onCancel = () => {
+      if (!isTearing.current) return;
+      cancelTear();
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!isTearing.current) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      moveTear({ clientX: touch.clientX, clientY: touch.clientY, preventDefault: () => e.preventDefault() });
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!isTearing.current) return;
+      const touch = e.changedTouches[0];
+      endTear(touch ? { clientX: touch.clientX, clientY: touch.clientY } : undefined);
     };
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd);
+    window.addEventListener('touchcancel', onCancel);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onCancel);
     };
-  }, [moveTear, endTear]);
+  }, [moveTear, endTear, cancelTear]);
+
+  // Some phone browsers deliver touch events even when the pointer gesture is cancelled.
+  useEffect(() => {
+    const zone = tearZoneRef.current;
+    if (!zone || phase !== 'booster') return;
+    if (boosterPhase !== 'tilt' && boosterPhase !== 'tearing') return;
+    const onTouchStart = (e: TouchEvent) => {
+      if (isTearing.current) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      e.preventDefault();
+      beginTear(touch.clientX, touch.clientY);
+    };
+    zone.addEventListener('touchstart', onTouchStart, { passive: false });
+    return () => zone.removeEventListener('touchstart', onTouchStart);
+  }, [phase, boosterPhase, beginTear]);
 
   const assistRipClick = useCallback(() => {
-    if (!oneClickRip || phase !== 'booster') return;
-    if (boosterPhase !== 'tilt' && boosterPhase !== 'tearing') return;
-    isTearing.current = false;
-    setTearProgress(100);
-    if ('vibrate' in navigator) navigator.vibrate([50, 30, 100]);
-    setBoosterPhase('glow');
-    setPhase('emerging');
-  }, [oneClickRip, phase, boosterPhase]);
+    if (phaseRef.current !== 'booster') return;
+    if (boosterPhaseRef.current !== 'tilt' && boosterPhaseRef.current !== 'tearing') return;
+    if (!oneClickRip && !touchUiRef.current) return;
+    completeTear();
+  }, [oneClickRip, completeTear]);
 
   // Manual tear: torn → glow → emerging (timeouts in effect — safe under React Strict Mode)
   useEffect(() => {
@@ -627,18 +712,17 @@ export function PackOpeningFlow({
             {phase === 'booster' && (boosterPhase === 'tilt' || boosterPhase === 'tearing') && (
               <div
                 ref={tearZoneRef}
-                className="absolute left-0 right-0 h-[18%] min-h-[44px] sm:h-[14%] sm:min-h-[44px]"
+                className="absolute inset-0"
                 style={{
-                  top: 0,
                   touchAction: 'none',
-                  cursor: isCoarsePointer ? 'grab' : 'none',
+                  cursor: isCoarsePointer || touchUi ? 'grab' : 'none',
                   zIndex: 50,
                 }}
                 onPointerDown={startTear}
                 onPointerMove={moveTear}
                 onPointerUp={endTear}
-                onPointerCancel={endTear}
-                onClick={oneClickRip ? assistRipClick : undefined}
+                onPointerCancel={cancelTear}
+                onClick={oneClickRip || touchUi ? assistRipClick : undefined}
               >
                 {boosterPhase === 'tilt' && tearProgress < 5 && (
                   <>
@@ -660,7 +744,7 @@ export function PackOpeningFlow({
                 )}
                 <svg
                   viewBox="0 0 210 56"
-                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  className="pointer-events-none absolute left-0 right-0 top-0 h-[18%] min-h-[44px] w-full"
                   preserveAspectRatio="none"
                 >
                   <defs>
@@ -782,18 +866,22 @@ export function PackOpeningFlow({
             animate={{ opacity: [0.55, 1, 0.55] }}
             transition={{ duration: 1.6, repeat: Infinity }}
           >
-            {oneClickRip ? t('clickOrSwipeTearLine') : t('swipeTearLine')} &rarr;
+            {oneClickRip || touchUi ? t('clickOrSwipeTearLine') : t('swipeTearLine')} &rarr;
           </motion.p>
-          {oneClickRip && (
+        </>
+      )}
+
+      {phase === 'booster' && (boosterPhase === 'tilt' || boosterPhase === 'tearing') && (oneClickRip || touchUi) && (
             <button
               type="button"
-              onClick={assistRipClick}
-              className="absolute bottom-[max(5rem,env(safe-area-inset-bottom))] left-1/2 z-[110] min-h-[52px] -translate-x-1/2 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] px-10 text-sm font-black uppercase tracking-wider text-white shadow-[0_8px_32px_rgba(255,46,166,0.45)]"
+              onClick={(e) => {
+                e.stopPropagation();
+                assistRipClick();
+              }}
+              className="absolute bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] left-4 right-4 z-[110] mx-auto min-h-[52px] max-w-xs rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] px-8 text-sm font-black uppercase tracking-wider text-white shadow-[0_8px_32px_rgba(255,46,166,0.45)]"
             >
               {t('startRip')}
             </button>
-          )}
-        </>
       )}
 
       {/* ═══ EMERGING CARDS (face-down, fanned) ═══ */}
