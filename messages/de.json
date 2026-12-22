@@ -2161,18 +2161,6 @@
         "caption": "Die Bestenliste zeigt den laufenden Monat, die Punkte und die Coin-Preise der vorderen Plätze."
       },
       {
-        "id": "shop",
-        "question": "Was ist der Shop?",
-        "paragraphs": [
-          "Der Shop ist der Marktplatz für Karten und Produkte verifizierter Händler. Du kannst suchen und nach Kategorie und Spiel filtern.",
-          "Produkte legst du in den Shop-Warenkorb und schließt den Kauf über die Shop-Kasse ab. Dieser Warenkorb ist getrennt vom Warenkorb für Karten aus deiner Sammlung.",
-          "Welche Produkte sichtbar sind, hängt davon ab, was Händler gerade eingestellt haben."
-        ],
-        "image": "/faq/shop.jpg",
-        "alt": "Shop-Seite mit Suche und Warenkorb",
-        "caption": "Der Shop zeigt Suche, Filter und den Shop-Warenkorb. Die Produktliste hängt vom aktuellen Angebot der Händler ab."
-      },
-      {
         "id": "level",
         "question": "Wie steige ich im Level auf?",
         "paragraphs": [
@@ -2180,9 +2168,9 @@
           "Nach einem Battle erhält der Gewinner 50 XP und jeder andere Teilnehmende 20 XP.",
           "Dein Level steht in der Navigation, sobald du angemeldet bist. Ein Klick darauf öffnet das Dashboard. Mit steigendem Level ändern sich die Titel, zum Beispiel Collector ab Level 5 und Elite ab Level 10."
         ],
-        "image": "/faq/login.jpg",
-        "alt": "Anmeldeseite von PullForge",
-        "caption": "Level, Coin-Stand und Sammlung siehst du nach der Anmeldung. Die Anmeldung geht mit E-Mail, Twitch oder Discord."
+        "image": "/faq/level.jpg",
+        "alt": "Dashboard mit Rang, Level, XP-Fortschritt und Wegen, XP zu verdienen",
+        "caption": "Im Dashboard siehst du deinen Rang, dein Level, den XP-Fortschritt zum nächsten Level und wofür du XP bekommst."
       }
     ]
   }

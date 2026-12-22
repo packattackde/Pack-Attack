@@ -2161,18 +2161,6 @@
         "caption": "The leaderboard shows the current month, the points, and the coin prizes for the top places."
       },
       {
-        "id": "shop",
-        "question": "What is the shop?",
-        "paragraphs": [
-          "The shop is the marketplace for cards and products from verified dealers. You can search and filter by category and game.",
-          "You put products in the shop cart and complete the purchase through shop checkout. That cart is separate from the cart for cards from your collection.",
-          "Which products are visible depends on what dealers currently list."
-        ],
-        "image": "/faq/shop.jpg",
-        "alt": "Shop page with search and cart",
-        "caption": "The shop shows search, filters and the shop cart. The product list depends on what dealers currently offer."
-      },
-      {
         "id": "level",
         "question": "How do I level up?",
         "paragraphs": [
@@ -2180,9 +2168,9 @@
           "After a battle, the winner receives 50 XP and every other participant receives 20 XP.",
           "Your level is shown in the navigation once you are signed in. A click opens the dashboard. Titles change as the level rises, for example Collector from level 5 and Elite from level 10."
         ],
-        "image": "/faq/login.jpg",
-        "alt": "PullForge sign-in page",
-        "caption": "Level, coin balance and collection are visible after sign-in. Sign-in works with email, Twitch or Discord."
+        "image": "/faq/level.jpg",
+        "alt": "Dashboard showing rank, level, XP progress and ways to earn XP",
+        "caption": "The dashboard shows your rank, level, XP progress toward the next level, and what awards XP."
       }
     ]
   }
