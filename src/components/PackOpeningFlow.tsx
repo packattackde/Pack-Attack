@@ -957,7 +957,7 @@ export function PackOpeningFlow({
         {phase === 'revealing' && currentPull && currentCard && (
           <motion.div
             key={`reveal-${currentCardIndex}`}
-            className="absolute flex max-h-[calc(100dvh-5.5rem)] flex-col items-center px-3 pt-12"
+            className="absolute flex max-h-[calc(100dvh-4.5rem)] flex-col items-center px-3 pt-8"
             style={{ zIndex: 100 }}
             initial={{ scale: 0.7, opacity: 0, y: 40 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -1163,7 +1163,7 @@ export function PackOpeningFlow({
             {/* Tap hint */}
             {infoVisible && (
               <motion.p
-                className="absolute -bottom-10 max-w-[min(280px,calc(100vw-2rem))] px-2 text-center text-xs text-white/45"
+                className="mt-3 max-w-[min(280px,calc(100vw-2rem))] px-2 text-center text-xs text-white/45"
                 animate={{ opacity: [0.3, 0.6, 0.3] }}
                 transition={{ duration: 2, repeat: Infinity }}
               >
