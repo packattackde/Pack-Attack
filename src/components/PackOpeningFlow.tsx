@@ -862,7 +862,7 @@ export function PackOpeningFlow({
       {phase === 'booster' && boosterPhase === 'tilt' && (
         <>
           <motion.p
-            className="absolute left-0 right-0 top-[max(3.6rem,calc(env(safe-area-inset-top)+3.2rem))] z-[100] px-4 text-center text-xs font-bold uppercase tracking-widest text-[#23e6ff] pointer-events-none drop-shadow-[0_0_12px_rgba(35,230,255,0.9)] sm:text-sm"
+            className="absolute left-0 right-0 top-[max(0.65rem,env(safe-area-inset-top))] z-[100] px-4 text-center text-xs font-bold uppercase tracking-widest text-[#23e6ff] pointer-events-none drop-shadow-[0_0_12px_rgba(35,230,255,0.9)] sm:text-sm"
             animate={{ opacity: [0.55, 1, 0.55] }}
             transition={{ duration: 1.6, repeat: Infinity }}
           >
@@ -878,7 +878,7 @@ export function PackOpeningFlow({
                 e.stopPropagation();
                 assistRipClick();
               }}
-              className="absolute bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] left-4 right-4 z-[110] mx-auto min-h-[52px] max-w-xs rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] px-8 text-sm font-black uppercase tracking-wider text-white shadow-[0_8px_32px_rgba(255,46,166,0.45)]"
+              className="absolute bottom-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))] left-4 right-4 z-[110] mx-auto min-h-[52px] max-w-xs rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] px-8 text-sm font-black uppercase tracking-wider text-white shadow-[0_8px_32px_rgba(255,46,166,0.45)]"
             >
               {t('startRip')}
             </button>
@@ -1294,7 +1294,7 @@ export function PackOpeningFlow({
       {/* ═══ SKIP BUTTON ═══ */}
       <motion.button
         type="button"
-        className="touch-target absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-[110] min-h-[48px] rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15"
+        className="touch-target absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-[110] min-h-[44px] rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15"
         style={{ cursor: isCoarsePointer ? 'pointer' : 'none' }}
         onClick={(e) => {
           e.stopPropagation();
