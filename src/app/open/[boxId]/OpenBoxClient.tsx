@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { useToast } from '@/components/ui/use-toast';
 import { useTranslations } from 'next-intl';
 import { Coins, Package, Sparkles, ArrowLeft, Layers, Zap, Square, X } from 'lucide-react';
@@ -267,7 +268,32 @@ function getRarityEffects(lindwurm: string) {
 export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxClientProps) {
   const t = useTranslations('open');
   const router = useRouter();
+  const { status: sessionStatus } = useSession();
   const { addToast } = useToast();
+
+  const redirectToLogin = () => {
+    const callbackUrl = `${window.location.pathname}${window.location.search}`;
+    router.push(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+  };
+
+  const requestOpenConfirm = () => {
+    if (sessionStatus === 'unauthenticated') {
+      redirectToLogin();
+      return;
+    }
+    setDigitalWithdrawalConsent(false);
+    setConsentNeeded(false);
+    setShowConfirm(true);
+  };
+
+  const requestAutoConfirm = () => {
+    if (sessionStatus === 'unauthenticated') {
+      redirectToLogin();
+      return;
+    }
+    setDigitalWithdrawalConsent(false);
+    setShowAutoConfirm(true);
+  };
   const [box, setBox] = useState<Box>(initialBox);
   const chaseCard = useMemo(() => getChaseCardFromPool(box.cards), [box.cards]);
   const sealedChaseImageUrl = useMemo(
@@ -387,6 +413,12 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   const handleOpen = async () => {
     if (!box || opening) return;
 
+    if (sessionStatus === 'unauthenticated') {
+      setOpening(false);
+      redirectToLogin();
+      return;
+    }
+
     const totalCost = box.price * quantity;
     if (userCoins !== null && userCoins < totalCost) {
       addToast({
@@ -410,6 +442,12 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
     try {
       const opened = await openLockedPack(box.id, quantity);
       if (!opened.ok || !opened.data) {
+        if (opened.status === 401) {
+          setDeckPhase('idle');
+          setOpening(false);
+          redirectToLogin();
+          return;
+        }
         addToast({
           title: 'Error',
           description: opened.error || t('failedToOpen'),
@@ -466,6 +504,10 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
 
   const handleAutoOpen = async () => {
     if (!box) return;
+    if (sessionStatus === 'unauthenticated') {
+      redirectToLogin();
+      return;
+    }
     autoStopRef.current = false;
     setIsAutoOpening(true);
     setAutoBoxesOpened(0);
@@ -494,6 +536,10 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
           if (opened.status === 429) {
             await new Promise<void>(r => setTimeout(r, 5000));
             continue;
+          }
+          if (opened.status === 401) {
+            redirectToLogin();
+            break;
           }
           addToast({ title: 'Error', description: opened.error || t('failedToOpen'), variant: 'destructive' });
           break;
@@ -779,11 +825,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                       </p>
                     )}
                     <button
-                      onClick={() => {
-                        setDigitalWithdrawalConsent(false);
-                        setConsentNeeded(false);
-                        setShowConfirm(true);
-                      }}
+                      onClick={requestOpenConfirm}
                       disabled={opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
                       className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-4 text-base font-bold text-white transition-all hover:scale-[1.02] hover:from-[#E879F9] hover:to-[#ff2ea6] disabled:opacity-50 disabled:hover:scale-100 active:scale-[0.98] shimmer shadow-[0_0_30px_rgba(255,46,166,0.35)]"
                     >
@@ -822,10 +864,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                             <input type="number" min="0" step="any" value={autoMaxCoins} onChange={(e) => setAutoMaxCoins(e.target.value)} placeholder={t('maxCoinsPlaceholder')} className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-[#1e1e55] border border-[rgba(255,255,255,0.06)] text-[#f0f0f5] placeholder-gray-600 text-sm focus:border-amber-500/60 focus:outline-none" />
                           </div>
                           <button
-                            onClick={() => {
-                              setDigitalWithdrawalConsent(false);
-                              setShowAutoConfirm(true);
-                            }}
+                            onClick={requestAutoConfirm}
                             disabled={opening || (userCoins !== null && userCoins < box.price)}
                             className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold text-sm transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2 flex-shrink-0"
                           >
@@ -877,11 +916,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                       </p>
                     )}
                     <button
-                      onClick={() => {
-                        setDigitalWithdrawalConsent(false);
-                        setConsentNeeded(false);
-                        setShowConfirm(true);
-                      }}
+                      onClick={requestOpenConfirm}
                       disabled={opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
                       className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-4 text-base font-bold text-white transition-all hover:scale-[1.02] hover:from-[#E879F9] hover:to-[#ff2ea6] disabled:opacity-50 disabled:hover:scale-100 active:scale-[0.98] shimmer shadow-[0_0_30px_rgba(255,46,166,0.35)]"
                     >
@@ -920,10 +955,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                             <input type="number" min="0" step="any" value={autoMaxCoins} onChange={(e) => setAutoMaxCoins(e.target.value)} placeholder={t('maxCoinsPlaceholder')} className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-[#1e1e55] border border-[rgba(255,255,255,0.06)] text-[#f0f0f5] placeholder-gray-600 text-sm focus:border-amber-500/60 focus:outline-none" />
                           </div>
                           <button
-                            onClick={() => {
-                              setDigitalWithdrawalConsent(false);
-                              setShowAutoConfirm(true);
-                            }}
+                            onClick={requestAutoConfirm}
                             disabled={opening || (userCoins !== null && userCoins < box.price)}
                             className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold text-sm transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2 flex-shrink-0"
                           >
@@ -1399,11 +1431,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
         <div className="fixed inset-x-0 bottom-0 z-[60] border-t border-white/10 bg-[#06061a]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
           <button
             type="button"
-            onClick={() => {
-              setDigitalWithdrawalConsent(false);
-              setConsentNeeded(false);
-              setShowConfirm(true);
-            }}
+            onClick={requestOpenConfirm}
             disabled={opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
             className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-3 pr-14 text-base font-bold text-white disabled:opacity-50"
           >

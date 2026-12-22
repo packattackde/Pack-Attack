@@ -4,8 +4,24 @@ import { getToken } from 'next-auth/jwt';
 
 const serverActionAbuse = new Map<string, { count: number; resetAt: number }>();
 
+function requestHost(request: NextRequest) {
+  return (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Google and bookmarks still open www. That host did not receive the apex login cookie.
+  if (requestHost(request) === 'www.pack-attack.de') {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.protocol = 'https:';
+    redirectUrl.host = 'pack-attack.de';
+    redirectUrl.port = '';
+    return NextResponse.redirect(redirectUrl, 308);
+  }
 
   // Block fake Server Action probes — these are attack requests with
   // bogus action IDs that spam the error log

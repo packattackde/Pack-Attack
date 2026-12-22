@@ -453,15 +453,25 @@ server {
     }
     
     location / {
-        return 301 https://\$server_name\$request_uri;
+        return 301 https://${DOMAIN}\$request_uri;
     }
+}
+
+# www HTTPS -> apex, so the login cookie is sent
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name www.${DOMAIN};
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    return 301 https://${DOMAIN}\$request_uri;
 }
 
 # Main HTTPS server
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
-    server_name ${DOMAIN} www.${DOMAIN};
+    server_name ${DOMAIN};
     
     # SSL certificates (will be configured by Certbot)
     ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;

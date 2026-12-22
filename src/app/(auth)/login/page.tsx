@@ -23,10 +23,18 @@ function DiscordIcon({ className }: { className?: string }) {
   );
 }
 
+function safeCallbackUrl(raw: string | null) {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) {
+    return '/dashboard';
+  }
+  return raw;
+}
+
 export default function LoginPage() {
   const t = useTranslations('auth');
   const router = useRouter();
   const searchParams = useSearchParams();
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
   const [loading, setLoading] = useState(false);
   const [twitchLoading, setTwitchLoading] = useState(false);
   const [discordLoading, setDiscordLoading] = useState(false);
@@ -52,7 +60,7 @@ export default function LoginPage() {
     const errorParam = searchParams.get('error');
     if (errorParam) {
       setError(getOAuthErrorMessage(errorParam));
-      router.replace('/login');
+      router.replace(callbackUrl === '/dashboard' ? '/login' : `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
     }
   }, [searchParams, router, getOAuthErrorMessage]);
 
@@ -73,7 +81,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push('/dashboard');
+      router.push(callbackUrl);
       router.refresh();
     } catch {
       setError(t('errors.somethingWrong'));
@@ -84,12 +92,12 @@ export default function LoginPage() {
 
   const handleTwitchLogin = () => {
     setTwitchLoading(true);
-    signIn('twitch', { callbackUrl: '/dashboard' });
+    signIn('twitch', { callbackUrl });
   };
 
   const handleDiscordLogin = () => {
     setDiscordLoading(true);
-    signIn('discord', { callbackUrl: '/dashboard' });
+    signIn('discord', { callbackUrl });
   };
 
   return (
@@ -214,7 +222,7 @@ export default function LoginPage() {
         {/* Register link */}
         <p className="mt-6 text-center text-sm text-gray-500">
           {t('noAccount')}{' '}
-          <Link href="/register" className="text-[#ff2ea6] hover:text-[#E879F9] font-medium transition-colors">
+          <Link href={callbackUrl === '/dashboard' ? '/register' : `/register?callbackUrl=${encodeURIComponent(callbackUrl)}`} className="text-[#ff2ea6] hover:text-[#E879F9] font-medium transition-colors">
             {t('createOne')}
           </Link>
         </p>
