@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, useMotionValue, useTransform, useSpring, AnimatePresence } from 'framer-motion';
-import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Coins } from 'lucide-react';
 import { NeonForgeBoosterPack, PACK_TEAR_SEAM_TOP } from '@/components/NeonForgeBoosterPack';
@@ -14,8 +14,39 @@ function formatCoinValue(value: number): string {
   return (Number.isFinite(n) ? n : 0).toFixed(2);
 }
 
-const PACK_OPENING_WIDTH = 'min(280px, calc(100vw - 1.5rem))';
+/** Keep the tear seam on screen in short and landscape viewports. */
+const PACK_OPENING_WIDTH = 'min(280px, calc(100vw - 1.5rem), calc((100vh - 9rem) * 210 / 370), calc((100dvh - 9rem) * 210 / 370))';
 const EMERGING_CARD_WIDTH = 'min(180px, 38vw)';
+const REVEAL_CARD_WIDTH = 'min(240px, calc(100vw - 2rem), calc((100vh - 11rem) * 5 / 7), calc((100dvh - 11rem) * 5 / 7))';
+
+function CardFaceImage({ src, alt }: { src: string; alt: string }) {
+  return (
+    // Native img: next/image fill often paints blank inside a transformed reveal on WebKit.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      className="h-full w-full object-contain bg-black rounded-xl"
+      loading="eager"
+      decoding="sync"
+      draggable={false}
+    />
+  );
+}
+
+/** Safari and iOS flatten 3D card flips, which paints the pull blank or upside down. */
+function useSafeCardFlip(isCoarsePointer: boolean) {
+  const [safe, setSafe] = useState(isCoarsePointer);
+
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const safari = /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/i.test(ua);
+    setSafe(isCoarsePointer || iOS || safari);
+  }, [isCoarsePointer]);
+
+  return safe;
+}
 
 /** Native img so the back is not lazy-loaded by next/image during the flip animation. */
 function CardBackImage({ src, alt }: { src: string; alt: string }) {
@@ -101,6 +132,7 @@ export function PackOpeningFlow({
 }: PackOpeningFlowProps) {
   const t = useTranslations('packFlow');
   const isCoarsePointer = useCoarsePointer();
+  const safeCardFlip = useSafeCardFlip(isCoarsePointer);
 
   useEffect(() => {
     if (!cardBackUrl) return;
@@ -187,26 +219,30 @@ export function PackOpeningFlow({
 
   // ─── Tear interaction ─────────────────────────────────────────────
 
-  const getX = (e: React.TouchEvent | React.MouseEvent) => {
-    if ('touches' in e && e.touches.length > 0) return e.touches[0].clientX;
-    if ('clientX' in e) return e.clientX;
-    return 0;
-  };
+  const phaseRef = useRef(phase);
+  const boosterPhaseRef = useRef(boosterPhase);
+  const tearProgressRef = useRef(tearProgress);
+  phaseRef.current = phase;
+  boosterPhaseRef.current = boosterPhase;
+  tearProgressRef.current = tearProgress;
 
-  const getY = (e: React.TouchEvent | React.MouseEvent) => {
-    if ('touches' in e && e.touches.length > 0) return e.touches[0].clientY;
-    if ('clientY' in e) return e.clientY;
-    return 0;
-  };
-
-  const startTear = useCallback((e: React.TouchEvent | React.MouseEvent) => {
-    if (phase !== 'booster' || boosterPhase !== 'tilt') return;
+  const startTear = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (phaseRef.current !== 'booster' || boosterPhaseRef.current !== 'tilt') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Capture is optional; window-level moves still update the tear.
+    }
     isTearing.current = true;
+    boosterPhaseRef.current = 'tearing';
     setBoosterPhase('tearing');
     setCursorPressed(true);
     mouseX.set(0);
     mouseY.set(0);
-  }, [phase, boosterPhase, mouseX, mouseY]);
+  }, [mouseX, mouseY]);
 
   const completeTear = useCallback(() => {
     if (phase !== 'booster') return;
@@ -222,16 +258,17 @@ export function PackOpeningFlow({
     setBoosterPhase('torn');
   }, [phase, boosterPhase, oneClickRip]);
 
-  const moveTear = useCallback((e: React.TouchEvent | React.MouseEvent) => {
-    if (!isTearing.current || boosterPhase !== 'tearing' || !tearZoneRef.current) return;
+  const moveTear = useCallback((e: React.PointerEvent<HTMLDivElement> | PointerEvent) => {
+    if (!isTearing.current || boosterPhaseRef.current !== 'tearing' || !tearZoneRef.current) return;
     if ('preventDefault' in e) e.preventDefault();
 
     const rect = tearZoneRef.current.getBoundingClientRect();
-    const x = Math.max(0, Math.min(getX(e) - rect.left, rect.width));
-    const y = getY(e) - rect.top;
-    const pct = (x / rect.width) * 100;
+    const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+    const y = e.clientY - rect.top;
+    const pct = rect.width > 0 ? (x / rect.width) * 100 : 0;
 
-    if (pct <= tearProgress + 0.3) return;
+    if (pct <= tearProgressRef.current + 0.3) return;
+    tearProgressRef.current = pct;
     setTearProgress(pct);
 
     // Build jagged tear line
@@ -280,12 +317,32 @@ export function PackOpeningFlow({
       isTearing.current = false;
       completeTear();
     }
-  }, [boosterPhase, tearProgress, packFxTier, completeTear]);
+  }, [packFxTier, completeTear]);
 
   const endTear = useCallback(() => {
     isTearing.current = false;
     setCursorPressed(false);
   }, []);
+
+  // Touch drags can leave the tear zone. Keep tracking on the window so a short swipe still opens the pack.
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      if (!isTearing.current) return;
+      moveTear(e);
+    };
+    const onUp = () => {
+      if (!isTearing.current) return;
+      endTear();
+    };
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [moveTear, endTear]);
 
   const assistRipClick = useCallback(() => {
     if (!oneClickRip || phase !== 'booster') return;
@@ -481,12 +538,14 @@ export function PackOpeningFlow({
 
   // ─── Render ───────────────────────────────────────────────────────
 
-  return (
+  const overlay = (
     <div
       ref={containerRef}
+      data-pack-opening=""
       className="fixed inset-0 z-[10050] flex items-center justify-center overflow-hidden select-none bg-[#06061a] overscroll-none [&_*]:select-none supports-[height:100dvh]:min-h-[100dvh] supports-[height:100dvh]:max-h-[100dvh]"
       style={{
         cursor: isCoarsePointer ? 'auto' : 'none',
+        touchAction: phase === 'booster' ? 'none' : 'manipulation',
         paddingTop: 'env(safe-area-inset-top, 0px)',
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         paddingLeft: 'env(safe-area-inset-left, 0px)',
@@ -569,13 +628,10 @@ export function PackOpeningFlow({
                   cursor: isCoarsePointer ? 'grab' : 'none',
                   zIndex: 50,
                 }}
-                onMouseDown={startTear}
-                onMouseMove={moveTear}
-                onMouseUp={endTear}
-                onTouchStart={startTear}
-                onTouchMove={moveTear}
-                onTouchEnd={endTear}
-                onTouchCancel={endTear}
+                onPointerDown={startTear}
+                onPointerMove={moveTear}
+                onPointerUp={endTear}
+                onPointerCancel={endTear}
                 onClick={oneClickRip ? assistRipClick : undefined}
               >
                 {boosterPhase === 'tilt' && tearProgress < 5 && (
@@ -716,7 +772,7 @@ export function PackOpeningFlow({
       {phase === 'booster' && boosterPhase === 'tilt' && (
         <>
           <motion.p
-            className="absolute left-0 right-0 top-[12%] z-[100] px-4 text-center text-xs font-bold uppercase tracking-widest text-[#23e6ff] pointer-events-none drop-shadow-[0_0_12px_rgba(35,230,255,0.9)] sm:top-[14%] sm:text-sm"
+            className="absolute left-0 right-0 top-[max(0.65rem,env(safe-area-inset-top))] z-[100] px-4 text-center text-xs font-bold uppercase tracking-widest text-[#23e6ff] pointer-events-none drop-shadow-[0_0_12px_rgba(35,230,255,0.9)] sm:text-sm"
             animate={{ opacity: [0.55, 1, 0.55] }}
             transition={{ duration: 1.6, repeat: Infinity }}
           >
@@ -878,11 +934,42 @@ export function PackOpeningFlow({
               </>
             )}
 
-            {/* Flipping card */}
+            {/* Flipping card. Phones and Safari get a flat reveal: 3D flips paint blank or upside down there. */}
             <div
-              className="w-[min(240px,calc(100vw-2rem))] max-w-full"
-              style={{ perspective: 1000, aspectRatio: '5 / 7' }}
+              className="max-w-full"
+              style={{ width: REVEAL_CARD_WIDTH, perspective: safeCardFlip ? undefined : 1000, aspectRatio: '5 / 7' }}
             >
+              {safeCardFlip ? (
+                <div className="relative h-full w-full">
+                  {!cardFlipped ? (
+                    <div
+                      className="absolute inset-0 overflow-hidden rounded-xl border-2 border-white/20"
+                      style={{ background: 'linear-gradient(145deg, #1a1a3e, #0d0d2b)' }}
+                    >
+                      {cardBackUrl ? (
+                        <CardBackImage src={cardBackUrl} alt={t('cardBack')} />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <span className="text-3xl font-bold text-white/20">PA</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <motion.div
+                      className="absolute inset-0 overflow-hidden rounded-xl"
+                      initial={{ opacity: 0.35, scaleX: 0.08 }}
+                      animate={{ opacity: 1, scaleX: 1 }}
+                      transition={{ duration: 0.28, ease: 'easeOut' }}
+                      style={{
+                        boxShadow: `0 0 20px ${currentColors.glow}, 0 0 40px ${currentColors.glow}`,
+                        border: `2px solid ${currentColors.border}`,
+                      }}
+                    >
+                      <CardFaceImage src={currentCard.imageUrlGatherer} alt={currentCard.name || ''} />
+                    </motion.div>
+                  )}
+                </div>
+              ) : (
               <motion.div
                 className="relative w-full h-full"
                 style={{ transformStyle: 'preserve-3d' }}
@@ -934,15 +1021,7 @@ export function PackOpeningFlow({
                   }}
                 >
                   <div className="relative w-full h-full">
-                    {cardFlipped ? (
-                      <Image
-                        src={currentCard.imageUrlGatherer}
-                        alt={currentCard.name}
-                        fill
-                        unoptimized
-                        className="object-contain bg-black rounded-xl"
-                      />
-                    ) : null}
+                    <CardFaceImage src={currentCard.imageUrlGatherer} alt={currentCard.name || ''} />
                   </div>
                   {/* Rarity glow border */}
                   <div
@@ -954,6 +1033,7 @@ export function PackOpeningFlow({
                   />
                 </div>
               </motion.div>
+              )}
             </div>
 
             {/* Card info — slides in after flip */}
@@ -1079,20 +1159,18 @@ export function PackOpeningFlow({
 
             {/* Card */}
             <div
-              className="w-[min(240px,calc(100vw-2rem))] max-w-full overflow-hidden rounded-xl"
+              className="max-w-full overflow-hidden rounded-xl"
               style={{
+                width: REVEAL_CARD_WIDTH,
                 aspectRatio: '5 / 7',
                 boxShadow: `0 0 30px ${bestColors.glow}, 0 0 60px ${bestColors.glow}`,
                 border: `3px solid ${bestColors.border}`,
               }}
             >
               <div className="relative w-full h-full">
-                <Image
+                <CardFaceImage
                   src={bestPull.card.imageUrlGatherer}
                   alt={bestPull.card.name || 'Best pull'}
-                  fill
-                  unoptimized
-                  className="object-contain bg-black"
                 />
               </div>
             </div>
@@ -1122,7 +1200,7 @@ export function PackOpeningFlow({
       {/* ═══ SKIP BUTTON ═══ */}
       <motion.button
         type="button"
-        className="touch-target absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[100] min-h-[48px] rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/50 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15"
+        className="touch-target absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[110] min-h-[48px] rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15"
         style={{ cursor: isCoarsePointer ? 'pointer' : 'none' }}
         onClick={(e) => {
           e.stopPropagation();
@@ -1164,4 +1242,7 @@ export function PackOpeningFlow({
       )}
     </div>
   );
+
+  if (typeof document === 'undefined') return overlay;
+  return createPortal(overlay, document.body);
 }
