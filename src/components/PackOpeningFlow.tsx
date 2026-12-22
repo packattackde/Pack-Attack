@@ -957,7 +957,7 @@ export function PackOpeningFlow({
         {phase === 'revealing' && currentPull && currentCard && (
           <motion.div
             key={`reveal-${currentCardIndex}`}
-            className="absolute flex flex-col items-center"
+            className="absolute flex max-h-[calc(100dvh-5.5rem)] flex-col items-center px-3 pt-12"
             style={{ zIndex: 100 }}
             initial={{ scale: 0.7, opacity: 0, y: 40 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -1155,8 +1155,8 @@ export function PackOpeningFlow({
               )}
             </AnimatePresence>
 
-            {/* Counter */}
-            <div className="absolute -top-12 text-white/50 text-sm font-medium">
+            {/* Counter sits above the card, clear of the skip button on small phones. */}
+            <div className="order-first mb-3 text-center text-sm font-medium text-white/50">
               {t('cardOf', { current: currentCardIndex + 1, total: pulls.length })}
             </div>
 
@@ -1297,7 +1297,7 @@ export function PackOpeningFlow({
         className={`touch-target absolute z-[110] min-h-[44px] rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15 ${
           phase === 'booster'
             ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))]'
-            : 'top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))]'
+            : 'top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))]'
         }`}
         style={{ cursor: isCoarsePointer ? 'pointer' : 'none' }}
         onClick={(e) => {

@@ -553,9 +553,23 @@ server {
         access_log off;
     }
     
+    # Session checks are normal page traffic. Keep the strict limit on login callbacks.
+    location ~ ^/api/auth/(session|csrf|providers|signout|_log)/?$ {
+        limit_req zone=api_limit burst=20 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://packattack_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+
     # Login/Auth endpoints (strict rate limit)
     location ~ ^/api/auth/ {
-        limit_req zone=login_limit burst=3 nodelay;
+        limit_req zone=login_limit burst=8 nodelay;
         limit_req_status 429;
         
         proxy_pass http://packattack_backend;

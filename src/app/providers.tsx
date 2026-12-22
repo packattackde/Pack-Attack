@@ -1,7 +1,7 @@
 'use client';
 
-import { SessionProvider } from 'next-auth/react';
-import { Component, ReactNode } from 'react';
+import { SessionProvider, useSession } from 'next-auth/react';
+import { Component, ReactNode, useEffect, useRef } from 'react';
 import { NextIntlClientProvider, useTranslations } from 'next-intl';
 
 function ErrorFallbackContent({ onReset }: { onReset: () => void }) {
@@ -75,6 +75,28 @@ class ClientErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySta
   }
 }
 
+/** A failed session check used to leave phones looking signed out until a full reload. */
+function SessionRecovery() {
+  const { status, update } = useSession();
+  const tries = useRef(0);
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      tries.current = 0;
+      return;
+    }
+    if (status !== 'unauthenticated' || tries.current >= 3) return;
+    const delay = 500 * (tries.current + 1);
+    const id = window.setTimeout(() => {
+      tries.current += 1;
+      void update();
+    }, delay);
+    return () => window.clearTimeout(id);
+  }, [status, update]);
+
+  return null;
+}
+
 export function Providers({
   children,
   messages,
@@ -88,9 +110,10 @@ export function Providers({
     <ClientErrorBoundary messages={messages} locale={locale}>
       <SessionProvider
         refetchInterval={5 * 60}
-        refetchOnWindowFocus={false}
+        refetchOnWindowFocus
         refetchWhenOffline={false}
       >
+        <SessionRecovery />
         {children}
       </SessionProvider>
     </ClientErrorBoundary>

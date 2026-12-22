@@ -68,7 +68,8 @@ Content-Security-Policy: default-src 'self'; ...
 
 | Endpoint Pattern | Rate | Burst | Purpose |
 |-----------------|------|-------|---------|
-| `/api/auth/*` | 1/s | 3 | Prevent brute force |
+| `/api/auth/session`, `/csrf`, `/providers`, `/signout`, `/_log` | 10/s | 20 | Normal page session checks |
+| `/api/auth/*` login callbacks | 1/s | 8 | Prevent brute force |
 | `/api/payments/*` | 1/s | 3 | Prevent payment abuse |
 | `/api/*` | 10/s | 20 | General API protection |
 | `/*` | 30/s | 50 | General pages |
