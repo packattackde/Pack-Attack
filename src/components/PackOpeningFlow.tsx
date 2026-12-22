@@ -1294,7 +1294,11 @@ export function PackOpeningFlow({
       {/* ═══ SKIP BUTTON ═══ */}
       <motion.button
         type="button"
-        className="touch-target absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-[110] min-h-[44px] rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15"
+        className={`touch-target absolute z-[110] min-h-[44px] rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15 ${
+          phase === 'booster'
+            ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))]'
+            : 'top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))]'
+        }`}
         style={{ cursor: isCoarsePointer ? 'pointer' : 'none' }}
         onClick={(e) => {
           e.stopPropagation();
