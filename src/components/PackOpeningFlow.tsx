@@ -312,17 +312,23 @@ export function PackOpeningFlow({
       if (Math.abs(pct - 85) < 1.5) navigator.vibrate([20, 15, 40]);
     }
 
-    // Complete tear
-    if (pct >= 95) {
+    // Complete tear. Small landscape packs are narrow, so finish a nearly full swipe.
+    if (pct >= 90) {
       isTearing.current = false;
       completeTear();
     }
   }, [packFxTier, completeTear]);
 
   const endTear = useCallback(() => {
+    if (isTearing.current && tearProgressRef.current >= 82) {
+      isTearing.current = false;
+      setCursorPressed(false);
+      completeTear();
+      return;
+    }
     isTearing.current = false;
     setCursorPressed(false);
-  }, []);
+  }, [completeTear]);
 
   // Touch drags can leave the tear zone. Keep tracking on the window so a short swipe still opens the pack.
   useEffect(() => {
@@ -621,7 +627,7 @@ export function PackOpeningFlow({
             {phase === 'booster' && (boosterPhase === 'tilt' || boosterPhase === 'tearing') && (
               <div
                 ref={tearZoneRef}
-                className="absolute left-0 right-0 sm:h-[14%] h-[18%]"
+                className="absolute left-0 right-0 h-[18%] min-h-[44px] sm:h-[14%] sm:min-h-[44px]"
                 style={{
                   top: 0,
                   touchAction: 'none',
@@ -1069,7 +1075,7 @@ export function PackOpeningFlow({
             {/* Tap hint */}
             {infoVisible && (
               <motion.p
-                className="absolute -bottom-10 text-xs text-white/30"
+                className="absolute -bottom-10 max-w-[min(280px,calc(100vw-2rem))] px-2 text-center text-xs text-white/45"
                 animate={{ opacity: [0.3, 0.6, 0.3] }}
                 transition={{ duration: 2, repeat: Infinity }}
               >
