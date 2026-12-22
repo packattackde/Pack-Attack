@@ -5,6 +5,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Package, Swords, Settings, LogIn, LogOut, User, ShoppingCart, Coins, History, Trophy, Menu, X, Store, Zap, MessageSquare } from 'lucide-react';
 import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { subscribeToCoinBalanceUpdates } from '@/lib/coin-events';
 import { subscribeToCartUpdates } from '@/lib/cart-events';
 import { usePathname } from 'next/navigation';
@@ -17,11 +18,17 @@ export function Navigation() {
   const [cartCount, setCartCount] = useState(0);
   const [levelData, setLevelData] = useState<{ level: number; xpInCurrentLevel: number; xpForNextLevel: number; percent: number; title: string } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [menuMounted, setMenuMounted] = useState(false);
+  const menuOpenedAt = useRef(0);
   const [feedbackCount, setFeedbackCount] = useState(0);
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
   const touchStartX = useRef<number>(0);
   const touchStartY = useRef<number>(0);
+
+  useEffect(() => {
+    setMenuMounted(true);
+  }, []);
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -285,7 +292,7 @@ export function Navigation() {
         </div>
 
         {/* Desktop Right Side */}
-        <div className="hidden md:flex items-center gap-3 shrink-0">
+        <div className="hidden lg:flex items-center gap-3 shrink-0">
           {status === 'loading' ? (
             <div className="h-10 w-24 animate-pulse rounded-lg bg-[#100d22]" />
           ) : session ? (
@@ -365,7 +372,7 @@ export function Navigation() {
         </div>
 
         {/* Mobile Right Side */}
-        <div className="flex md:hidden items-center gap-1.5 ml-auto">
+        <div className="flex lg:hidden items-center gap-1.5 ml-auto">
           {session && (
             <>
               <Link href="/purchase-coins" className="touch-target">
@@ -389,7 +396,13 @@ export function Navigation() {
           
           {/* Hamburger Button */}
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            onClick={() => {
+              setMobileMenuOpen((open) => {
+                const next = !open;
+                if (next) menuOpenedAt.current = Date.now();
+                return next;
+              });
+            }}
             className="flex items-center justify-center h-9 w-9 rounded-lg text-[#8888aa] hover:text-white hover:bg-white/[0.06] active:bg-white/10 transition-all touch-target"
             aria-label={mobileMenuOpen ? t('closeMenu') : t('openMenu')}
             aria-expanded={mobileMenuOpen}
@@ -404,11 +417,12 @@ export function Navigation() {
         </div>
       </div>
 
-      {/* Mobile Menu */}
+      {/* Mobile Menu — portaled so the blurred header cannot trap or clip it */}
+      {menuMounted && createPortal(
       <div
         id="mobile-menu"
-        className={`md:hidden fixed inset-x-0 bottom-0 z-40 bg-[#0c0a1c]/98 backdrop-blur-xl transform transition-transform duration-300 ease-in-out ${
-          mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+        className={`lg:hidden fixed inset-x-0 bottom-0 z-[10060] bg-[#0c0a1c] transform transition-transform duration-300 ease-in-out ${
+          mobileMenuOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
         }`}
         style={{
           top: '72px'
@@ -416,6 +430,7 @@ export function Navigation() {
         role="dialog"
         aria-modal="true"
         aria-label="Mobile navigation menu"
+        aria-hidden={!mobileMenuOpen}
       >
         <div className="flex flex-col h-full overflow-y-auto overscroll-contain">
           {/* Navigation Links */}
@@ -523,16 +538,21 @@ export function Navigation() {
             )}
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
+      )}
 
       {/* Backdrop */}
-      {mobileMenuOpen && (
+      {menuMounted && mobileMenuOpen && createPortal(
         <div
-          className="md:hidden fixed inset-0 bg-black/60 z-30 backdrop-blur-sm"
-          onClick={() => setMobileMenuOpen(false)}
-          onTouchEnd={() => setMobileMenuOpen(false)}
+          className="lg:hidden fixed inset-0 bg-black/60 z-[10055]"
+          onClick={() => {
+            if (Date.now() - menuOpenedAt.current < 400) return;
+            setMobileMenuOpen(false);
+          }}
           aria-hidden="true"
-        />
+        />,
+        document.body
       )}
     </nav>
   );

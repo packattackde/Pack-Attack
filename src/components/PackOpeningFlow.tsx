@@ -862,7 +862,7 @@ export function PackOpeningFlow({
       {phase === 'booster' && boosterPhase === 'tilt' && (
         <>
           <motion.p
-            className="absolute left-0 right-0 top-[max(0.65rem,env(safe-area-inset-top))] z-[100] px-4 text-center text-xs font-bold uppercase tracking-widest text-[#23e6ff] pointer-events-none drop-shadow-[0_0_12px_rgba(35,230,255,0.9)] sm:text-sm"
+            className="absolute left-0 right-0 top-[max(3.6rem,calc(env(safe-area-inset-top)+3.2rem))] z-[100] px-4 text-center text-xs font-bold uppercase tracking-widest text-[#23e6ff] pointer-events-none drop-shadow-[0_0_12px_rgba(35,230,255,0.9)] sm:text-sm"
             animate={{ opacity: [0.55, 1, 0.55] }}
             transition={{ duration: 1.6, repeat: Infinity }}
           >
@@ -1294,7 +1294,7 @@ export function PackOpeningFlow({
       {/* ═══ SKIP BUTTON ═══ */}
       <motion.button
         type="button"
-        className="touch-target absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[110] min-h-[48px] rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15"
+        className="touch-target absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-[110] min-h-[48px] rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white/70 active:bg-white/15"
         style={{ cursor: isCoarsePointer ? 'pointer' : 'none' }}
         onClick={(e) => {
           e.stopPropagation();

@@ -1306,7 +1306,8 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                   setDigitalWithdrawalConsent(e.target.checked);
                   if (e.target.checked) setConsentNeeded(false);
                 }}
-                className="mt-0.5 h-7 w-7 shrink-0 accent-[#ff2ea6]"
+                className="mt-0.5 shrink-0 accent-[#ff2ea6]"
+                style={{ width: 28, height: 28 }}
               />
               <span>{t('digitalWithdrawalConsent')}</span>
             </label>
@@ -1361,7 +1362,8 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                   setDigitalWithdrawalConsent(e.target.checked);
                   if (e.target.checked) setConsentNeeded(false);
                 }}
-                className="mt-0.5 h-7 w-7 shrink-0 accent-[#ff2ea6]"
+                className="mt-0.5 shrink-0 accent-[#ff2ea6]"
+                style={{ width: 28, height: 28 }}
               />
               <span>{t('digitalWithdrawalConsent')}</span>
             </label>
@@ -1394,7 +1396,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
       )}
 
       {deckPhase === 'idle' && !showConfirm && !showAutoConfirm && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#06061a]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-[60] border-t border-white/10 bg-[#06061a]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
           <button
             type="button"
             onClick={() => {

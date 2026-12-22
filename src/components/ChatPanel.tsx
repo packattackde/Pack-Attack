@@ -17,6 +17,7 @@ import {
   Bell,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
 
 interface ChatUser {
   id?: string;
@@ -207,7 +208,9 @@ function AdminMessageMenu({
 
 export function ChatPanel() {
   const t = useTranslations('chat');
+  const pathname = usePathname();
   const { data: session } = useSession();
+  const liftForOpenBar = Boolean(pathname?.startsWith('/open/'));
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -522,7 +525,7 @@ export function ChatPanel() {
             setIsOpen(true);
             setUnreadCount(0);
           }}
-          className="fixed right-4 bottom-4 z-50 flex items-center justify-center w-12 h-12 rounded-full bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/30 transition-all duration-200 hover:scale-105 active:scale-95"
+          className={`fixed right-4 z-50 flex items-center justify-center w-12 h-12 rounded-full bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/30 transition-all duration-200 hover:scale-105 active:scale-95 ${liftForOpenBar ? 'bottom-24' : 'bottom-4'}`}
           aria-label={t('openChat')}
         >
           <MessageCircle className="w-5 h-5" />
