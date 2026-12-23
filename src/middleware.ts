@@ -5,10 +5,12 @@ import { getToken } from 'next-auth/jwt';
 const serverActionAbuse = new Map<string, { count: number; resetAt: number }>();
 
 function requestHost(request: NextRequest) {
-  return (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
+  // nginx sets Host. Ignore a client-supplied X-Forwarded-Host.
+  return (request.headers.get('host') || '')
     .split(',')[0]
     .trim()
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/:\d+$/, '');
 }
 
 export async function middleware(request: NextRequest) {

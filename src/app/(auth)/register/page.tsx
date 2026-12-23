@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { signIn } from 'next-auth/react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Mail, Lock, User, Eye, EyeOff, ChevronRight, AlertCircle, CheckCircle2, Coins, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -44,8 +45,18 @@ function PasswordCheck({ met, label }: { met: boolean; label: string }) {
   );
 }
 
+function safeCallbackUrl(raw: string | null) {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) {
+    return '/dashboard';
+  }
+  return raw;
+}
+
 export default function RegisterPage() {
   const t = useTranslations('auth');
+  const searchParams = useSearchParams();
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
+  const loginHref = callbackUrl === '/dashboard' ? '/login' : `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;
   const isClient = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const [ageVerified, setAgeVerified] = useState(false);
   const ageGateOpen = isClient && !ageVerified;
@@ -121,13 +132,13 @@ export default function RegisterPage() {
   const handleTwitchSignup = () => {
     if (!ageVerified) return;
     setTwitchLoading(true);
-    signIn('twitch', { callbackUrl: '/dashboard' });
+    signIn('twitch', { callbackUrl });
   };
 
   const handleDiscordSignup = () => {
     if (!ageVerified) return;
     setDiscordLoading(true);
-    signIn('discord', { callbackUrl: '/dashboard' });
+    signIn('discord', { callbackUrl });
   };
 
   if (success) {
@@ -147,7 +158,7 @@ export default function RegisterPage() {
             {t('toReceive')}
           </p>
           <Link
-              href="/login"
+              href={loginHref}
               className="block w-full h-11 bg-[#ff2ea6] hover:bg-[#E879F9] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-[0_0_24px_rgba(255,46,166,0.3)] items-center justify-center"
           >
             {t('goToLogin')}
@@ -312,7 +323,7 @@ export default function RegisterPage() {
           {/* Login link */}
           <p className="mt-6 text-center text-sm text-gray-500">
             {t('hasAccount')}{' '}
-            <Link href="/login" className="text-[#ff2ea6] hover:text-[#E879F9] font-medium transition-colors">
+            <Link href={loginHref} className="text-[#ff2ea6] hover:text-[#E879F9] font-medium transition-colors">
               {t('signInLink')}
             </Link>
           </p>

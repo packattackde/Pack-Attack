@@ -277,6 +277,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   };
 
   const requestOpenConfirm = () => {
+    if (sessionStatus === 'loading') return;
     if (sessionStatus === 'unauthenticated') {
       redirectToLogin();
       return;
@@ -287,6 +288,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   };
 
   const requestAutoConfirm = () => {
+    if (sessionStatus === 'loading') return;
     if (sessionStatus === 'unauthenticated') {
       redirectToLogin();
       return;
@@ -413,6 +415,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
   const handleOpen = async () => {
     if (!box || opening) return;
 
+    if (sessionStatus === 'loading') return;
     if (sessionStatus === 'unauthenticated') {
       setOpening(false);
       redirectToLogin();
@@ -504,6 +507,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
 
   const handleAutoOpen = async () => {
     if (!box) return;
+    if (sessionStatus === 'loading') return;
     if (sessionStatus === 'unauthenticated') {
       redirectToLogin();
       return;
@@ -826,7 +830,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                     )}
                     <button
                       onClick={requestOpenConfirm}
-                      disabled={opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
+                      disabled={sessionStatus === 'loading' || opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
                       className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-4 text-base font-bold text-white transition-all hover:scale-[1.02] hover:from-[#E879F9] hover:to-[#ff2ea6] disabled:opacity-50 disabled:hover:scale-100 active:scale-[0.98] shimmer shadow-[0_0_30px_rgba(255,46,166,0.35)]"
                     >
                       {opening ? (
@@ -865,7 +869,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                           </div>
                           <button
                             onClick={requestAutoConfirm}
-                            disabled={opening || (userCoins !== null && userCoins < box.price)}
+                            disabled={sessionStatus === 'loading' || opening || (userCoins !== null && userCoins < box.price)}
                             className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold text-sm transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2 flex-shrink-0"
                           >
                             <Zap className="w-4 h-4" />{t('start')}
@@ -917,7 +921,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                     )}
                     <button
                       onClick={requestOpenConfirm}
-                      disabled={opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
+                      disabled={sessionStatus === 'loading' || opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
                       className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-4 text-base font-bold text-white transition-all hover:scale-[1.02] hover:from-[#E879F9] hover:to-[#ff2ea6] disabled:opacity-50 disabled:hover:scale-100 active:scale-[0.98] shimmer shadow-[0_0_30px_rgba(255,46,166,0.35)]"
                     >
                       {opening ? (
@@ -956,7 +960,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                           </div>
                           <button
                             onClick={requestAutoConfirm}
-                            disabled={opening || (userCoins !== null && userCoins < box.price)}
+                            disabled={sessionStatus === 'loading' || opening || (userCoins !== null && userCoins < box.price)}
                             className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-semibold text-sm transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2 flex-shrink-0"
                           >
                             <Zap className="w-4 h-4" />{t('start')}
@@ -1432,7 +1436,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
           <button
             type="button"
             onClick={requestOpenConfirm}
-            disabled={opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
+            disabled={sessionStatus === 'loading' || opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
             className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-3 pr-14 text-base font-bold text-white disabled:opacity-50"
           >
             <Sparkles className="w-5 h-5" />
