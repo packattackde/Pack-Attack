@@ -54,25 +54,6 @@ async function getOrders() {
   }));
 }
 
-async function getShops() {
-  const shops = await prisma.shop.findMany({
-    where: { isActive: true },
-    select: {
-      id: true,
-      name: true,
-      owner: {
-        select: {
-          id: true,
-          email: true,
-          name: true,
-        },
-      },
-    },
-    orderBy: { name: 'asc' },
-  });
-  return shops;
-}
-
 export default async function AdminOrdersPage() {
   const session = await getCurrentSession();
   
@@ -88,18 +69,18 @@ export default async function AdminOrdersPage() {
     redirect('/');
   }
 
-  const [orders, shops] = await Promise.all([getOrders(), getShops()]);
+  const orders = await getOrders();
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-white">Order Management</h1>
         <p className="text-[#8888aa] mt-1">
-          Partner shops or Cardmarket. Prepare the buy list, claim the order, buy on Cardmarket, save the invoice, then ship the customer order.
+          Claim a Cardmarket order, buy the cards, save the invoice, then ship the customer order.
         </p>
       </div>
 
-      <OrdersClient orders={orders} shops={shops} adminId={user.id} />
+      <OrdersClient orders={orders} adminId={user.id} />
     </div>
   );
 }

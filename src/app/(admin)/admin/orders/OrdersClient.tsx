@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
@@ -10,23 +10,13 @@ import {
   type CardmarketAction,
   type ClaimAction,
 } from './CardmarketPanels';
+import { buyingDeskState } from '@/lib/cardmarket-buying-desk';
 import {
   Package,
   Truck,
   CheckCircle,
   Clock,
   XCircle,
-  ChevronDown,
-  ChevronUp,
-  MapPin,
-  Mail,
-  User,
-  Coins,
-  Euro,
-  Store,
-  Link2,
-  Save,
-  ShoppingCart,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -103,19 +93,23 @@ const statusConfig: Record<string, { color: string; icon: React.ElementType; lab
 
 export function OrdersClient({
   orders: initialOrders,
-  shops,
   adminId,
 }: {
   orders: Order[];
-  shops: Shop[];
   adminId: string;
 }) {
   const router = useRouter();
   const { addToast } = useToast();
   const [orders, setOrders] = useState(initialOrders);
+  const firstBuy = initialOrders.find(
+    (order) =>
+      !order.assignedShopId &&
+      (order.status === 'PENDING' || order.status === 'PROCESSING') &&
+      !order.cardmarketPaidAt
+  );
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [filterStatus, setFilterStatus] = useState<string>(firstBuy ? 'CARDMARKET' : 'ALL');
   const [cardmarketBusy, setCardmarketBusy] = useState<string | null>(null);
 
   /** Re-read the buying-desk state of one order and merge it into the list. */
@@ -164,6 +158,7 @@ export function OrdersClient({
   const handleCardmarketAction = async (order: Order, action: CardmarketAction) => {
     if (action === 'reset') {
       if (!window.confirm('Reset the buy list for this order?')) return;
+      preparedIds.current.delete(order.id);
     }
     if (action === 'paid') {
       if (!window.confirm('Mark this Cardmarket purchase paid? The customer order stays open for shipping.')) return;
@@ -205,9 +200,54 @@ export function OrdersClient({
     }
   };
 
+  const preparingIds = useRef(new Map<string, Promise<boolean>>());
+  const preparedIds = useRef(new Set<string>());
+
+  const prepareBuyList = useCallback(async (order: Order) => {
+    if (order.assignedShopId || buyingDeskState(order) !== 'idle' || preparedIds.current.has(order.id)) return true;
+    if (order.status !== 'PENDING' && order.status !== 'PROCESSING') return false;
+    const existing = preparingIds.current.get(order.id);
+    if (existing) return existing;
+    const run = (async () => {
+      const res = await fetch(`/api/admin/orders/${order.id}/cardmarket`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: 'queued' }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        addToast({
+          title: 'Cardmarket',
+          description: data.error || 'Could not open the buy list',
+          variant: 'destructive',
+        });
+        return false;
+      }
+      await refreshCardmarketOrder(order.id);
+      preparedIds.current.add(order.id);
+      return true;
+    })();
+    preparingIds.current.set(order.id, run);
+    try {
+      return await run;
+    } finally {
+      preparingIds.current.delete(order.id);
+    }
+  }, [addToast, refreshCardmarketOrder]);
+
+  useEffect(() => {
+    const order = orders.find((item) => item.id === expandedOrder);
+    if (!order) return;
+    void prepareBuyList(order);
+  }, [expandedOrder, orders, prepareBuyList]);
+
   const handleClaim = async (order: Order, action: ClaimAction) => {
     setCardmarketBusy(order.id);
     try {
+      if (action === 'claim' || action === 'takeover') {
+        const ready = await prepareBuyList(order);
+        if (!ready) return;
+      }
       const res = await fetch(`/api/admin/orders/${order.id}/cardmarket/claim`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -219,6 +259,7 @@ export function OrdersClient({
         return;
       }
       await refreshCardmarketOrder(order.id);
+      if (action === 'claim' || action === 'takeover') setExpandedOrder(order.id);
     } catch {
       addToast({ title: 'Cardmarket', description: 'Could not update the claim', variant: 'destructive' });
     } finally {
@@ -248,6 +289,8 @@ export function OrdersClient({
   };
 
   const handleUploadInvoice = async (order: Order, file: File) => {
+    const ready = await prepareBuyList(order);
+    if (!ready) return false;
     const body = new FormData();
     body.set('file', file);
     try {
@@ -358,44 +401,6 @@ export function OrdersClient({
     }
   };
 
-  const handleShopAssignment = async (orderId: string, shopId: string | null) => {
-    setUpdatingOrder(orderId);
-    try {
-      const res = await fetch(`/api/admin/orders/${orderId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assignedShopId: shopId }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        addToast({
-          title: 'Error',
-          description: data.error || 'Failed to assign order',
-          variant: 'destructive',
-        });
-        return;
-      }
-
-      setOrders(orders.map(o => o.id === orderId ? { ...o, ...data.order } : o));
-      addToast({
-        title: 'Success',
-        description: shopId ? 'Order assigned to shop' : 'Order unassigned from shop',
-      });
-      router.refresh();
-    } catch (error) {
-      console.error('Error assigning order:', error);
-      addToast({
-        title: 'Error',
-        description: 'Failed to assign order',
-        variant: 'destructive',
-      });
-    } finally {
-      setUpdatingOrder(null);
-    }
-  };
-
   const handleTrackingUpdate = async (orderId: string) => {
     const tracking = trackingDraft(orderId);
 
@@ -440,7 +445,11 @@ export function OrdersClient({
     filterStatus === 'ALL'
       ? orders
       : filterStatus === 'CARDMARKET'
-        ? orders.filter((o) => o.fulfillmentChannel === 'CARDMARKET')
+        ? orders.filter(
+            (o) =>
+              o.fulfillmentChannel === 'CARDMARKET' ||
+              (!o.assignedShopId && (o.status === 'PENDING' || o.status === 'PROCESSING'))
+          )
         : orders.filter((o) => o.status === filterStatus);
 
   const orderStats = {
@@ -451,51 +460,48 @@ export function OrdersClient({
     delivered: orders.filter(o => o.status === 'DELIVERED').length,
   };
 
-  return (
-    <div className="space-y-6">
-      <BuyingDeskCard orders={orders} onShowQueue={() => setFilterStatus('CARDMARKET')} />
+  const showBuyList = () => {
+    setFilterStatus('CARDMARKET');
+    const next = orders.find(
+      (order) =>
+        !order.assignedShopId &&
+        (order.status === 'PENDING' || order.status === 'PROCESSING') &&
+        !order.cardmarketPaidAt
+    );
+    if (next) setExpandedOrder(next.id);
+  };
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-          <p className="text-sm text-[#8888aa]">Total Orders</p>
-          <p className="text-2xl font-bold text-white">{orderStats.total}</p>
-        </div>
-        <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-          <p className="text-sm text-yellow-400">Pending</p>
-          <p className="text-2xl font-bold text-white">{orderStats.pending}</p>
-        </div>
-        <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-          <p className="text-sm text-[#ff2ea6]">Processing</p>
-          <p className="text-2xl font-bold text-white">{orderStats.processing}</p>
-        </div>
-        <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-          <p className="text-sm text-purple-400">Shipped</p>
-          <p className="text-2xl font-bold text-white">{orderStats.shipped}</p>
-        </div>
-        <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-          <p className="text-sm text-[#E879F9]">Delivered</p>
-          <p className="text-2xl font-bold text-white">{orderStats.delivered}</p>
-        </div>
+  return (
+    <div className="space-y-5">
+      <BuyingDeskCard orders={orders} onShowBuyList={showBuyList} />
+
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        {[
+          ['Total Orders', orderStats.total],
+          ['Pending', orderStats.pending],
+          ['Processing', orderStats.processing],
+          ['Shipped', orderStats.shipped],
+          ['Delivered', orderStats.delivered],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-white/10 bg-[#0c0c14] px-4 py-3">
+            <p className="text-sm text-[#9a9ab8]">{label}</p>
+            <p className="text-2xl font-semibold text-white">{value}</p>
+          </div>
+        ))}
       </div>
 
-      {/* Filter */}
       <div className="flex gap-2 flex-wrap">
-        {['ALL', 'PENDING', 'PROCESSING', 'CARDMARKET', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((status) => (
+        {['ALL', 'PENDING', 'PROCESSING', 'CARDMARKET', 'SHIPPED', 'DELIVERED'].map((status) => (
           <button
             key={status}
             onClick={() => setFilterStatus(status)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide ${
               filterStatus === status
-                ? 'bg-[#ff2ea6] text-white'
-                : 'bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md text-[#8888aa] hover:text-white'
+                ? 'bg-[#ec4899] text-white'
+                : 'border border-white/15 bg-transparent text-[#c8c8e0] hover:text-white'
             }`}
           >
-            {status === 'ALL'
-              ? 'All Orders'
-              : status === 'CARDMARKET'
-                ? 'Cardmarket'
-                : statusConfig[status]?.label || status}
+            {status}
           </button>
         ))}
       </div>
@@ -510,184 +516,52 @@ export function OrdersClient({
         <div className="space-y-4">
           {filteredOrders.map((order) => {
             const status = statusConfig[order.status] || statusConfig.PENDING;
-            const StatusIcon = status.icon;
             const isExpanded = expandedOrder === order.id;
 
             return (
               <div
                 key={order.id}
                 data-pullforge-order-id={order.id}
-                className="bg-[#1e1e55] border border-[rgba(255,255,255,0.15)] shadow-lg rounded-xl overflow-hidden"
+                className="rounded-2xl border border-white/10 bg-[#0c0c14] overflow-hidden"
               >
-                {/* Order Header */}
-                <div className="p-4">
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div
-                      className="flex items-center gap-4 flex-1 cursor-pointer hover:opacity-90"
+                <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+                  <button
+                    type="button"
+                    className="text-left"
+                    onClick={() => setExpandedOrder(isExpanded ? null : order.id)}
+                  >
+                    <p className="text-sm text-[#9a9ab8]">#{order.id.slice(-8).toUpperCase()}</p>
+                    <p className="text-xl font-semibold text-white">{order.shippingName}</p>
+                    <p className="text-sm text-[#9a9ab8]">{order.shippingCity}</p>
+                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${status.color}`}>
+                      {status.label}
+                    </span>
+                    {(order.fulfillmentChannel === 'CARDMARKET' || (!order.assignedShopId && (order.status === 'PENDING' || order.status === 'PROCESSING'))) && (
+                      <span className="rounded-full border border-[#ec4899]/60 px-3 py-1 text-xs font-semibold text-[#f9a8d4]">
+                        CARDMARKET
+                      </span>
+                    )}
+                    <CardmarketRowActions
+                      order={order}
+                      adminId={adminId}
+                      busy={cardmarketBusy === order.id}
+                      onClaim={(action) => void handleClaim(order, action)}
+                    />
+                    <button
+                      type="button"
+                      className="rounded-lg border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/10"
                       onClick={() => setExpandedOrder(isExpanded ? null : order.id)}
                     >
-                      <div className={`p-2 rounded-lg ${status.color}`}>
-                        <StatusIcon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-white">Order #{order.id.slice(-8).toUpperCase()}</p>
-                        <p className="text-sm text-[#8888aa]">
-                          {new Date(order.createdAt).toLocaleDateString('de-DE', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <p className="text-sm text-[#8888aa]">{order.items.length} items</p>
-                        <p className="font-semibold text-white">{order.shippingName}</p>
-                      </div>
-                      {order.assignedShop && (
-                        <div className="px-3 py-1 rounded-full text-xs font-medium bg-purple-500/20 text-purple-400 flex items-center gap-1">
-                          <Store className="w-3 h-3" />
-                          {order.assignedShop.name}
-                        </div>
-                      )}
-                      {order.fulfillmentChannel === 'CARDMARKET' && (
-                        <div className="px-3 py-1 rounded-full text-xs font-medium bg-sky-500/20 text-sky-300 flex items-center gap-1">
-                          <ShoppingCart className="w-3 h-3" />
-                          Cardmarket
-                        </div>
-                      )}
-                      <div className={`px-3 py-1 rounded-full text-sm font-medium ${status.color}`}>
-                        {status.label}
-                      </div>
-                      {isExpanded ? (
-                        <ChevronUp className="w-5 h-5 text-[#8888aa]" />
-                      ) : (
-                        <ChevronDown className="w-5 h-5 text-[#8888aa]" />
-                      )}
-                    </div>
-
-                    {/* Cardmarket actions — always visible on row */}
-                    <div
-                      className="flex flex-wrap items-center gap-2 border-t border-[rgba(255,255,255,0.06)] pt-3 lg:border-t-0 lg:pt-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <CardmarketRowActions
-                        order={order}
-                        adminId={adminId}
-                        busy={cardmarketBusy === order.id}
-                        onAction={(action) => void handleCardmarketAction(order, action)}
-                        onClaim={(action) => void handleClaim(order, action)}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void handleStatusUpdate(order.id, 'SHIPPED', true)}
-                        disabled={order.status === 'SHIPPED' || updatingOrder === order.id}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50 ${
-                          order.status === 'SHIPPED'
-                            ? 'text-purple-400 bg-purple-400/10 ring-2 ring-offset-2 ring-offset-[#1e1e55]'
-                            : 'bg-[#100d22] border border-[rgba(255,255,255,0.12)] hover:bg-white/10 text-[#c4c4e0]'
-                        }`}
-                      >
-                        Shipped
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleStatusUpdate(order.id, 'DELIVERED')}
-                        disabled={order.status === 'DELIVERED' || updatingOrder === order.id}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50 ${
-                          order.status === 'DELIVERED'
-                            ? 'text-[#E879F9] bg-[#ff2ea6]/10 ring-2 ring-offset-2 ring-offset-[#1e1e55]'
-                            : 'bg-[#100d22] border border-[rgba(255,255,255,0.12)] hover:bg-white/10 text-[#c4c4e0]'
-                        }`}
-                      >
-                        Delivered
-                      </button>
-                      <input
-                        type="text"
-                        placeholder="Tracking number (optional)"
-                        aria-label="Tracking number, optional"
-                        value={trackingInputs[order.id]?.number ?? order.trackingNumber ?? ''}
-                        onChange={(e) => setTrackingInputs(prev => ({
-                          ...prev,
-                          [order.id]: {
-                            number: e.target.value,
-                            url: prev[order.id]?.url ?? order.trackingUrl ?? '',
-                          },
-                        }))}
-                        className="bg-[#12123a] border border-[rgba(255,255,255,0.06)] text-white rounded-lg px-3 py-1.5 text-xs w-44 focus:ring-2 focus:ring-[#ff2ea6] focus:border-transparent"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void handleTrackingUpdate(order.id)}
-                        disabled={updatingOrder === order.id}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#100d22] border border-[rgba(255,255,255,0.12)] hover:bg-white/10 text-[#c4c4e0] disabled:opacity-50"
-                      >
-                        Save tracking
-                      </button>
-                    </div>
+                      {isExpanded ? 'Hide' : order.assignedShopId ? 'Open order' : 'Open buy list'}
+                    </button>
                   </div>
                 </div>
 
                 {/* Expanded Details */}
                 {isExpanded && (
-                  <div className="border-t border-[rgba(255,255,255,0.06)] p-4 space-y-4">
-                    <div className="grid md:grid-cols-2 gap-4">
-                      {/* Customer Info */}
-                      <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-                        <h4 className="font-semibold text-white mb-3 flex items-center gap-2">
-                          <User className="w-4 h-4 text-[#ff2ea6]" />
-                          Customer
-                        </h4>
-                        <div className="space-y-2 text-sm">
-                          <p className="text-[#8888aa]">
-                            <span className="text-gray-500">Account:</span> {order.user.email}
-                          </p>
-                          {order.user.name && (
-                            <p className="text-[#8888aa]">
-                              <span className="text-gray-500">Name:</span> {order.user.name}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Shipping Info */}
-                      <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-                        <h4 className="font-semibold text-white mb-3 flex items-center gap-2">
-                          <MapPin className="w-4 h-4 text-[#ff2ea6]" />
-                          Shipping Address
-                        </h4>
-                        <div className="space-y-1 text-sm text-[#8888aa]">
-                          <p>{order.shippingName}</p>
-                          <p>{order.shippingAddress}</p>
-                          <p>{order.shippingZip} {order.shippingCity}</p>
-                          <p>{order.shippingCountry}</p>
-                          <p className="flex items-center gap-1 mt-2">
-                            <Mail className="w-3 h-3" />
-                            {order.shippingEmail}
-                          </p>
-                          {/* Shipping Payment */}
-                          <div className={`flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)] ${
-                            order.shippingMethod === 'COINS' ? 'text-amber-400' : 'text-[#E879F9]'
-                          }`}>
-                            {order.shippingMethod === 'COINS' ? (
-                              <>
-                                <Coins className="w-4 h-4" />
-                                <span className="font-medium">Paid: {order.shippingCost?.toFixed(2) || '5.00'} coins</span>
-                              </>
-                            ) : (
-                              <>
-                                <Euro className="w-4 h-4" />
-                                <span className="font-medium">Paid: {order.shippingCost?.toFixed(2) || '5.00'} €</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
+                  <div className="border-t border-white/10 p-4 space-y-4">
                     {(order.status === 'PENDING' ||
                       order.status === 'PROCESSING' ||
                       order.fulfillmentChannel === 'CARDMARKET') && (
@@ -703,100 +577,70 @@ export function OrdersClient({
                       />
                     )}
 
-                    {/* Shop Assignment */}
-                    <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-                      <h4 className="font-semibold text-white mb-3 flex items-center gap-2">
-                        <Store className="w-4 h-4 text-purple-400" />
-                        Shop Assignment
-                      </h4>
-                      <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-                        <select
-                          value={order.assignedShopId || ''}
-                          onChange={(e) => handleShopAssignment(order.id, e.target.value || null)}
-                          disabled={updatingOrder === order.id}
-                          className="bg-[#12123a] border border-[rgba(255,255,255,0.06)] text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent w-full sm:w-auto"
+                    {(order.cardmarketPaidAt || order.status === 'SHIPPED' || order.status === 'DELIVERED' || order.assignedShopId) && (
+                    <div className="rounded-xl border border-white/10 bg-[#100d22] p-4">
+                      <h4 className="mb-3 font-semibold text-white">Ship customer order</h4>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleStatusUpdate(order.id, 'SHIPPED', true)}
+                          disabled={order.status === 'SHIPPED' || updatingOrder === order.id}
+                          className="rounded-lg border border-white/15 px-3 py-2 text-sm text-white disabled:opacity-50"
                         >
-                          <option value="">-- Not Assigned --</option>
-                          {shops.map((shop) => (
-                            <option key={shop.id} value={shop.id}>
-                              {shop.name} ({shop.owner.email})
-                            </option>
-                          ))}
-                        </select>
-                        {order.assignedShop && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <span className="text-[#8888aa]">Assigned to:</span>
-                            <span className="text-purple-400 font-medium">{order.assignedShop.name}</span>
-                            {order.assignedAt && (
-                              <span className="text-gray-500 text-xs">
-                                on {new Date(order.assignedAt).toLocaleDateString('de-DE')}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                          Shipped
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleStatusUpdate(order.id, 'DELIVERED')}
+                          disabled={order.status === 'DELIVERED' || updatingOrder === order.id}
+                          className="rounded-lg border border-white/15 px-3 py-2 text-sm text-white disabled:opacity-50"
+                        >
+                          Delivered
+                        </button>
                       </div>
-                    </div>
-
-                    {/* Tracking Information */}
-                    <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
-                      <h4 className="font-semibold text-white mb-3 flex items-center gap-2">
-                        <Link2 className="w-4 h-4 text-[#E879F9]" />
-                        Tracking Information
-                      </h4>
-                      <div className="grid sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="text-xs text-[#8888aa] mb-1 block">Tracking Number</label>
-                          <input
-                            type="text"
-                            placeholder="e.g. 1Z999AA10123456784"
-                            value={trackingInputs[order.id]?.number ?? order.trackingNumber ?? ''}
-                            onChange={(e) => setTrackingInputs(prev => ({
-                              ...prev,
-                              [order.id]: { 
-                                number: e.target.value, 
-                                url: prev[order.id]?.url ?? order.trackingUrl ?? '' 
-                              }
-                            }))}
-                            className="bg-[#12123a] border border-[rgba(255,255,255,0.06)] text-white rounded-lg px-3 py-2 text-sm w-full focus:ring-2 focus:ring-[#ff2ea6] focus:border-transparent"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs text-[#8888aa] mb-1 block">Tracking URL</label>
-                          <input
-                            type="url"
-                            placeholder="e.g. https://tracking.dhl.de/..."
-                            value={trackingInputs[order.id]?.url ?? order.trackingUrl ?? ''}
-                            onChange={(e) => setTrackingInputs(prev => ({
-                              ...prev,
-                              [order.id]: { 
-                                number: prev[order.id]?.number ?? order.trackingNumber ?? '', 
-                                url: e.target.value 
-                              }
-                            }))}
-                            className="bg-[#12123a] border border-[rgba(255,255,255,0.06)] text-white rounded-lg px-3 py-2 text-sm w-full focus:ring-2 focus:ring-[#ff2ea6] focus:border-transparent"
-                          />
-                        </div>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          placeholder="Tracking number"
+                          value={trackingInputs[order.id]?.number ?? order.trackingNumber ?? ''}
+                          onChange={(e) => setTrackingInputs(prev => ({
+                            ...prev,
+                            [order.id]: {
+                              number: e.target.value,
+                              url: prev[order.id]?.url ?? order.trackingUrl ?? '',
+                            },
+                          }))}
+                          className="rounded-lg border border-white/10 bg-[#12123a] px-3 py-2 text-sm text-white"
+                        />
+                        <input
+                          type="url"
+                          placeholder="Tracking link"
+                          value={trackingInputs[order.id]?.url ?? order.trackingUrl ?? ''}
+                          onChange={(e) => setTrackingInputs(prev => ({
+                            ...prev,
+                            [order.id]: {
+                              number: prev[order.id]?.number ?? order.trackingNumber ?? '',
+                              url: e.target.value,
+                            },
+                          }))}
+                          className="rounded-lg border border-white/10 bg-[#12123a] px-3 py-2 text-sm text-white"
+                        />
                       </div>
                       <button
-                        onClick={() => handleTrackingUpdate(order.id)}
+                        type="button"
+                        onClick={() => void handleTrackingUpdate(order.id)}
                         disabled={updatingOrder === order.id}
-                        className="mt-3 px-4 py-2 bg-[#8b5cf6] hover:bg-[#7c3aed] disabled:opacity-50 text-white rounded-lg text-sm font-medium flex items-center gap-2 transition-colors"
+                        className="mt-3 rounded-lg bg-[#8b5cf6] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                       >
-                        <Save className="w-4 h-4" />
-                        Save Tracking Info
+                        Save tracking
                       </button>
-                      {order.trackingUrl && (
-                        <a 
-                          href={order.trackingUrl} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="mt-2 text-sm text-[#E879F9] hover:text-[#f0abfc] inline-flex items-center gap-1"
-                        >
-                          <Link2 className="w-3 h-3" />
-                          View Tracking
-                        </a>
-                      )}
                     </div>
+                    )}
+
+                    <p className="text-sm text-[#9a9ab8]">
+                      {order.user.email}
+                      {order.shippingEmail ? ` · ${order.shippingEmail}` : ''}
+                    </p>
 
                     {/* Order Notes */}
                     {order.notes && (
@@ -815,6 +659,7 @@ export function OrdersClient({
                     )}
 
                     {/* Order Items */}
+                    {(order.assignedShopId || (order.status !== 'PENDING' && order.status !== 'PROCESSING' && order.fulfillmentChannel !== 'CARDMARKET')) && (
                     <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-xl p-4">
                       <h4 className="font-semibold text-white mb-3">Order Items ({order.items.length})</h4>
                       <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
@@ -845,30 +690,8 @@ export function OrdersClient({
                         ))}
                       </div>
                     </div>
+                    )}
 
-                    {/* Status Update */}
-                    <div className="flex items-center justify-between pt-4 border-t border-[rgba(255,255,255,0.06)]">
-                      <p className="text-sm text-[#8888aa]">Update Status:</p>
-                      <div className="flex gap-2 flex-wrap">
-                        {['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((s) => {
-                          const cfg = statusConfig[s];
-                          return (
-                            <button
-                              key={s}
-                              onClick={() => handleStatusUpdate(order.id, s, s === 'SHIPPED')}
-                              disabled={order.status === s || updatingOrder === order.id}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50 ${
-                                order.status === s
-                                  ? cfg.color + ' ring-2 ring-offset-2 ring-offset-gray-900'
-                                  : 'bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md hover:bg-white/10 text-[#8888aa]'
-                              }`}
-                            >
-                              {cfg.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
                   </div>
                 )}
               </div>
