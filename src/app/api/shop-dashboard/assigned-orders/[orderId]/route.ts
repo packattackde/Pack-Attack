@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { CARDMARKET_ITEM_INTERNAL_OMIT, CARDMARKET_ORDER_INTERNAL_OMIT } from '@/lib/cardmarket-buying-desk';
 
 // GET - Fetch single assigned order
 export async function GET(
@@ -29,7 +30,7 @@ export async function GET(
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       // Internal purchasing data (what we paid, to whom) stays out of customer / shop responses.
-      omit: { cardmarketResult: true, cardmarketLastError: true },
+      omit: CARDMARKET_ORDER_INTERNAL_OMIT,
       include: {
         user: {
           select: {
@@ -38,7 +39,7 @@ export async function GET(
             name: true,
           },
         },
-        items: { omit: { cardmarketProductUrl: true } },
+        items: { omit: CARDMARKET_ITEM_INTERNAL_OMIT },
         assignedShop: {
           select: {
             id: true,
@@ -143,7 +144,7 @@ export async function PATCH(
       where: { id: orderId },
       data: updateData,
       // Internal purchasing data (what we paid, to whom) stays out of customer / shop responses.
-      omit: { cardmarketResult: true, cardmarketLastError: true },
+      omit: CARDMARKET_ORDER_INTERNAL_OMIT,
       include: {
         user: {
           select: {
@@ -152,7 +153,7 @@ export async function PATCH(
             name: true,
           },
         },
-        items: { omit: { cardmarketProductUrl: true } },
+        items: { omit: CARDMARKET_ITEM_INTERNAL_OMIT },
         assignedShop: {
           select: {
             id: true,

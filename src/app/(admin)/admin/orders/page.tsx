@@ -2,12 +2,8 @@ import { redirect } from 'next/navigation';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { OrdersClient } from './OrdersClient';
-import { failStaleCardmarketClaims } from '@/lib/cardmarket-queue';
-import type { CardmarketResult } from '@/lib/cardmarket-queue-state';
 
 async function getOrders() {
-  // A job whose worker died would otherwise show as "filling cart" forever.
-  await failStaleCardmarketClaims().catch(() => undefined);
   const orders = await prisma.order.findMany({
     orderBy: { createdAt: 'desc' },
     include: {
@@ -47,11 +43,13 @@ async function getOrders() {
     cardmarketStartedAt: order.cardmarketStartedAt?.toISOString() ?? null,
     cardmarketPreparedAt: order.cardmarketPreparedAt?.toISOString() ?? null,
     cardmarketPaidAt: order.cardmarketPaidAt?.toISOString() ?? null,
-    cardmarketResult: (order.cardmarketResult ?? null) as CardmarketResult | null,
+    cardmarketClaimedAt: order.cardmarketClaimedAt?.toISOString() ?? null,
+    cardmarketInvoiceUploadedAt: order.cardmarketInvoiceUploadedAt?.toISOString() ?? null,
     items: order.items.map(item => ({
       ...item,
       coinValue: Number(item.coinValue),
       createdAt: item.createdAt.toISOString(),
+      cardmarketBoughtAt: item.cardmarketBoughtAt?.toISOString() ?? null,
     })),
   }));
 }
@@ -97,11 +95,11 @@ export default async function AdminOrdersPage() {
       <div>
         <h1 className="text-3xl font-bold text-white">Order Management</h1>
         <p className="text-[#8888aa] mt-1">
-          Partner shops or Cardmarket warehouse — use the blue buttons on each order row; expand an order for the cart details.
+          Partner shops or Cardmarket. Prepare the buy list, claim the order, buy on Cardmarket, save the invoice, then ship the customer order.
         </p>
       </div>
 
-      <OrdersClient orders={orders} shops={shops} />
+      <OrdersClient orders={orders} shops={shops} adminId={user.id} />
     </div>
   );
 }

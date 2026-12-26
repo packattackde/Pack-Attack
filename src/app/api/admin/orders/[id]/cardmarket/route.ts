@@ -2,13 +2,11 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import {
-  cardmarketCartUrlForItems,
-  cardmarketQueueState,
-  failStaleCardmarketClaims,
   findCardmarketCartBlocker,
   setCardmarketAdminState,
   type CardmarketAdminTarget,
 } from '@/lib/cardmarket-queue';
+import { buyingDeskCartUrl, buyingDeskState } from '@/lib/cardmarket-buying-desk';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,23 +18,30 @@ export async function GET(_request: Request, { params }: Params) {
   if (!admin.ok) return admin.response;
 
   const { id } = await params;
-  await failStaleCardmarketClaims();
   const order = await prisma.order.findUnique({ where: { id }, include: { items: true } });
   if (!order) {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
   }
 
   return NextResponse.json({
-    state: cardmarketQueueState(order),
+    state: buyingDeskState(order),
     status: order.status,
     fulfillmentChannel: order.fulfillmentChannel,
-    cartUrl: cardmarketCartUrlForItems(order.items),
-    error: order.cardmarketLastError,
-    result: order.cardmarketResult,
+    cartUrl: buyingDeskCartUrl(order.items),
     cardmarketQueuedAt: order.cardmarketQueuedAt?.toISOString() ?? null,
     cardmarketStartedAt: order.cardmarketStartedAt?.toISOString() ?? null,
     cardmarketPreparedAt: order.cardmarketPreparedAt?.toISOString() ?? null,
     cardmarketPaidAt: order.cardmarketPaidAt?.toISOString() ?? null,
+    cardmarketClaimedById: order.cardmarketClaimedById,
+    cardmarketClaimedByName: order.cardmarketClaimedByName,
+    cardmarketClaimedAt: order.cardmarketClaimedAt?.toISOString() ?? null,
+    cardmarketInvoiceName: order.cardmarketInvoiceName,
+    cardmarketInvoiceUploadedAt: order.cardmarketInvoiceUploadedAt?.toISOString() ?? null,
+    items: order.items.map((item) => ({
+      id: item.id,
+      cardmarketProductUrl: item.cardmarketProductUrl,
+      cardmarketBuyStatus: item.cardmarketBuyStatus,
+    })),
   });
 }
 
@@ -86,16 +91,15 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (!admin.ok) return admin.response;
 
   const { id } = await params;
-  await failStaleCardmarketClaims();
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
   }
 
-  const state = cardmarketQueueState(order);
+  const state = buyingDeskState(order);
   const moved = await setCardmarketAdminState(id, 'idle');
   if (!moved.ok) {
     return NextResponse.json({ error: moved.error }, { status: moved.status });
   }
-  return NextResponse.json({ success: true, state: 'idle', hadFilledCart: state === 'ready' });
+  return NextResponse.json({ success: true, state: 'idle', hadFilledCart: state === 'bought' });
 }

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { CARDMARKET_ITEM_INTERNAL_OMIT, CARDMARKET_ORDER_INTERNAL_OMIT } from '@/lib/cardmarket-buying-desk';
 import { AssignedOrdersClient } from './AssignedOrdersClient';
 
 async function getAssignedOrders(shopId: string | null) {
@@ -12,7 +13,7 @@ async function getAssignedOrders(shopId: string | null) {
     where: whereClause,
     orderBy: { createdAt: 'desc' },
     // Internal purchasing data (what we paid, to whom) stays out of customer / shop responses.
-    omit: { cardmarketResult: true, cardmarketLastError: true },
+    omit: CARDMARKET_ORDER_INTERNAL_OMIT,
     include: {
       user: {
         select: {
@@ -21,7 +22,7 @@ async function getAssignedOrders(shopId: string | null) {
           name: true,
         },
       },
-      items: { omit: { cardmarketProductUrl: true } },
+      items: { omit: CARDMARKET_ITEM_INTERNAL_OMIT },
       assignedShop: {
         select: {
           id: true,

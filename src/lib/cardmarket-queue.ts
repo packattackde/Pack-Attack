@@ -12,6 +12,7 @@
  */
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { deleteCardmarketInvoice } from '@/lib/cardmarket-invoice-store';
 import { cardmarketShoppingCartUrl } from '@/lib/cardmarket-browser/links';
 import { assertSingleCardmarketGameForLines } from '@/lib/cardmarket-browser/cardmarket-game';
 
@@ -263,41 +264,75 @@ export async function setCardmarketAdminState(
     if (order.items.length === 0) {
       return { ok: false, status: 400, error: 'Order has no items' };
     }
-    await prisma.order.update({
-      where: { id: orderId },
-      data: {
-        fulfillmentChannel: 'CARDMARKET',
-        cardmarketQueuedAt: new Date(),
-        cardmarketStartedAt: null,
-        cardmarketPreparedAt: null,
-        cardmarketPaidAt: null,
-        cardmarketLastError: null,
-        cardmarketResult: Prisma.DbNull,
-      },
-    });
+    await prisma.$transaction([
+      prisma.orderItem.updateMany({
+        where: { orderId },
+        data: { cardmarketBuyStatus: null, cardmarketBoughtAt: null },
+      }),
+      prisma.order.update({
+        where: { id: orderId },
+        data: {
+          status: order.status === 'PENDING' ? 'PROCESSING' : order.status,
+          fulfillmentChannel: 'CARDMARKET',
+          cardmarketQueuedAt: new Date(),
+          cardmarketStartedAt: null,
+          cardmarketPreparedAt: null,
+          cardmarketPaidAt: null,
+          cardmarketLastError: null,
+          cardmarketResult: Prisma.DbNull,
+          cardmarketClaimedById: null,
+          cardmarketClaimedByName: null,
+          cardmarketClaimedAt: null,
+        },
+      }),
+    ]);
     return { ok: true, state: 'queued' };
   }
 
   if (to === 'idle') {
+    const existing = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { cardmarketInvoiceFile: true },
+    });
+    await deleteCardmarketInvoice(existing?.cardmarketInvoiceFile);
     const wasCardmarketProcessing =
       order.status === 'PROCESSING' && order.fulfillmentChannel === 'CARDMARKET';
-    await prisma.order.update({
-      where: { id: orderId },
-      data: {
-        ...(wasCardmarketProcessing ? { status: 'PENDING' as const } : {}),
-        ...(order.fulfillmentChannel === 'CARDMARKET' ? { fulfillmentChannel: null } : {}),
-        cardmarketQueuedAt: null,
-        cardmarketStartedAt: null,
-        cardmarketPreparedAt: null,
-        cardmarketPaidAt: null,
-        cardmarketLastError: null,
-        cardmarketResult: Prisma.DbNull,
-      },
-    });
+    await prisma.$transaction([
+      prisma.orderItem.updateMany({
+        where: { orderId },
+        data: { cardmarketBuyStatus: null, cardmarketBoughtAt: null },
+      }),
+      prisma.order.update({
+        where: { id: orderId },
+        data: {
+          ...(wasCardmarketProcessing ? { status: 'PENDING' as const } : {}),
+          ...(order.fulfillmentChannel === 'CARDMARKET' ? { fulfillmentChannel: null } : {}),
+          cardmarketQueuedAt: null,
+          cardmarketStartedAt: null,
+          cardmarketPreparedAt: null,
+          cardmarketPaidAt: null,
+          cardmarketLastError: null,
+          cardmarketResult: Prisma.DbNull,
+          cardmarketClaimedById: null,
+          cardmarketClaimedByName: null,
+          cardmarketClaimedAt: null,
+          cardmarketInvoiceFile: null,
+          cardmarketInvoiceName: null,
+          cardmarketInvoiceUploadedAt: null,
+        },
+      }),
+    ]);
     return { ok: true, state: 'idle' };
   }
 
   if (to === 'ready') {
+    const lines = await prisma.orderItem.findMany({
+      where: { orderId },
+      select: { cardmarketBuyStatus: true },
+    });
+    if (!lines.length || lines.some((line) => line.cardmarketBuyStatus !== 'bought')) {
+      return { ok: false, status: 400, error: 'Mark every card bought before this order is ready to pay.' };
+    }
     await prisma.order.update({
       where: { id: orderId },
       data: {
@@ -313,12 +348,30 @@ export async function setCardmarketAdminState(
     return { ok: true, state: 'ready' };
   }
 
+  const payable = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      cardmarketPreparedAt: true,
+      cardmarketInvoiceFile: true,
+      items: { select: { cardmarketBuyStatus: true } },
+    },
+  });
+  const linesBought =
+    !!payable?.items.length && payable.items.every((line) => line.cardmarketBuyStatus === 'bought');
+  if (!payable?.cardmarketPreparedAt && !linesBought) {
+    return { ok: false, status: 400, error: 'Mark every card bought before marking the order paid.' };
+  }
+  if (!payable?.cardmarketInvoiceFile) {
+    return { ok: false, status: 400, error: 'Save the Cardmarket invoice on this order before marking it paid.' };
+  }
+
   await prisma.order.update({
     where: { id: orderId },
     data: {
       cardmarketPaidAt: new Date(),
       cardmarketStartedAt: null,
       cardmarketLastError: null,
+      cardmarketPreparedAt: payable.cardmarketPreparedAt ?? new Date(),
       ...(order.fulfillmentChannel == null ? { fulfillmentChannel: 'CARDMARKET' as const } : {}),
     },
   });

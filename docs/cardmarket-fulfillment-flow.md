@@ -3,25 +3,18 @@
 ## How it works
 
 1. A customer completes a **Pullforge** order. Each order line stores the exact printing
-   (game, set, set code, collector number) copied from the card at checkout.
-2. An **admin** opens [Order Management](/admin/orders) and clicks **Send to Cardmarket** on a
-   pending order that is not assigned to a shop. The order is now *queued*.
-3. The **Cardmarket worker** (`scripts/cardmarket-worker.ts`) takes one queued order at a time and,
-   in a real Chrome that is logged in to Cardmarket:
-   - empties the cart,
-   - finds the product for each line in the right game catalogue and the right set
-     (see “Finding the printing”),
-   - adds the cheapest offer that satisfies the seller rules,
-   - sets the ship-to address,
-   - reports back what it put in the cart (product, seller, price, condition, language).
-   - **It never pays.**
-4. Admins get an email, and the order shows **Check cart & pay**. Open the cart (any browser
-   logged in to the same Cardmarket account), check it, pay on Cardmarket.
-5. Click **Mark paid**. Only then does the worker start the next queued order — there is one
-   Cardmarket account and one cart, and starting an order empties the cart.
+   (game, set, set code, collector number, language) copied from the card at checkout.
+2. An **admin** opens [Order Management](/admin/orders) and clicks **Prepare buy list** on a
+   pending order that is not assigned to a shop. The order becomes **Processing**.
+3. A buyer **claims** the order. The order row shows who is buying it, so another admin does
+   not buy the same cards. **Take over** moves the claim to the admin who continues it.
+4. The buyer opens each card on Cardmarket in their own browser, follows the seller rules,
+   marks the card **Bought** or **Not found**, and saves the Cardmarket invoice on the order.
+5. **Mark paid** is available after every card is bought and the invoice is saved.
+6. The customer order stays on the same page: set it to **Shipped** and add a tracking number
+   and tracking link if there is a shipment.
 
-If something goes wrong the order shows **Cardmarket failed** with the reason, and admins get an
-email. Fix the cause, click **Retry**.
+There is no buying agent. The worker does not receive orders.
 
 | State   | Meaning | Buttons |
 |---------|---------|---------|

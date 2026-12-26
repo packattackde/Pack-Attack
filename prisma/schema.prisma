@@ -595,6 +595,13 @@ model Order {
   cardmarketPaidAt     DateTime? // admin confirmed the Cardmarket checkout (frees the cart for the next order)
   cardmarketLastError  String?
   cardmarketResult     Json? // what the worker put in the cart (product, seller, price per line)
+  // Buying desk: a person buys on Cardmarket. Internal — never send these to the customer.
+  cardmarketClaimedById   String?
+  cardmarketClaimedByName String?
+  cardmarketClaimedAt     DateTime?
+  cardmarketInvoiceFile   String?
+  cardmarketInvoiceName   String?
+  cardmarketInvoiceUploadedAt DateTime?
   // Tracking info (can be filled by shop or admin)
   trackingNumber  String?
   trackingUrl     String?
@@ -636,6 +643,9 @@ model OrderItem {
   language        String?
   // Cardmarket product page chosen by an admin; when set, the worker buys from it instead of searching
   cardmarketProductUrl String?
+  /// bought | missing. Set by the buyer on the buying desk.
+  cardmarketBuyStatus String?
+  cardmarketBoughtAt  DateTime?
   createdAt DateTime @default(now())
 
   @@index([orderId])

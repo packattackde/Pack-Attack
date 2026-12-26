@@ -1,15 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { cardmarketQueueState, type CardmarketResult } from '@/lib/cardmarket-queue-state';
 import {
+  BuyingDeskCard,
   CardmarketOrderDetails,
   CardmarketRowActions,
-  CardmarketWorkerCard,
   type CardmarketAction,
-  type CardmarketWorker,
+  type ClaimAction,
 } from './CardmarketPanels';
 import {
   Package,
@@ -40,7 +39,9 @@ type OrderItem = {
   setName: string | null;
   setCode: string | null;
   collectorNumber: string | null;
+  language: string | null;
   cardmarketProductUrl: string | null;
+  cardmarketBuyStatus: string | null;
 };
 
 type Shop = {
@@ -78,7 +79,11 @@ type Order = {
   cardmarketPreparedAt: string | null;
   cardmarketPaidAt: string | null;
   cardmarketLastError: string | null;
-  cardmarketResult: CardmarketResult | null;
+  cardmarketClaimedById: string | null;
+  cardmarketClaimedByName: string | null;
+  cardmarketClaimedAt: string | null;
+  cardmarketInvoiceName: string | null;
+  cardmarketInvoiceUploadedAt: string | null;
   createdAt: string;
   user: {
     id: string;
@@ -96,7 +101,15 @@ const statusConfig: Record<string, { color: string; icon: React.ElementType; lab
   CANCELLED: { color: 'text-red-400 bg-red-400/10', icon: XCircle, label: 'Cancelled' },
 };
 
-export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]; shops: Shop[] }) {
+export function OrdersClient({
+  orders: initialOrders,
+  shops,
+  adminId,
+}: {
+  orders: Order[];
+  shops: Shop[];
+  adminId: string;
+}) {
   const router = useRouter();
   const { addToast } = useToast();
   const [orders, setOrders] = useState(initialOrders);
@@ -104,18 +117,8 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
   const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [cardmarketBusy, setCardmarketBusy] = useState<string | null>(null);
-  const [worker, setWorker] = useState<CardmarketWorker | null>(null);
 
-  const loadWorker = useCallback(async () => {
-    try {
-      const res = await fetch('/api/admin/cardmarket/worker', { cache: 'no-store' });
-      if (res.ok) setWorker((await res.json()) as CardmarketWorker);
-    } catch {
-      /* keep the last known state; the next round tries again */
-    }
-  }, []);
-
-  /** Re-read the Cardmarket state of one order and merge it into the list. */
+  /** Re-read the buying-desk state of one order and merge it into the list. */
   const refreshCardmarketOrder = useCallback(async (orderId: string) => {
     try {
       const res = await fetch(`/api/admin/orders/${orderId}/cardmarket`, { cache: 'no-store' });
@@ -132,8 +135,23 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
                 cardmarketStartedAt: data.cardmarketStartedAt,
                 cardmarketPreparedAt: data.cardmarketPreparedAt,
                 cardmarketPaidAt: data.cardmarketPaidAt,
-                cardmarketLastError: data.error,
-                cardmarketResult: data.result,
+                cardmarketClaimedById: data.cardmarketClaimedById,
+                cardmarketClaimedByName: data.cardmarketClaimedByName,
+                cardmarketClaimedAt: data.cardmarketClaimedAt,
+                cardmarketInvoiceName: data.cardmarketInvoiceName,
+                cardmarketInvoiceUploadedAt: data.cardmarketInvoiceUploadedAt,
+                items: Array.isArray(data.items)
+                  ? o.items.map((item) => {
+                      const next = data.items.find((line: { id: string }) => line.id === item.id);
+                      return next
+                        ? {
+                            ...item,
+                            cardmarketProductUrl: next.cardmarketProductUrl ?? item.cardmarketProductUrl,
+                            cardmarketBuyStatus: next.cardmarketBuyStatus ?? null,
+                          }
+                        : item;
+                    })
+                  : o.items,
               }
             : o
         )
@@ -143,42 +161,12 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
     }
   }, []);
 
-  useEffect(() => {
-    void loadWorker();
-    const timer = window.setInterval(() => void loadWorker(), 15_000);
-    return () => window.clearInterval(timer);
-  }, [loadWorker]);
-
-  // While orders are queued or being filled, follow them without a page reload.
-  const activeCardmarketIds = orders
-    .filter((o) => ['queued', 'running'].includes(cardmarketQueueState(o)))
-    .map((o) => o.id);
-  const activeIdsKey = activeCardmarketIds.join(',');
-  const activeIdsRef = useRef<string[]>([]);
-  useEffect(() => {
-    activeIdsRef.current = activeIdsKey ? activeIdsKey.split(',') : [];
-  }, [activeIdsKey]);
-  useEffect(() => {
-    if (!activeIdsKey) return;
-    const timer = window.setInterval(() => {
-      for (const id of activeIdsRef.current) void refreshCardmarketOrder(id);
-    }, 5_000);
-    return () => window.clearInterval(timer);
-  }, [activeIdsKey, refreshCardmarketOrder]);
-
   const handleCardmarketAction = async (order: Order, action: CardmarketAction) => {
-    const state = cardmarketQueueState(order);
-    if (action === 'send' && (state === 'ready' || state === 'paid' || state === 'running')) {
-      if (!window.confirm('Queue this order? The worker adds it. A cart that already has cards is not emptied.')) return;
+    if (action === 'reset') {
+      if (!window.confirm('Reset the buy list for this order?')) return;
     }
-    if (action === 'reset' && state !== 'idle') {
-      if (!window.confirm('Set this order to idle? The Cardmarket cart is left as it is.')) return;
-    }
-    if (action === 'paid' && state !== 'paid') {
-      if (!window.confirm('Mark this order paid on Pullforge? It leaves the stack. The Cardmarket cart is not changed.')) return;
-    }
-    if (action === 'ready' && state !== 'ready') {
-      if (!window.confirm('Mark this order ready? It holds the line until you mark it paid or set it idle. Nothing is added.')) return;
+    if (action === 'paid') {
+      if (!window.confirm('Mark this Cardmarket purchase paid? The customer order stays open for shipping.')) return;
     }
 
     setCardmarketBusy(order.id);
@@ -203,20 +191,78 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
         title: 'Cardmarket',
         description:
           action === 'send'
-            ? data.blockedBy
-              ? 'Queued. It starts once the cart that is waiting for payment is marked paid.'
-              : 'Queued. The worker adds it to the cart.'
+            ? 'Buy list ready. Claim the order to start buying.'
             : action === 'paid'
-              ? 'Marked paid. It no longer holds the line.'
-              : action === 'ready'
-                ? 'Marked ready. It holds the line until you mark it paid or set it idle.'
-                : 'Set to idle. The Cardmarket cart was left as it is.',
+              ? 'Marked paid. Set the customer order to Shipped when it goes out.'
+              : 'Buy list reset.',
       });
-      await Promise.all([refreshCardmarketOrder(order.id), loadWorker()]);
+      await refreshCardmarketOrder(order.id);
+      router.refresh();
     } catch {
       addToast({ title: 'Cardmarket', description: 'Request failed', variant: 'destructive' });
     } finally {
       setCardmarketBusy(null);
+    }
+  };
+
+  const handleClaim = async (order: Order, action: ClaimAction) => {
+    setCardmarketBusy(order.id);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/cardmarket/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast({ title: 'Cardmarket', description: data.error || 'Could not update the claim', variant: 'destructive' });
+        return;
+      }
+      await refreshCardmarketOrder(order.id);
+    } catch {
+      addToast({ title: 'Cardmarket', description: 'Could not update the claim', variant: 'destructive' });
+    } finally {
+      setCardmarketBusy(null);
+    }
+  };
+
+  const handleLineStatus = async (order: Order, itemId: string, status: 'bought' | 'missing' | null) => {
+    setCardmarketBusy(order.id);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/cardmarket/line`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId, status }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast({ title: 'Cardmarket', description: data.error || 'Could not update the card', variant: 'destructive' });
+        return;
+      }
+      await refreshCardmarketOrder(order.id);
+    } catch {
+      addToast({ title: 'Cardmarket', description: 'Could not update the card', variant: 'destructive' });
+    } finally {
+      setCardmarketBusy(null);
+    }
+  };
+
+  const handleUploadInvoice = async (order: Order, file: File) => {
+    const body = new FormData();
+    body.set('file', file);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/cardmarket/invoice`, { method: 'POST', body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast({ title: 'Cardmarket', description: data.error || 'Could not save the invoice', variant: 'destructive' });
+        return false;
+      }
+      addToast({ title: 'Cardmarket', description: 'Invoice saved on this order.' });
+      await refreshCardmarketOrder(order.id);
+      return true;
+    } catch {
+      addToast({ title: 'Cardmarket', description: 'Could not save the invoice', variant: 'destructive' });
+      return false;
     }
   };
 
@@ -407,8 +453,7 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
 
   return (
     <div className="space-y-6">
-      {/* Cardmarket — worker status + how the flow works */}
-      <CardmarketWorkerCard worker={worker} onShowQueue={() => setFilterStatus('CARDMARKET')} />
+      <BuyingDeskCard orders={orders} onShowQueue={() => setFilterStatus('CARDMARKET')} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -531,9 +576,10 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
                     >
                       <CardmarketRowActions
                         order={order}
-                        worker={worker}
+                        adminId={adminId}
                         busy={cardmarketBusy === order.id}
                         onAction={(action) => void handleCardmarketAction(order, action)}
+                        onClaim={(action) => void handleClaim(order, action)}
                       />
                       <button
                         type="button"
@@ -644,12 +690,16 @@ export function OrdersClient({ orders: initialOrders, shops }: { orders: Order[]
 
                     {(order.status === 'PENDING' ||
                       order.status === 'PROCESSING' ||
-                      cardmarketQueueState(order) !== 'idle') && (
+                      order.fulfillmentChannel === 'CARDMARKET') && (
                       <CardmarketOrderDetails
                         order={order}
+                        adminId={adminId}
                         busy={cardmarketBusy === order.id}
                         onAction={(action) => void handleCardmarketAction(order, action)}
+                        onClaim={(action) => void handleClaim(order, action)}
+                        onLineStatus={(itemId, status) => void handleLineStatus(order, itemId, status)}
                         onSaveProductUrl={(itemId, url) => handleSaveProductUrl(order.id, itemId, url)}
+                        onUploadInvoice={(file) => handleUploadInvoice(order, file)}
                       />
                     )}
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { rateLimit } from '@/lib/rate-limit';
+import { CARDMARKET_ITEM_INTERNAL_OMIT, CARDMARKET_ORDER_INTERNAL_OMIT } from '@/lib/cardmarket-buying-desk';
 
 export async function GET(request: NextRequest) {
   try {
@@ -42,9 +43,9 @@ export async function GET(request: NextRequest) {
       prisma.order.findMany({
         where,
         // Internal purchasing data (what we paid, to whom) stays out of customer / shop responses.
-        omit: { cardmarketResult: true, cardmarketLastError: true },
+        omit: CARDMARKET_ORDER_INTERNAL_OMIT,
         include: {
-          items: { omit: { cardmarketProductUrl: true } },
+          items: { omit: CARDMARKET_ITEM_INTERNAL_OMIT },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,

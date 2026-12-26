@@ -96,9 +96,9 @@ jobs:
               pm2 start ecosystem.battle-scheduler.config.cjs
             fi
 
-            # Cardmarket queue worker (hands a job in progress back to the queue when stopped)
-            pm2 startOrRestart ecosystem.cardmarket-worker.config.cjs --update-env \
-              || echo "WARNING: cardmarket-worker did not restart — check pm2 logs cardmarket-worker"
+            # Buying is done by a person on the orders page. Do not restart the buying agent.
+            pm2 stop cardmarket-worker 2>/dev/null || true
+            mkdir -p /var/www/packattack/app/data/cardmarket-invoices
 
             pm2 save
 

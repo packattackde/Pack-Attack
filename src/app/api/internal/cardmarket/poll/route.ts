@@ -4,7 +4,6 @@ import { verifyFulfillmentScriptKey } from '@/lib/fulfillment-script-auth';
 import { assertSingleCardmarketGameForLines } from '@/lib/cardmarket-browser/cardmarket-game';
 import { isProductCopyLimit } from '@/lib/cardmarket-queue-state';
 import {
-  claimNextCardmarketJob,
   countQueuedCardmarketOrders,
   failStaleCardmarketClaims,
   findCardmarketCartBlocker,
@@ -68,13 +67,8 @@ export async function POST(request: Request) {
     update: data,
   });
 
-  const job = body.claim === true && state === 'idle' ? await claimNextCardmarketJob(now) : null;
-  if (job) {
-    await prisma.cardmarketWorkerStatus.update({
-      where: { id: 'default' },
-      data: { state: 'working', message: `Filling the cart for order ${job.orderId}` },
-    });
-  }
+  // Buying is done by a person on the orders page. The worker no longer receives orders.
+  const job = null;
 
   const [queued, blocker] = await Promise.all([
     countQueuedCardmarketOrders(),
