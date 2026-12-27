@@ -751,7 +751,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
               value={cardSearch}
               onChange={(e) => setCardSearch(e.target.value)}
               placeholder={t('searchCards')}
-              className="mb-5 w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] focus:border-[#ff2ea6] focus:outline-none"
+              className="mb-5 w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] transition-colors focus:border-[#23e6ff] focus:outline-none focus:shadow-[0_0_0_3px_rgba(35,230,255,0.12)]"
             />
           )}
 

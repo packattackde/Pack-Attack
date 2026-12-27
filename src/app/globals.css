@@ -437,6 +437,16 @@ html {
   touch-action: manipulation;
 }
 
+::selection {
+  background: rgba(255, 46, 166, 0.35);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(35, 230, 255, 0.85);
+  outline-offset: 3px;
+}
+
 /* Core root settings */
 :root {
   /* === PULLFORGE — NEON DISTRICT DESIGN SYSTEM === */

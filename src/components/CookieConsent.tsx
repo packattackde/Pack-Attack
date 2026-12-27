@@ -63,7 +63,7 @@ export function CookieConsent() {
       aria-label={t('ariaLabel')}
       className="fixed inset-x-0 bottom-0 z-[100] safe-area-padding-bottom"
     >
-      <div className="mx-auto max-w-3xl m-3 sm:m-4 rounded-2xl overflow-hidden bg-[#15153d]/95 backdrop-blur-xl border border-[rgba(255,255,255,0.12)] shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+      <div className="mx-auto max-w-3xl m-3 sm:m-4 rounded-2xl overflow-hidden bg-[#12122f]/96 backdrop-blur-xl border border-[#23e6ff]/20 shadow-[0_20px_50px_rgba(0,0,0,0.6),0_0_24px_rgba(255,46,166,0.12)]">
         {/* Header */}
         <div className="flex items-start gap-3 p-5 pb-4">
           <div className="shrink-0 w-10 h-10 rounded-xl bg-[rgba(255,46,166,0.15)] flex items-center justify-center">

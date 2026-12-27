@@ -242,7 +242,7 @@ export function Navigation() {
   }, [session, feedbackCount]);
 
   return (
-    <nav ref={navRef} className="relative z-50 h-[72px] border-b border-[#23e6ff]/45 bg-[#05040c]/92 shadow-[0_0_24px_rgba(255,46,166,0.22)] backdrop-blur-[10px]" id="main-navigation">
+    <nav ref={navRef} className="relative z-50 h-[72px] border-b border-[#23e6ff]/40 bg-[#05040c]/94 shadow-[0_10px_28px_rgba(0,0,0,0.28),0_0_24px_rgba(255,46,166,0.18)] backdrop-blur-[12px]" id="main-navigation">
       <div className="container flex h-[72px] items-center gap-8">
         {/* Logo — Neon District hanko stamp */}
         <Link href="/" className="flex items-center gap-3 shrink-0 touch-target group">

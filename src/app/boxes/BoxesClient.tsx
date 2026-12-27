@@ -133,12 +133,12 @@ export default function BoxesClient({ boxes, availableGames }: BoxesClientProps)
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('searchPlaceholder')}
-          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] focus:border-[#ff2ea6] focus:outline-none"
+          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] transition-colors focus:border-[#23e6ff] focus:outline-none focus:shadow-[0_0_0_3px_rgba(35,230,255,0.12)]"
         />
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value as 'newest' | 'price-asc' | 'price-desc')}
-          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white focus:border-[#ff2ea6] focus:outline-none"
+          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white transition-colors focus:border-[#23e6ff] focus:outline-none focus:shadow-[0_0_0_3px_rgba(35,230,255,0.12)]"
         >
           <option value="newest">{t('sortNewest')}</option>
           <option value="price-asc">{t('sortPriceLow')}</option>
@@ -151,7 +151,7 @@ export default function BoxesClient({ boxes, availableGames }: BoxesClientProps)
           value={maxPrice}
           onChange={(e) => setMaxPrice(e.target.value)}
           placeholder={t('maxPricePlaceholder')}
-          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] focus:border-[#ff2ea6] focus:outline-none"
+          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] transition-colors focus:border-[#23e6ff] focus:outline-none focus:shadow-[0_0_0_3px_rgba(35,230,255,0.12)]"
         />
       </div>
 
@@ -235,7 +235,7 @@ function FilterChip({
       className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all border ${
         active
           ? 'bg-white text-[#05040c] border-white shadow-[0_4px_20px_rgba(255,255,255,0.2)]'
-          : 'bg-[#100d22] text-[#f0f0f5] border-[rgba(255,255,255,0.12)] hover:border-[rgba(255,255,255,0.3)]'
+          : 'bg-[#100d22] text-[#f0f0f5] border-[rgba(255,255,255,0.12)] hover:border-[#23e6ff]/45 hover:bg-[#16122c]'
       }`}
     >
       {accent && !active && (
@@ -364,7 +364,7 @@ function InfoTile({
   body: string;
 }) {
   return (
-    <div className="p-5 rounded-2xl bg-[#15153d] border border-[rgba(255,255,255,0.08)]">
+    <div className="p-5 rounded-2xl bg-[#15153d] border border-[rgba(255,255,255,0.1)] shadow-[0_10px_28px_rgba(0,0,0,0.22)] transition duration-200 hover:border-[#ff2ea6]/30">
       <div className="w-10 h-10 rounded-xl bg-[rgba(255,46,166,0.15)] text-[#ff2ea6] flex items-center justify-center mb-3">
         {icon}
       </div>

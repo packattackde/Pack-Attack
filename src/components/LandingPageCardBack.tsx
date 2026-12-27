@@ -72,8 +72,8 @@ function LiveTicker({ pulls }: { pulls: LandingPull[] }) {
   const row = [...half, ...half];
   const seconds = Math.max(120, half.length * 9);
   return (
-    <div className="relative z-[2] flex items-center overflow-hidden border-y border-[#ff2ea6]/40 bg-[#070512] py-3">
-      <div className="shrink-0 whitespace-nowrap border-r border-[#ff2ea6]/40 px-4 font-orbitron text-[0.68rem] font-bold tracking-[0.2em] text-[#ff2ea6]">
+    <div className="relative z-[2] flex items-center overflow-hidden border-y border-[#ff2ea6]/35 bg-[#070512]/95 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
+      <div className="shrink-0 whitespace-nowrap border-r border-[#ff2ea6]/35 px-4 font-orbitron text-[0.68rem] font-bold tracking-[0.2em] text-[#ff2ea6]">
         <span className="animate-pulse">●</span> LIVE PULLS
       </div>
       {pulls.length === 0 ? (
@@ -84,7 +84,7 @@ function LiveTicker({ pulls }: { pulls: LandingPull[] }) {
           style={{ animation: `cardBackTicker ${seconds}s linear infinite` }}
         >
           {row.map((p, i) => (
-            <span key={`${p.cardName}-${i}`} className="px-8 text-sm tracking-wide text-[#9a94b8]">
+            <span key={`${p.cardName}-${i}`} className="px-8 text-[0.92rem] tracking-wide text-[#b7b1cf]">
               <b className="text-[#eeecf7]">{p.userName}</b>
               {' pulled '}
               <b className={rarityTone(p.rarity)}>{p.cardName}{p.rarity ? ` — ${p.rarity}` : ''}</b>
@@ -161,16 +161,16 @@ export function LandingPageCardBack({
               Rip packs. Battle for the biggest pull. Every card is forged in neon.
             </p>
 
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link
                 href="/register"
-                className="inline-flex items-center justify-center bg-gradient-to-r from-[#ff2ea6] to-[#ff6ec4] px-8 py-3.5 font-orbitron text-sm font-bold uppercase tracking-[0.18em] text-[#14041f] shadow-[0_0_26px_rgba(255,46,166,0.75)] transition-transform hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center bg-gradient-to-r from-[#ff2ea6] to-[#ff6ec4] px-8 py-3.5 font-orbitron text-sm font-bold uppercase tracking-[0.18em] text-[#14041f] shadow-[0_0_26px_rgba(255,46,166,0.75)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_34px_rgba(255,46,166,0.9)]"
               >
                 Enter the Forge
               </Link>
               <Link
                 href="/boxes"
-                className="inline-flex items-center justify-center border border-[#23e6ff] bg-[rgba(35,230,255,0.04)] px-8 py-3.5 font-orbitron text-sm font-bold uppercase tracking-[0.18em] text-[#23e6ff] shadow-[inset_0_0_14px_rgba(35,230,255,0.18),0_0_14px_rgba(35,230,255,0.28)] transition-transform hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center border border-[#23e6ff] bg-[rgba(35,230,255,0.06)] px-8 py-3.5 font-orbitron text-sm font-bold uppercase tracking-[0.18em] text-[#23e6ff] shadow-[inset_0_0_14px_rgba(35,230,255,0.18),0_0_14px_rgba(35,230,255,0.28)] transition duration-200 hover:-translate-y-0.5 hover:bg-[rgba(35,230,255,0.12)]"
               >
                 Browse Boxes
               </Link>
@@ -179,36 +179,36 @@ export function LandingPageCardBack({
         </div>
       </header>
 
-      <section className="px-4 py-20 sm:px-6">
-        <div className="mb-12 text-center">
+      <section className="px-4 py-16 sm:px-6 sm:py-20">
+        <div className="mb-10 text-center sm:mb-12">
           <p className="font-jp text-sm tracking-[0.4em] text-[#8b5cf6]">特徴 — FEATURES</p>
           <h2 className="mt-2 font-orbitron text-3xl tracking-[0.18em] sm:text-4xl">FORGED IN NEON</h2>
         </div>
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((feature) => (
-            <div key={feature.title} className="relative border border-[#ff2ea6]/55 bg-[#070512]/90 px-6 py-4 text-center shadow-[0_0_18px_rgba(255,46,166,0.28),inset_0_0_18px_rgba(35,230,255,0.08)]">
+            <div key={feature.title} className="relative border border-[#ff2ea6]/50 bg-[#070512]/92 px-6 py-5 text-center shadow-[0_0_18px_rgba(255,46,166,0.22),inset_0_0_18px_rgba(35,230,255,0.08)] transition duration-200 hover:-translate-y-0.5 hover:border-[#ff2ea6]/80 hover:shadow-[0_0_24px_rgba(255,46,166,0.32),inset_0_0_18px_rgba(35,230,255,0.1)]">
               <i className="absolute -left-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 bg-[#23e6ff] shadow-[0_0_10px_#23e6ff]" />
               <i className="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 bg-[#ff2ea6] shadow-[0_0_10px_#ff2ea6]" />
               <h3 className="font-orbitron text-xs tracking-[0.16em] text-[#f3eefe] sm:text-sm">{feature.title}</h3>
               <p className="mt-1 font-jp text-[10px] tracking-[0.22em] text-[#ff2ea6]">{feature.jp}</p>
-              <p className="mt-2 text-xs leading-relaxed text-[#9a94b8]">{feature.body}</p>
+              <p className="mt-3 text-[0.8rem] leading-relaxed text-[#b7b1cf]">{feature.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="px-4 py-8 sm:px-6">
-        <div className="mb-12 text-center">
+      <section className="px-4 py-10 sm:px-6 sm:py-12">
+        <div className="mb-10 text-center sm:mb-12">
           <p className="font-jp text-sm tracking-[0.4em] text-[#8b5cf6]">バトルモード — BATTLE MODES</p>
           <h2 className="mt-2 font-orbitron text-3xl tracking-[0.18em] sm:text-4xl">CHOOSE YOUR DUEL</h2>
         </div>
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {MODES.map((mode) => (
-            <ForgeFrame key={mode.title}>
+            <ForgeFrame key={mode.title} className="transition duration-200 hover:-translate-y-0.5">
               <div className="px-5 py-8 text-center">
                 <span className="block font-jp text-4xl font-black" style={{ color: mode.color, textShadow: `0 0 18px ${mode.color}` }}>{mode.kanji}</span>
                 <h3 className="mt-3 font-orbitron text-sm tracking-[0.2em]">{mode.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#9a94b8]">{mode.desc}</p>
+                <p className="mt-2 text-sm leading-relaxed text-[#b7b1cf]">{mode.desc}</p>
                 <span className="mt-4 inline-block border px-3 py-1 font-orbitron text-[0.6rem] tracking-[0.18em]" style={{ color: mode.color, borderColor: mode.color }}>{mode.tag}</span>
               </div>
             </ForgeFrame>
@@ -224,15 +224,15 @@ export function LandingPageCardBack({
           </div>
           <div className="mx-auto grid max-w-5xl grid-cols-1 justify-items-center gap-10 sm:grid-cols-3">
             {boxes.map((box) => (
-              <Link key={box.id} href={`/open/${box.id}`} className="group flex w-full max-w-[260px] flex-col items-center text-center transition-transform hover:-translate-y-1">
-                <div className="relative aspect-[5/7] w-full overflow-hidden rounded-xl border border-[#23e6ff]/35 bg-black shadow-[0_18px_40px_rgba(0,0,0,0.6),0_0_28px_rgba(255,46,166,0.22)]">
-                  <img src={box.imageUrl} alt={box.cardName || box.name} className="h-full w-full object-contain" />
+              <Link key={box.id} href={`/open/${box.id}`} className="group flex w-full max-w-[260px] flex-col items-center text-center transition duration-200 hover:-translate-y-1.5">
+                <div className="relative aspect-[5/7] w-full overflow-hidden rounded-xl border border-[#23e6ff]/40 bg-[#070512] p-2 shadow-[0_18px_40px_rgba(0,0,0,0.6),0_0_28px_rgba(255,46,166,0.22)] transition duration-200 group-hover:border-[#23e6ff]/70 group-hover:shadow-[0_22px_44px_rgba(0,0,0,0.65),0_0_34px_rgba(35,230,255,0.22)]">
+                  <img src={box.imageUrl} alt={box.cardName || box.name} className="h-full w-full rounded-lg object-contain" />
                 </div>
                 <h3 className="mt-4 font-orbitron text-sm leading-snug tracking-wide text-[#eeecf7] group-hover:text-[#23e6ff] sm:text-base">{box.name}</h3>
                 {box.cardName && box.cardName !== box.name && (
-                  <p className="mt-1 text-sm text-[#9a94b8]">{box.cardName}</p>
+                  <p className="mt-1 text-sm text-[#b7b1cf]">{box.cardName}</p>
                 )}
-                <span className="mt-3 bg-[#ff2ea6] px-3 py-1 font-orbitron text-xs font-bold text-[#14041f]">
+                <span className="mt-3 bg-[#ff2ea6] px-3 py-1 font-orbitron text-xs font-bold text-[#14041f] shadow-[0_0_16px_rgba(255,46,166,0.35)]">
                   {box.price.toLocaleString()} coins
                 </span>
               </Link>
@@ -243,7 +243,7 @@ export function LandingPageCardBack({
 
       <section className="px-4 py-12 sm:px-6">
         <ForgeFrame className="mx-auto max-w-5xl">
-          <div className="grid grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 divide-x divide-y divide-[#23e6ff]/15 lg:grid-cols-4 lg:divide-y-0">
             {[
               [stats.packsRipped, 'Packs Ripped', '開封数'],
               [stats.battlesFought, 'Battles Fought', 'バトル数'],
@@ -252,7 +252,7 @@ export function LandingPageCardBack({
             ].map(([num, label, jp]) => (
               <div key={label} className="px-4 py-8 text-center">
                 <div className="bg-gradient-to-b from-white to-[#23e6ff] bg-clip-text font-orbitron text-4xl font-black text-transparent">{num}</div>
-                <div className="mt-1 text-[0.68rem] uppercase tracking-[0.2em] text-[#9a94b8]">{label}</div>
+                <div className="mt-1 text-[0.68rem] uppercase tracking-[0.2em] text-[#b7b1cf]">{label}</div>
                 <div className="mt-1 font-jp text-xs tracking-[0.2em] text-[#ff2ea6]">{jp}</div>
               </div>
             ))}
@@ -268,11 +268,11 @@ export function LandingPageCardBack({
             <p className="mt-3 text-[#9a94b8]">Sign up and start ripping tonight.</p>
             <Link
               href="/register"
-              className="mt-7 inline-flex bg-gradient-to-r from-[#ff2ea6] to-[#ff6ec4] px-8 py-3.5 font-orbitron text-sm font-bold uppercase tracking-[0.18em] text-[#14041f] shadow-[0_0_26px_rgba(255,46,166,0.75)]"
+              className="mt-7 inline-flex bg-gradient-to-r from-[#ff2ea6] to-[#ff6ec4] px-8 py-3.5 font-orbitron text-sm font-bold uppercase tracking-[0.18em] text-[#14041f] shadow-[0_0_26px_rgba(255,46,166,0.75)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_34px_rgba(255,46,166,0.9)]"
             >
               Claim Beta Access
             </Link>
-            <p className="mt-4 text-sm text-[#9a94b8]">New collectors start with <b className="text-[#e8b34b]">1,000 coins</b>.</p>
+            <p className="mt-4 text-sm text-[#b7b1cf]">New collectors start with <b className="text-[#e8b34b]">1,000 coins</b>.</p>
           </div>
         </ForgeFrame>
         <p className="pt-8 text-center text-xs tracking-wide text-[#6e6888]">

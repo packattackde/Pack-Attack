@@ -1,4 +1,4 @@
-import { pullRateUnits } from '@/lib/weighted-draw';
+import { pullRateUnits } from '@/lib/pull-rate-units';
 
 /** Demo-only weighted draw. Does not spend coins or create collection cards. */
 export function drawDemoCard<T extends { pullRate: number }>(cards: readonly T[]): T {

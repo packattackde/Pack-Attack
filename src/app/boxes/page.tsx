@@ -113,7 +113,7 @@ export default async function BoxesPage() {
             </h1>
             <InfoTooltip infoKey="boxes.overview" />
           </div>
-          <p className="text-[#8888aa] text-lg">{t('subtitle')}</p>
+          <p className="text-[#9a94b8] text-lg">{t('subtitle')}</p>
         </div>
 
         <BoxesClient boxes={boxes} availableGames={availableGames} />

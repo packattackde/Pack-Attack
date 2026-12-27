@@ -57,9 +57,9 @@ export function FairnessClient() {
 
   return (
     <div className="space-y-8">
-      <section className="rounded-2xl border border-white/10 bg-[#100d22] p-6">
+      <section className="rounded-2xl border border-white/10 bg-[#100d22] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.24)]">
         <h2 className="text-xl font-bold text-white mb-3">{t('howTitle')}</h2>
-        <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-[#c8c8d8]">
+        <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[#c8c8d8]">
           <li>{t('stepHash')}</li>
           <li>{t('stepDraw')}</li>
           <li>{t('stepReveal')}</li>
@@ -67,7 +67,7 @@ export function FairnessClient() {
         </ol>
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-[#100d22] p-6">
+      <section className="rounded-2xl border border-white/10 bg-[#100d22] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.24)]">
         <h2 className="text-xl font-bold text-white mb-3">{t('recentTitle')}</h2>
         {status !== 'authenticated' ? (
           <p className="text-sm text-[#8888aa]">{t('signInToCheck')}</p>

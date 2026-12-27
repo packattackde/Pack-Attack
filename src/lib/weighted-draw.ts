@@ -1,12 +1,7 @@
 import { randomInt } from 'node:crypto';
+import { pullRateUnits } from './pull-rate-units';
 
-/** Pull rates are edited to 0.001%. One unit is one of those steps. */
-export const PULL_RATE_SCALE = 1000;
-
-export function pullRateUnits(pullRate: number): number {
-  if (!Number.isFinite(pullRate) || pullRate <= 0) return 0;
-  return Math.round(pullRate * PULL_RATE_SCALE);
-}
+export { PULL_RATE_SCALE, pullRateUnits } from './pull-rate-units';
 
 /**
  * Pick one card with crypto.randomInt over the pull-rate weights.
