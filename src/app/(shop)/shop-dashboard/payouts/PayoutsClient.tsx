@@ -343,7 +343,7 @@ export function PayoutsClient({
                               </div>
                             </div>
                             <div className="text-sm font-semibold text-amber-400 whitespace-nowrap">
-                              {(item.cardValue / 5).toFixed(2)} €
+                              {(item.cardValue / rate).toFixed(2)} €
                             </div>
                           </div>
                         ))}

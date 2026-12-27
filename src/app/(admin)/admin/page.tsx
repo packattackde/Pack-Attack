@@ -166,7 +166,7 @@ export default async function AdminDashboard() {
               <Wallet className="w-6 h-6 text-[#E879F9]" />
             </div>
             <h3 className="text-xl font-bold text-white mb-2 group-hover:text-[#E879F9] transition-colors">Shop Payouts</h3>
-            <p className="text-[#8888aa] text-sm">Process payout requests from shop owners. 5 coins = 1 EUR.</p>
+            <p className="text-[#8888aa] text-sm">Process payout requests from shop owners. 1 coin = 1 EUR.</p>
           </Link>
 
           <Link href="/admin/influencers" className="bg-[#1e1e55] border border-[rgba(255,255,255,0.15)] shadow-lg rounded-2xl p-6 hover:ring-2 hover:ring-amber-500/50 transition-all group">

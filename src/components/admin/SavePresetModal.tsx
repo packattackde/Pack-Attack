@@ -9,7 +9,6 @@ import {
   X, 
   Save,
   Loader2,
-  Sparkles,
   Package,
   Coins,
   Layers
@@ -229,7 +228,6 @@ export function SavePresetModal({ isOpen, onClose, boxData, boxCards, onSaved }:
 
           <div className="p-4 rounded-xl bg-[rgba(255,46,166,0.1)] border border-[rgba(255,46,166,0.3)]">
             <div className="flex items-start gap-3">
-              <Sparkles className="h-5 w-5 text-[#ff2ea6] flex-shrink-0 mt-0.5" />
               <div className="text-sm">
                 <p className="text-[#ff2ea6] font-medium">What gets saved:</p>
                 <ul className="text-[#ff2ea6]/70 mt-1 space-y-1">

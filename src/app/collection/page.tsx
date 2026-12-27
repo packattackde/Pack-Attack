@@ -4,7 +4,7 @@ import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { CollectionClient } from './CollectionClient';
 import Link from 'next/link';
-import { Layers, Package, Sparkles } from 'lucide-react';
+import { Layers, Package } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
 async function getCollection() {
@@ -148,7 +148,6 @@ export default async function CollectionPage() {
               href="/boxes" 
               className="inline-flex items-center gap-2 px-6 py-3 bg-[#ff2ea6] text-white font-semibold rounded-xl transition-all hover:scale-105 hover:shadow-[0_0_24px_rgba(255,46,166,0.3)]"
             >
-              <Sparkles className="w-5 h-5" />
               {t('browseBoxes')}
             </Link>
           </div>

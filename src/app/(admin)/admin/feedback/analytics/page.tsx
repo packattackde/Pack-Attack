@@ -12,7 +12,6 @@ import {
   Package,
   Store,
   Clock,
-  Star,
   AlertTriangle,
   TrendingUp,
   Users,
@@ -199,7 +198,6 @@ export default function FeedbackAnalyticsPage() {
           </div>
           <div className="rounded-xl border border-white/[0.06] bg-[#1e1e55] p-4">
             <div className="flex items-center gap-2 mb-2">
-              <Star className="w-4 h-4 text-amber-400" />
               <span className="text-xs text-gray-500 font-medium">Avg Rating</span>
             </div>
             <p className={`text-2xl font-bold ${getRatingTextColor(summary.avgExperience)}`}>

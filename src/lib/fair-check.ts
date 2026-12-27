@@ -39,6 +39,25 @@ async function hmacDigests(seed: string, messages: string[]): Promise<Uint8Array
   return out;
 }
 
+/** Recompute cards from a stored open. Rolls are derived again from the seed. */
+export async function fairOpenMatches(input: {
+  seed: string;
+  seedHash: string;
+  boxId: string;
+  weights: FairWeight[];
+  cards: Array<{ index: number; cardId: string }>;
+}): Promise<boolean> {
+  if ((await sha256Hex(input.seed)) !== input.seedHash) return false;
+  const total = weightTotal(input.weights);
+  if (total <= 0 || input.cards.length === 0) return false;
+  for (const card of input.cards) {
+    const digests = await hmacDigests(input.seed, fairMessages(input.boxId, card.index));
+    const roll = rollFromDigests(total, digests);
+    if (pickCardId(input.weights, roll) !== card.cardId) return false;
+  }
+  return true;
+}
+
 /** Recompute the lock and every card from the published seed. */
 export async function fairProofMatches(proof: FairProof): Promise<boolean> {
   if ((await sha256Hex(proof.seed)) !== proof.seedHash) return false;

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useTranslations } from 'next-intl';
+import { coinEuroRateLabel } from '@/lib/kpi/coin-eur';
 
 type PayoutItem = {
   id: string;
@@ -152,7 +153,7 @@ export function PayoutsAdminClient({ initialPayouts }: { initialPayouts: Payout[
         <span class="coins">${payout.coinAmount.toFixed(2)} Coins</span>
         <span class="arrow">&rarr;</span>
         <span class="euros">${payout.euroAmount.toFixed(2)} EUR</span>
-        <div style="font-size:12px;color:#999;margin-top:5px;">Exchange rate: 5 Coins = 1 EUR &bull; ${payout.items.length} items</div>
+        <div style="font-size:12px;color:#999;margin-top:5px;">Exchange rate: ${coinEuroRateLabel(payout.coinAmount, payout.euroAmount)} &bull; ${payout.items.length} items</div>
       </div>
       ${payout.adminNotes ? `<div class="section" style="margin-top:20px"><h3>Notes</h3><p>${escapeHtml(payout.adminNotes)}</p></div>` : ''}
       <div class="signature">
@@ -297,7 +298,7 @@ export function PayoutsAdminClient({ initialPayouts }: { initialPayouts: Payout[
                           <div className="flex justify-between"><span className="text-gray-500">Coins:</span><span className="text-amber-400 font-bold">{payout.coinAmount.toFixed(2)}</span></div>
                           <div className="flex justify-between"><span className="text-gray-500">Euro Amount:</span><span className="text-[#E879F9] font-bold">{payout.euroAmount.toFixed(2)} EUR</span></div>
                           <div className="flex justify-between"><span className="text-gray-500">Items:</span><span className="text-white font-bold">{payout.items.length}</span></div>
-                          <div className="flex justify-between"><span className="text-gray-500">Rate:</span><span className="text-white">5 coins = 1 EUR</span></div>
+                          <div className="flex justify-between"><span className="text-gray-500">Rate:</span><span className="text-white">{coinEuroRateLabel(payout.coinAmount, payout.euroAmount)}</span></div>
                           <div className="flex justify-between"><span className="text-gray-500">Requested:</span><span className="text-white">{new Date(payout.createdAt).toLocaleDateString('de-DE', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></div>
                           {payout.processedAt && <div className="flex justify-between"><span className="text-gray-500">Processed:</span><span className="text-white">{new Date(payout.processedAt).toLocaleDateString('de-DE', { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>}
                         </div>

@@ -13,7 +13,6 @@ import {
   Trash2, 
   Eye,
   ChevronRight,
-  Sparkles
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { PresetPreviewModal } from './PresetPreviewModal';
@@ -175,9 +174,6 @@ export function PresetGallery({ onSelectPreset, isOpen, onClose }: PresetGallery
           <div className="p-6 border-b border-gray-700 flex-shrink-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-gradient-to-br from-[#ff2ea6] to-[#8fbf00]">
-                  <Sparkles className="h-6 w-6 text-black" />
-                </div>
                 <div>
                   <h2 className="text-2xl font-bold text-white">Box Presets</h2>
                   <p className="text-sm text-gray-400">Select a template to load into box creation</p>

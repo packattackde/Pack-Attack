@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { useToast } from '@/components/ui/use-toast';
 import { useTranslations } from 'next-intl';
-import { Shield, Star, Gift, Trophy, Coins, Zap, X, CheckCircle2, MessageCircle, Gamepad2 } from 'lucide-react';
+import { Shield, Gift, Trophy, Coins, Zap, X, CheckCircle2, MessageCircle, Gamepad2 } from 'lucide-react';
 
 type ConnectionInfo = {
     provider: string;
@@ -254,7 +254,7 @@ export function ConnectionsTab({ mounted }: { mounted: boolean }) {
 
                             <div className="grid grid-cols-2 gap-3 mb-6">
                                 <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-500/5 border border-indigo-500/10">
-                                    <Star className="w-4 h-4 text-indigo-400 flex-shrink-0" />
+                                    <Shield className="w-4 h-4 text-indigo-400 flex-shrink-0" />
                                     <span className="text-sm text-indigo-300 font-medium">{t('exclusiveRoles')}</span>
                                 </div>
                                 <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-500/5 border border-indigo-500/10">

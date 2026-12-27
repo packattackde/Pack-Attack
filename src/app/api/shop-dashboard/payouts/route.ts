@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-
-const COIN_TO_EURO_RATE = 5;
+import { COIN_EUR_RATE, coinsToEur } from '@/lib/kpi/coin-eur';
 
 async function resolveShopId(userEmail: string, requestedShopId?: string): Promise<{ shopId: string } | { error: string; status: number }> {
   const user = await prisma.user.findUnique({
@@ -80,10 +79,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       coinBalance: Number(shop?.coinBalance || 0),
-      rate: COIN_TO_EURO_RATE,
+      rate: COIN_EUR_RATE,
       eligibleCount,
       eligibleTotal,
-      eligibleEuro: eligibleTotal / COIN_TO_EURO_RATE,
+      eligibleEuro: coinsToEur(eligibleTotal),
       payouts: payouts.map(p => ({
         ...p,
         coinAmount: Number(p.coinAmount),
@@ -144,7 +143,7 @@ export async function POST(request: NextRequest) {
       }
 
       const totalCoins = deliveredOrders.reduce((sum, o) => sum + Number(o.cardValue), 0);
-      const euroAmount = totalCoins / COIN_TO_EURO_RATE;
+      const euroAmount = coinsToEur(totalCoins);
 
       const shop = await tx.shop.findUnique({
         where: { id: shopId },

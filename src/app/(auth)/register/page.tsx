@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback, useEffect, useSyncExternalStore } from 
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Mail, Lock, User, Eye, EyeOff, ChevronRight, AlertCircle, CheckCircle2, Coins, Sparkles } from 'lucide-react';
+import { Mail, Lock, User, Eye, EyeOff, ChevronRight, AlertCircle, CheckCircle2, Coins } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { AgeGateModal } from '@/components/auth/AgeGateModal';
 
@@ -182,7 +182,6 @@ export default function RegisterPage() {
             <p className="text-sm font-semibold text-white leading-tight">{t('freeCoinsPromo')}</p>
             <p className="text-[11px] text-gray-500">{t('signUpAndStart')}</p>
           </div>
-          <Sparkles className="w-4 h-4 text-amber-400/40 ml-auto shrink-0" />
         </div>
 
         {/* Card */}

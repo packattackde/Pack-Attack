@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo, memo, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Coins, ShoppingCart, Package, Crown, Gem, Star, Sparkles, Search, X, ArrowUpDown, BoxIcon } from 'lucide-react';
+import { Coins, ShoppingCart, Package, Crown, Gem, Search, X, ArrowUpDown, BoxIcon, Layers } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { emitCoinBalanceUpdate } from '@/lib/coin-events';
 import { emitCartUpdate } from '@/lib/cart-events';
@@ -50,9 +50,9 @@ const getRarityConfig = (rarity: string) => {
         case 'legendary':
             return { color: 'text-amber-400', bg: 'bg-gradient-to-r from-amber-500/20 to-yellow-500/20', border: 'border-amber-500/40', icon: Gem };
         case 'rare':
-            return { color: 'text-purple-400', bg: 'bg-gradient-to-r from-purple-500/20 to-pink-500/20', border: 'border-purple-500/40', icon: Star };
+            return { color: 'text-purple-400', bg: 'bg-gradient-to-r from-purple-500/20 to-pink-500/20', border: 'border-purple-500/40', icon: Gem };
         case 'uncommon':
-            return { color: 'text-blue-400', bg: 'bg-gradient-to-r from-blue-500/20 to-cyan-500/20', border: 'border-blue-500/40', icon: Sparkles };
+            return { color: 'text-blue-400', bg: 'bg-gradient-to-r from-blue-500/20 to-cyan-500/20', border: 'border-blue-500/40', icon: Layers };
         default:
             return { color: 'text-gray-400', bg: 'bg-gray-500/20', border: 'border-gray-500/40', icon: Package };
     }

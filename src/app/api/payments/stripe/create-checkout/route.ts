@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { rateLimit } from '@/lib/rate-limit';
 
 const createCheckoutSchema = z.object({
-  price: z.number().min(5).max(500),
+  price: z.number().min(25).max(1250),
 });
 
 export async function POST(request: NextRequest) {

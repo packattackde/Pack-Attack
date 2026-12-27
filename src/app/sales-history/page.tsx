@@ -3,7 +3,7 @@ import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { SalesHistoryClient } from './SalesHistoryClient';
 import Link from 'next/link';
-import { Receipt, Coins, TrendingUp, Sparkles } from 'lucide-react';
+import { Receipt, Coins, TrendingUp } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
 async function getSalesHistory() {
@@ -124,7 +124,6 @@ export default async function SalesHistoryPage() {
               href="/collection" 
               className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r bg-[#ff2ea6] text-white font-semibold rounded-xl transition-all hover:scale-105"
             >
-              <Sparkles className="w-5 h-5" />
               {t('viewCollection')}
             </Link>
           </div>

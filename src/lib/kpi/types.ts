@@ -1,7 +1,7 @@
 /** YYYY-MM-DD bucket keys (Europe/Berlin in aggregate-kpi). */
 export type KpiRangeDays = 7 | 30 | 90;
 
-export const COIN_PACKAGE_EUR_TIERS = [5, 10, 25, 50, 100, 250] as const;
+export const COIN_PACKAGE_EUR_TIERS = [5, 10, 25, 50, 100, 125, 250, 500, 1250] as const;
 
 export type CoinPackageTier = (typeof COIN_PACKAGE_EUR_TIERS)[number];
 

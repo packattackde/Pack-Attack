@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Swords, Coins, Trophy, Crown, RefreshCw, ArrowRightLeft, Star, Zap, Sparkles, Share2, Copy, Check } from 'lucide-react';
+import { ArrowLeft, Swords, Coins, Trophy, Crown, RefreshCw, ArrowRightLeft, Zap, Share2, Copy, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CardTransferAnimation } from './CardTransferAnimation';
 import { BattleBackdrop, BATTLE_PANEL, BATTLE_PANEL_SUBTLE, PLAYER_COLORS, PlayerAvatar, VersusRow } from './battle-ui';
@@ -567,7 +567,7 @@ export function BattleClient({ battle, currentUserId, isAdmin }: {
         {Object.keys(pullsByRound).length > 0 && (
           <div className="mb-6">
             <h2 className="text-sm font-semibold text-[#8888aa] uppercase tracking-wider mb-3 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#ff2ea6]" /> {t('detail.roundOverview')}
+              {t('detail.roundOverview')}
             </h2>
             <div className="space-y-3">
               {Array.from({ length: battle.rounds }, (_, i) => i + 1).map((round) => {
@@ -592,7 +592,7 @@ export function BattleClient({ battle, currentUserId, isAdmin }: {
                             <div key={pull.id} className={`relative rounded-xl border p-3 text-center ${getRarityColor(pull.itemRarity)} ${isTransferred ? 'bg-red-500/5' : 'bg-[#06061a]/60'}`}>
                               {isRoundBest && (
                                 <div className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-[#ff2ea6] rounded-full flex items-center justify-center">
-                                  <Star className="w-3 h-3 text-black" />
+                                  <Trophy className="w-3 h-3 text-black" />
                                 </div>
                               )}
                               <div className="text-[10px] text-[#666688] mb-1.5 font-medium truncate">{pName}</div>

@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { Sparkles } from 'lucide-react';
 import { DashboardClient } from './DashboardClient';
 import { titleForLevel, xpProgressInCurrentLevel } from '@/lib/level';
 
@@ -111,7 +110,6 @@ export default async function UserDashboard() {
         {/* Welcome Header */}
         <div className="mb-8">
           <div className="inline-flex items-center gap-2 px-3 py-1 mb-4 rounded-full bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md text-sm">
-            <Sparkles className="w-4 h-4 text-[#ff2ea6]" />
             <span className="text-gray-300">Dashboard</span>
           </div>
           <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">

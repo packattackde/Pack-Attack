@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
-import { Search, Plus, Trash2, X, Check, Loader2, FolderOpen, Save, Sparkles, Store } from 'lucide-react';
+import { Search, Plus, Trash2, X, Check, Loader2, FolderOpen, Save, Store } from 'lucide-react';
 import { CardFaceImage } from '@/components/CardFaceImage';
 import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import { PresetGallery } from '@/components/admin/PresetGallery';
@@ -754,7 +754,6 @@ export default function CreateBoxPage() {
                     onClick={() => setShowSavePresetModal(true)}
                     className="ml-auto text-amber-400 hover:text-amber-300 hover:bg-amber-500/10"
                   >
-                    <Sparkles className="h-4 w-4 mr-2" />
                     Save as Preset
                   </Button>
                 )}

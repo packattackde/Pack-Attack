@@ -4,8 +4,7 @@ import { prisma } from '@/lib/prisma';
 import Link from 'next/link';
 import { ArrowLeft, Store, Wallet } from 'lucide-react';
 import { PayoutsClient } from './PayoutsClient';
-
-const COIN_TO_EURO_RATE = 5;
+import { COIN_EUR_RATE, coinEuroRateLabel, coinsToEur } from '@/lib/kpi/coin-eur';
 
 export default async function ShopPayoutsPage({
   searchParams,
@@ -67,7 +66,7 @@ export default async function ShopPayoutsPage({
 
   const eligibleCount = eligibleOrders.length;
   const eligibleTotal = eligibleOrders.reduce((sum, o) => sum + Number(o.cardValue), 0);
-  const eligibleEuro = eligibleTotal / COIN_TO_EURO_RATE;
+  const eligibleEuro = coinsToEur(eligibleTotal);
 
   const serializedPayouts = payouts.map(p => ({
     ...p,
@@ -111,13 +110,13 @@ export default async function ShopPayoutsPage({
             <span className="text-white">Payout </span>
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6]">Management</span>
           </h1>
-          <p className="text-[#8888aa]">Request payouts for delivered items. Rate: {COIN_TO_EURO_RATE} coins = 1 EUR.</p>
+          <p className="text-[#8888aa]">Request payouts for delivered items. Rate: {coinEuroRateLabel()}.</p>
         </div>
 
         <PayoutsClient
           initialPayouts={serializedPayouts}
           coinBalance={Number(shopData?.coinBalance || 0)}
-          rate={COIN_TO_EURO_RATE}
+          rate={COIN_EUR_RATE}
           eligibleCount={eligibleCount}
           eligibleTotal={eligibleTotal}
           eligibleEuro={eligibleEuro}

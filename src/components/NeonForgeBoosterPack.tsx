@@ -71,7 +71,7 @@ function PackPattern({
       <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.12]" viewBox="0 0 100 160" preserveAspectRatio="none">
         <defs>
           <pattern id={`star-${suffix}`} width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M 10 2 L 12 8 L 18 8 L 13 12 L 15 18 L 10 14 L 5 18 L 7 12 L 2 8 L 8 8 Z" fill={accent} />
+            <path d="M 10 2 L 18 10 L 10 18 L 2 10 Z" fill={accent} />
           </pattern>
         </defs>
         <rect width="100" height="160" fill={`url(#star-${suffix})`} />

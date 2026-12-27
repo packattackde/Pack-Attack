@@ -14,7 +14,6 @@ import {
   Trash2,
   ArrowLeft,
   Search,
-  Star,
   Eye,
   EyeOff
 } from 'lucide-react';
@@ -271,7 +270,7 @@ export default function ManageProductsPage() {
                             <p className="font-semibold text-white">{product.name}</p>
                             {product.featured && (
                               <span className="inline-flex items-center gap-1 text-amber-400 text-xs">
-                                <Star className="w-3 h-3" /> {t('featured')}
+                                {t('featured')}
                               </span>
                             )}
                           </div>
@@ -312,7 +311,7 @@ export default function ManageProductsPage() {
                             }`}
                             title={product.featured ? t('removeFromFeatured') : t('addToFeatured')}
                           >
-                            <Star className="w-4 h-4" />
+                            {t('featured')}
                           </button>
                           <button
                             onClick={() => toggleActive(product)}

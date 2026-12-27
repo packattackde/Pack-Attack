@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
-import { Search, Plus, Trash2, X, Check, Loader2, Store, Package, ArrowLeft, Sparkles } from 'lucide-react';
+import { Search, Plus, Trash2, X, Check, Loader2, Store, Package, ArrowLeft } from 'lucide-react';
 import { CardFaceImage } from '@/components/CardFaceImage';
 import { normalizeScryfallImageUrl } from '@/lib/scryfall-image';
 import Link from 'next/link';
@@ -438,7 +438,7 @@ export default function CreateShopBoxPage() {
               <div className="border-t border-[rgba(255,255,255,0.06)] pt-6">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="p-2 rounded-xl bg-cyan-500/10">
-                    <Sparkles className="w-5 h-5 text-cyan-400" />
+                    <Search className="w-5 h-5 text-cyan-400" />
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold text-white">{t('addCardsTitle')}</h3>

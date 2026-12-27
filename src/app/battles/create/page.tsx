@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Coins, Zap, Check, Star, Search, Eye, EyeOff, Plus, X, Package } from 'lucide-react';
+import { ArrowLeft, Coins, Zap, Check, Search, Eye, EyeOff, Plus, X, Package } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { InfoTooltip } from '@/components/InfoTooltip';
 import { useTranslations } from 'next-intl';
@@ -23,6 +23,7 @@ export default function CreateBattlePage() {
   const router = useRouter();
   const { addToast } = useToast();
   const t = useTranslations('battles');
+  const tc = useTranslations('common');
   const [loading, setLoading] = useState(false);
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [boxSearch, setBoxSearch] = useState('');
@@ -255,8 +256,8 @@ export default function CreateBattlePage() {
                           </div>
                         )}
                         {box.featured && pickCount === 0 && (
-                          <div className="absolute top-2 right-2 z-10">
-                            <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                          <div className="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded bg-amber-400 text-[9px] font-black text-black uppercase">
+                            {tc('featured')}
                           </div>
                         )}
                         <div className="aspect-[4/3] overflow-hidden">

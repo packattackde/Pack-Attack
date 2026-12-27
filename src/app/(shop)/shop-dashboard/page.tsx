@@ -11,13 +11,13 @@ import {
   Truck,
   Store,
   BarChart3,
-  Sparkles,
   ClipboardList,
   Database,
   Wallet,
   Euro
 } from 'lucide-react';
 import { DealerDetailsClient } from './DealerDetailsClient';
+import { coinEuroRateLabel, coinsToEur } from '@/lib/kpi/coin-eur';
 
 export default async function ShopDashboard({
   searchParams,
@@ -230,7 +230,7 @@ export default async function ShopDashboard({
           <div className="bg-[#100d22] border border-[rgba(255,255,255,0.12)] shadow-md rounded-2xl p-5 relative overflow-hidden group hover:ring-2 hover:ring-[#ff2ea6]/30 transition-all">
             <div className="absolute inset-0 bg-gradient-to-br from-[#7c3aed]/5 to-transparent" />
             <div className="relative">
-              <Sparkles className="w-6 h-6 text-[#E879F9] mb-3" />
+              <BarChart3 className="w-6 h-6 text-[#E879F9] mb-3" />
               <div className="text-3xl font-bold text-white mb-1">{stats.activeBoxes}</div>
               <div className="text-sm text-[#8888aa]">Active Boxes</div>
             </div>
@@ -249,7 +249,7 @@ export default async function ShopDashboard({
             <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent" />
             <div className="relative">
               <Euro className="w-6 h-6 text-amber-400 mb-3" />
-              <div className="text-3xl font-bold text-white mb-1">{(stats.totalRevenue / 5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</div>
+              <div className="text-3xl font-bold text-white mb-1">{coinsToEur(stats.totalRevenue).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</div>
               <div className="text-sm text-gray-400">Total Value</div>
             </div>
           </div>
@@ -402,7 +402,7 @@ export default async function ShopDashboard({
               </div>
               <h3 className="text-xl font-bold text-white mb-2 group-hover:text-amber-400 transition-colors">Payouts</h3>
               <p className="text-[#8888aa] text-sm leading-relaxed">
-                Request payouts for your earned coins. 5 coins = 1 EUR.
+                Request payouts for your earned coins. {coinEuroRateLabel()}.
               </p>
               <div className="mt-4 flex items-center text-amber-400 text-sm font-medium">
                 <span>Manage Payouts</span>

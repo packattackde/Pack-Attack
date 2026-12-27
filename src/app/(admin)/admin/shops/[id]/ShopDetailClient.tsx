@@ -7,7 +7,7 @@ import {
   Clock, Truck, CheckCircle, XCircle, Check,
   ChevronDown, ChevronUp, MapPin, Mail, User,
   Send, MessageSquare, ExternalLink, Eye, EyeOff,
-  Star, Coins, Euro, AlertCircle
+  Coins, Euro, AlertCircle
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useTranslations } from 'next-intl';

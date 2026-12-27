@@ -247,28 +247,12 @@ export default function LiveTicker({ className }: LiveTickerProps) {
           50% { filter: brightness(1.5); box-shadow: 0 0 25px rgba(251,191,36,0.5); }
           100% { transform: scale(1); filter: brightness(1); box-shadow: 0 0 15px rgba(251,191,36,0.2); }
         }
-        @keyframes mega-sparkle {
-          0% { opacity: 0; transform: translateY(0) scale(0); }
-          30% { opacity: 1; transform: translateY(-8px) scale(1); }
-          100% { opacity: 0; transform: translateY(-30px) scale(0.3); }
-        }
         .ticker-item-mega {
           animation: ticker-mega-hit 3s cubic-bezier(0.23,1,0.32,1);
           border-color: rgba(251,191,36,0.5) !important;
           background: rgba(251,191,36,0.06) !important;
           position: relative;
         }
-        .ticker-item-mega::before,
-        .ticker-item-mega::after {
-          content: '✦';
-          position: absolute;
-          font-size: 10px;
-          color: #fbbf24;
-          pointer-events: none;
-          animation: mega-sparkle 1.5s ease-out forwards;
-        }
-        .ticker-item-mega::before { top: -4px; left: 20%; animation-delay: 0.1s; }
-        .ticker-item-mega::after { top: -4px; right: 20%; animation-delay: 0.4s; }
       `}</style>
 
       <div className="flex items-center h-full">
@@ -358,6 +342,7 @@ export default function LiveTicker({ className }: LiveTickerProps) {
                       </span>
                       <span className="text-[10px] text-[#8888aa] truncate max-w-[100px]">
                         {item.cardName}
+                        {item.coinValue > 0 ? ` · ${item.coinValue.toFixed(2)}` : ''}
                       </span>
                       {/* Meta row */}
                       <div className="flex items-center gap-1.5 mt-0.5">

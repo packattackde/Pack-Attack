@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useToast } from '@/components/ui/use-toast';
 import { useTranslations } from 'next-intl';
-import { Coins, Package, Sparkles, ArrowLeft, Layers, Zap, Square, X } from 'lucide-react';
+import { Coins, Package, ArrowLeft, Layers, Zap, Square, X } from 'lucide-react';
 import { InfoTooltip } from '@/components/InfoTooltip';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -18,6 +18,7 @@ import { resolveBoosterHeroImage } from '@/components/NeonForgeBoosterPack';
 import { CardFaceImage } from '@/components/CardFaceImage';
 import { getChaseCardFromPool, type OpenBoxData } from '@/lib/get-box-for-open';
 import { resolveCardBackSrc } from '@/lib/card-back';
+import { drawDemoCard } from '@/lib/demo-draw';
 import {
   normalizePullsForOpening,
   pickBestPullId,
@@ -225,7 +226,7 @@ function CardBack({ url }: { url?: string | null }) {
     >
       <div className="absolute inset-2 rounded-lg border border-[rgba(255,46,166,0.15)] flex items-center justify-center">
         <div className="w-10 h-10 rounded-md border border-[rgba(255,46,166,0.1)] flex items-center justify-center">
-          <Sparkles className="w-4 h-4 text-[rgba(255,46,166,0.4)]" />
+          <Package className="w-4 h-4 text-[rgba(255,46,166,0.4)]" />
         </div>
       </div>
     </div>
@@ -348,6 +349,16 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
     setDeckPhase('summary');
   }, []);
   const [zoomedCard, setZoomedCard] = useState<BoxCard | null>(null);
+  const [cardSearch, setCardSearch] = useState('');
+  const [isDemoOpen, setIsDemoOpen] = useState(false);
+  const visibleCards = useMemo(() => {
+    const query = cardSearch.trim().toLowerCase();
+    const cards = box.cards ?? [];
+    if (!query) return cards;
+    return cards.filter((card) =>
+      card.name.toLowerCase().includes(query) || (card.rarity || '').toLowerCase().includes(query),
+    );
+  }, [box.cards, cardSearch]);
 
   const clearRevealTimeouts = () => {
     revealTimeoutsRef.current.forEach((timeoutId) => clearTimeout(timeoutId));
@@ -434,6 +445,7 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
 
     clearRevealTimeouts();
     setOpening(true);
+    setIsDemoOpen(false);
     setOpenedCardIds(new Set());
     setPulls([]);
     setFairProofs([]);
@@ -503,6 +515,52 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
       setOpening(false);
       addToast({ title: 'Error', description: t('failedToOpen'), variant: 'destructive' });
     }
+  };
+
+  const handleDemoOpen = () => {
+    if (!box || opening || box.cards.length === 0) return;
+    clearRevealTimeouts();
+    setOpening(true);
+    setIsDemoOpen(true);
+    setOpenedCardIds(new Set());
+    setPulls([]);
+    setFairProofs([]);
+    setActiveOpeningPulls(null);
+    pendingPullsRef.current = [];
+    setFeaturedPullId(null);
+    setFeaturedCardId(null);
+
+    const count = Math.max(1, box.cardsPerPack || 1);
+    const drawn = Array.from({ length: count }, (_, index) => {
+      const card = drawDemoCard(box.cards);
+      return {
+        id: `demo-${index}-${card.id}`,
+        card: {
+          id: card.id,
+          name: card.name,
+          imageUrlGatherer: card.imageUrlGatherer || card.imageUrlScryfall || '',
+          imageUrlScryfall: card.imageUrlScryfall,
+          coinValue: card.coinValue,
+          rarity: card.rarity,
+        },
+      };
+    });
+    pendingPullsRef.current = drawn;
+    const animatablePulls = normalizePullsForOpening(drawn);
+    const bestId = pickBestPullId(animatablePulls);
+    const bestCardId =
+      bestId != null
+        ? animatablePulls.find((pull) => pull.id === bestId)?.card.id ?? null
+        : null;
+    setFeaturedPullId(bestId);
+    setFeaturedCardId(bestCardId);
+
+    if (animatablePulls.length === 0) {
+      finishPackOpening();
+      return;
+    }
+    setDeckPhase('opening');
+    setActiveOpeningPulls(animatablePulls);
   };
 
   const handleAutoOpen = async () => {
@@ -685,14 +743,23 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
           {/* Card Pool heading */}
           <h2 className="text-lg font-bold text-[#f0f0f5] mb-2">{t('whatsInPack')} <InfoTooltip infoKey="pack.open.dropRates" /></h2>
           {box.cards.length > 0 && (
-            <p className="text-sm text-[#8888aa] mb-5">{box.cards.length === 1 ? t('cardsAvailable', { count: box.cards.length }) : t('cardsAvailablePlural', { count: box.cards.length })}</p>
+            <p className="text-sm text-[#8888aa] mb-3">{box.cards.length === 1 ? t('cardsAvailable', { count: box.cards.length }) : t('cardsAvailablePlural', { count: box.cards.length })}</p>
+          )}
+          {box.cards.length > 0 && (
+            <input
+              type="search"
+              value={cardSearch}
+              onChange={(e) => setCardSearch(e.target.value)}
+              placeholder={t('searchCards')}
+              className="mb-5 w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] focus:border-[#ff2ea6] focus:outline-none"
+            />
           )}
 
           {/* 3-column layout: Cards LEFT | Panel CENTER | Cards RIGHT */}
           {(() => {
-            const midpoint = Math.ceil(box.cards.length / 2);
-            const leftCards = box.cards.slice(0, midpoint);
-            const rightCards = box.cards.slice(midpoint);
+            const midpoint = Math.ceil(visibleCards.length / 2);
+            const leftCards = visibleCards.slice(0, midpoint);
+            const rightCards = visibleCards.slice(midpoint);
 
             const renderCard = (card: BoxCard, cardIndex: number) => {
               const imagePriority = cardIndex < POOL_IMAGE_EAGER_COUNT;
@@ -836,9 +903,18 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                       {opening ? (
                         <><div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" />{t('opening')}</>
                       ) : (
-                        <><Sparkles className="w-5 h-5" />{quantity > 1 ? t('openPacksPlural', { quantity }) : t('openPacks', { quantity })}</>
+                        <>{quantity > 1 ? t('openPacksPlural', { quantity }) : t('openPacks', { quantity })}</>
                       )}
                     </button>
+                    <button
+                      type="button"
+                      onClick={handleDemoOpen}
+                      disabled={opening || isAutoOpening || box.cards.length === 0}
+                      className="mt-3 flex w-full min-h-[44px] items-center justify-center rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#1e1e55] py-3 text-sm font-semibold text-[#f0f0f5] transition-all hover:border-[#ff2ea6]/40 disabled:opacity-50"
+                    >
+                      {t('demoOpen')}
+                    </button>
+                    <p className="mt-2 text-center text-xs text-[#8888aa]">{t('demoOpenHint')}</p>
                     <div className="flex items-center gap-3 my-4">
                       <div className="flex-1 h-px bg-[rgba(255,255,255,0.06)]" />
                       <span className="text-xs text-gray-600 uppercase tracking-wider">or</span>
@@ -927,9 +1003,18 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                       {opening ? (
                         <><div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" />{t('opening')}</>
                       ) : (
-                        <><Sparkles className="w-5 h-5" />{quantity > 1 ? t('openPacksPlural', { quantity }) : t('openPacks', { quantity })}</>
+                        <>{quantity > 1 ? t('openPacksPlural', { quantity }) : t('openPacks', { quantity })}</>
                       )}
                     </button>
+                    <button
+                      type="button"
+                      onClick={handleDemoOpen}
+                      disabled={opening || isAutoOpening || box.cards.length === 0}
+                      className="mt-3 flex w-full min-h-[44px] items-center justify-center rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#1e1e55] py-3 text-sm font-semibold text-[#f0f0f5] transition-all hover:border-[#ff2ea6]/40 disabled:opacity-50"
+                    >
+                      {t('demoOpen')}
+                    </button>
+                    <p className="mt-2 text-center text-xs text-[#8888aa]">{t('demoOpenHint')}</p>
                     <div className="flex items-center gap-3 my-4">
                       <div className="flex-1 h-px bg-[rgba(255,255,255,0.06)]" />
                       <span className="text-xs text-gray-600 uppercase tracking-wider">or</span>
@@ -971,12 +1056,12 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                   </div>
 
                   {/* Cards grid below panel on mobile */}
-                  {box.cards.length > 0 ? (
+                  {visibleCards.length > 0 ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {box.cards.map((card, i) => renderCard(card, i))}
+                      {visibleCards.map((card, i) => renderCard(card, i))}
                     </div>
                   ) : (
-                    <div className="text-center py-8 text-[#8888aa]"><p>{t('noCardsAvailable')}</p></div>
+                    <div className="text-center py-8 text-[#8888aa]"><p>{box.cards.length === 0 ? t('noCardsAvailable') : t('noCardsMatch')}</p></div>
                   )}
                 </div>
               </>
@@ -1146,9 +1231,10 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                 </div>
                 <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10">
                   <span className="text-sm font-semibold text-[#f0f0f5]">{zoomedCard.pullRate.toFixed(3)}%</span>
-                  <span className="text-[#8888aa] text-sm">pull rate</span>
+                  <span className="text-[#8888aa] text-sm">{t('pullRate')}</span>
                 </div>
               </div>
+              <p className="text-sm text-[#8888aa]">{t('conditionNearMint')}</p>
             </div>
           </div>
         </div>
@@ -1289,13 +1375,18 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
               </div>
             </div>
 
+            {isDemoOpen && (
+              <p className="mb-4 text-sm text-[#8888aa] text-center">{t('demoResultHint')}</p>
+            )}
             <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
-              <Link
-                href="/collection"
-                className="flex-1 px-6 py-3 text-center rounded-xl font-semibold text-[#f0f0f5] gradient-border bg-[#06061a]/50 hover:bg-[#12123a]/50 transition-all"
-              >
-                {t('viewCollection')}
-              </Link>
+              {!isDemoOpen && (
+                <Link
+                  href="/collection"
+                  className="flex-1 px-6 py-3 text-center rounded-xl font-semibold text-[#f0f0f5] gradient-border bg-[#06061a]/50 hover:bg-[#12123a]/50 transition-all"
+                >
+                  {t('viewCollection')}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1304,15 +1395,16 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
                   setOpenedCardIds(new Set());
                   setFeaturedPullId(null);
                   setFeaturedCardId(null);
+                  setIsDemoOpen(false);
                 }}
                 className="flex-1 px-8 py-3 bg-[#ff2ea6] hover:bg-[#E879F9] text-white font-semibold rounded-xl transition-all hover:scale-105 shadow-[0_0_24px_rgba(255,46,166,0.3)]"
               >
-                {t('openPack')}
+                {isDemoOpen ? t('demoOpen') : t('openPack')}
               </button>
             </div>
           </div>
           </div>
-          <FairSeedPanel proofs={fairProofs} />
+          {!isDemoOpen && <FairSeedPanel proofs={fairProofs} />}
         </div>
       )}
 
@@ -1439,8 +1531,15 @@ export function OpenBoxClient({ initialBox, initialUserCoins = null }: OpenBoxCl
             disabled={sessionStatus === 'loading' || opening || isAutoOpening || (userCoins !== null && userCoins < totalCost)}
             className="touch-target flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#ff2ea6] to-[#8b5cf6] py-3 pr-14 text-base font-bold text-white disabled:opacity-50"
           >
-            <Sparkles className="w-5 h-5" />
             {quantity > 1 ? t('openPacksPlural', { quantity }) : t('openPacks', { quantity })}
+          </button>
+          <button
+            type="button"
+            onClick={handleDemoOpen}
+            disabled={opening || isAutoOpening || box.cards.length === 0}
+            className="mt-2 flex w-full min-h-[44px] items-center justify-center rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#1e1e55] py-2.5 text-sm font-semibold text-[#f0f0f5] disabled:opacity-50"
+          >
+            {t('demoOpen')}
           </button>
         </div>
       )}

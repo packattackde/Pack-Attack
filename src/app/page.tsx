@@ -54,7 +54,7 @@ export default async function Home({
           where: { cardId: { not: null }, user: { isBot: false } },
           include: {
             user: { select: { name: true } },
-            card: { select: { name: true, rarity: true, coinValue: true, imageUrlGatherer: true } },
+            card: { select: { name: true, rarity: true, coinValue: true, pullRate: true, imageUrlGatherer: true } },
           },
           orderBy: { timestamp: 'desc' },
           take: 20,
@@ -102,6 +102,7 @@ export default async function Home({
         cardName: p.card!.name,
         rarity: p.card!.rarity || 'rare',
         coinValue: Number(p.card!.coinValue || 0),
+        pullRate: Number(p.card!.pullRate || 0),
       }));
 
     const fromPulls: LandingCard[] = heroPulls

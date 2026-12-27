@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Crown, Trophy, ArrowRight, Sparkles } from 'lucide-react';
+import { Crown, Trophy, ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 function getRarityGlow(rarity: string | null): string {
@@ -109,7 +109,6 @@ export function CardTransferAnimation({
       <div className={`relative ${embedded ? 'px-3 pt-3 pb-2' : 'px-5 pt-5 pb-3'} flex items-center justify-between gap-3 flex-wrap`}>
         <div>
           <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#ff2ea6]" />
             {isCurrentWinner ? t('lootCapturedByYou') : t('lootCaptured')}
           </h2>
           <p className="text-xs text-[#8888aa] mt-0.5">

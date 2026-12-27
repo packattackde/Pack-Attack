@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-
-const COIN_TO_EURO_RATE = 5;
+import { coinsToEur } from '@/lib/kpi/coin-eur';
 
 const payoutItemSelect = {
   id: true,
@@ -110,7 +109,7 @@ export async function PATCH(
       }
 
       const totalCoins = deliveredOrders.reduce((sum, o) => sum + Number(o.cardValue), 0);
-      const euroAmount = totalCoins / COIN_TO_EURO_RATE;
+      const euroAmount = coinsToEur(totalCoins);
 
       const shop = await tx.shop.findUnique({
         where: { id: payout.shopId },

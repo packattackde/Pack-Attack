@@ -13,10 +13,8 @@ import {
   Filter, 
   ChevronDown, 
   ShoppingCart, 
-  Star,
   Package,
   Tag,
-  Sparkles
 } from 'lucide-react';
 
 type Product = {
@@ -246,8 +244,7 @@ export function ShopClient({ initialProducts, categories, games }: ShopClientPro
         {/* Featured Products */}
         {featuredProducts.length > 0 && (
           <div className="mb-12">
-            <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
-              <Sparkles className="w-6 h-6 text-amber-400" />
+            <h2 className="text-2xl font-bold text-white mb-6">
               {t('featuredProducts')}
             </h2>
             <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -342,8 +339,8 @@ const ProductCard = memo(function ProductCard({
           {/* Badges */}
           <div className="absolute top-3 left-3 flex flex-col gap-2">
             {featured && (
-              <span className="px-2 py-1 rounded-lg bg-amber-500 text-gray-900 text-xs font-bold flex items-center gap-1">
-                <Star className="w-3 h-3" /> {t('featuredProducts')}
+              <span className="px-2 py-1 rounded-lg bg-amber-500 text-gray-900 text-xs font-bold">
+                {t('featuredProducts')}
               </span>
             )}
             {discount && discount > 0 && (

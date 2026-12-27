@@ -11,13 +11,11 @@ import {
   Swords,
   Package,
   Store,
-  Star,
   Send,
   ChevronRight,
   CheckCircle2,
   ArrowLeft,
   AlertCircle,
-  Sparkles,
   History,
 } from 'lucide-react';
 
@@ -41,7 +39,7 @@ const colorMap: Record<string, { bg: string; border: string; text: string; activ
   orange: { bg: 'bg-white/5', border: 'border-white/10', text: 'text-orange-400', activeBg: 'bg-orange-500/15', activeBorder: 'border-orange-500/40', glow: 'shadow-orange-500/20', activeInline: { backgroundColor: 'rgba(249,115,22,0.15)', borderColor: 'rgba(249,115,22,0.4)' } },
 };
 
-// Star ratings; the labels live in feedback.experience.1 … feedback.experience.5.
+// Experience ratings 1–5; the labels live in feedback.experience.1 … feedback.experience.5.
 const experienceLevels = [1, 2, 3, 4, 5] as const;
 type ExperienceLevel = (typeof experienceLevels)[number];
 
@@ -154,7 +152,6 @@ export default function FeedbackPage() {
         {/* Header */}
         <div className="text-center mb-10">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 mb-4 rounded-full border border-[rgba(255,46,166,0.3)]/20 bg-[rgba(255,46,166,0.03)]">
-            <Sparkles className="w-3.5 h-3.5 text-[#ff2ea6]" />
             <span className="text-xs text-[#ff2ea6] font-semibold uppercase tracking-wide">{t('badge')}</span>
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-3 tracking-tight">
@@ -277,15 +274,13 @@ export default function FeedbackPage() {
                         onClick={() => setExperience(star === experience ? 0 : star)}
                         onMouseEnter={() => setHoverExperience(star)}
                         onMouseLeave={() => setHoverExperience(0)}
-                        className="relative p-1 rounded-lg transition-all duration-150 hover:scale-110 active:scale-95 touch-target"
+                        className={`relative min-w-10 min-h-10 px-2 rounded-lg text-sm font-bold transition-all duration-150 hover:scale-110 active:scale-95 touch-target ${
+                          star <= activeExperience
+                            ? 'bg-amber-400 text-black'
+                            : 'bg-white/5 text-gray-400 hover:text-white'
+                        }`}
                       >
-                        <Star
-                          className={`w-7 h-7 transition-all duration-150 ${
-                            star <= activeExperience
-                              ? 'text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
-                              : 'text-gray-700 hover:text-gray-500'
-                          }`}
-                        />
+                        {star}
                       </button>
                     ))}
                   </div>

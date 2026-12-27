@@ -17,7 +17,6 @@ import {
     Swords,
     TrendingUp,
     ChevronRight,
-    Sparkles,
     Clock,
     CheckCircle2,
     Truck,
@@ -30,7 +29,6 @@ import {
     Phone,
     Save,
     Calendar,
-    Star,
     Zap,
     Target,
     Award,
@@ -461,7 +459,7 @@ export const DashboardClient = memo(function DashboardClient({
                     bg: 'bg-gradient-to-r from-purple-500/20 to-pink-500/20',
                     border: 'border-purple-500/40',
                     glow: 'shadow-purple-500/20',
-                    icon: Star
+                    icon: Gem
                 };
             case 'uncommon':
                 return {
@@ -469,7 +467,7 @@ export const DashboardClient = memo(function DashboardClient({
                     bg: 'bg-gradient-to-r from-blue-500/20 to-cyan-500/20',
                     border: 'border-blue-500/40',
                     glow: 'shadow-blue-500/20',
-                    icon: Sparkles
+                    icon: Layers
                 };
             default:
                 return {
@@ -547,11 +545,11 @@ export const DashboardClient = memo(function DashboardClient({
     // Icon mapping for achievements
     const getAchievementIcon = (iconName: string): LucideIcon => {
         const iconMap: Record<string, LucideIcon> = {
-            Sparkles, Package, Flame, Zap, Crown, Star, Swords, Trophy, Shield, Medal, Award,
+            Package, Flame, Zap, Crown, Swords, Trophy, Shield, Medal, Award,
             Gem, Diamond, Layers, Library, Coins, TrendingUp, BadgeDollarSign, Wallet, Banknote,
             ShoppingBag, Heart, Clover, Moon, Sunrise, CircleDollarSign, Rocket, Lock, Users,
         };
-        return iconMap[iconName] || Sparkles;
+        return iconMap[iconName] || Award;
     };
 
     // Rarity configuration
@@ -616,9 +614,9 @@ export const DashboardClient = memo(function DashboardClient({
             case 'SOCIAL':
                 return {label: t('achievements.categories.COMMUNITY'), icon: Users, color: 'text-[#E879F9]', bg: 'bg-[#ff2ea6]/10'};
             case 'SPECIAL':
-                return {label: t('achievements.categories.SPECIAL'), icon: Sparkles, color: 'text-orange-400', bg: 'bg-orange-500/10'};
+                return {label: t('achievements.categories.SPECIAL'), icon: Award, color: 'text-orange-400', bg: 'bg-orange-500/10'};
             default:
-                return {label: category, icon: Star, color: 'text-gray-400', bg: 'bg-gray-500/10'};
+                return {label: category, icon: Award, color: 'text-gray-400', bg: 'bg-gray-500/10'};
         }
     };
 
@@ -851,8 +849,7 @@ export const DashboardClient = memo(function DashboardClient({
 
                             {/* How to earn XP — transparent guide */}
                             <div className="mt-6 pt-5 border-t border-white/[0.06]">
-                                <p className="text-xs font-semibold text-[#8888aa] uppercase tracking-wider mb-3 flex items-center gap-2">
-                                    <Sparkles className="w-3.5 h-3.5 text-[#ff2ea6]"/>
+                                <p className="text-xs font-semibold text-[#8888aa] uppercase tracking-wider mb-3">
                                     {t('overview.howToEarnXp')}
                                 </p>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -958,10 +955,7 @@ export const DashboardClient = memo(function DashboardClient({
                         >
                             <div
                                 className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[rgba(255,46,166,0.05)] to-transparent rounded-bl-full"/>
-                            <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-3">
-                                <div className="p-2 rounded-lg bg-gradient-to-br from-[#ff2ea6] to-[#8b5cf6]">
-                                    <Sparkles className="w-5 h-5 text-black"/>
-                                </div>
+                            <h2 className="text-xl font-bold text-white mb-4">
                                 {t('overview.recentPulls')}
                             </h2>
                             {pulls.slice(0, 4).length > 0 ? (
@@ -1129,7 +1123,7 @@ export const DashboardClient = memo(function DashboardClient({
                                             <div className="relative bg-[#1e1e55] border border-[rgba(255,255,255,0.15)] shadow-lg p-4 text-center">
                                                 <div
                                                     className={`inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br ${rarityStyle.gradient} mb-2`}>
-                                                    <Star className="w-5 h-5 text-white"/>
+                                                    <Trophy className="w-5 h-5 text-white"/>
                                                 </div>
                                                 <p className={`text-xl font-bold ${rarityStyle.color}`}>{count}/{total}</p>
                                                 <p className="text-xs text-gray-500 capitalize">{rarity.toLowerCase()}</p>
@@ -1156,7 +1150,6 @@ export const DashboardClient = memo(function DashboardClient({
                                             : 'bg-[#100d22] text-[#8888aa] border border-white/[0.05] hover:bg-white/[0.06] hover:text-white'
                                     }`}
                                 >
-                                    <Star className="w-4 h-4"/>
                                     {tc('all')}
                                 </button>
                                 {['PULLS', 'BATTLES', 'COLLECTION', 'ECONOMY', 'SOCIAL', 'SPECIAL'].map((category) => {
@@ -1330,7 +1323,6 @@ export const DashboardClient = memo(function DashboardClient({
                                         onClick={() => setAchievementCategoryFilter('ALL')}
                                         className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-medium rounded-xl transition-all"
                                     >
-                                        <Star className="w-5 h-5"/>
                                         {t('achievements.showAll')}
                                     </button>
                                 </div>

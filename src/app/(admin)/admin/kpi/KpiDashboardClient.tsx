@@ -12,7 +12,6 @@ import {
   AlertTriangle,
   BadgeDollarSign,
   Truck,
-  Sparkles,
   Swords,
   Loader2,
   Info,
@@ -474,7 +473,7 @@ export default function KpiDashboardClient() {
           <StatCard icon={BarChart3} label="Gewinn (heute)" value={formatEur(summary.profitToday)} accent="text-cyan-400" />
           <StatCard icon={Eye} label="HP Hits heute" value={String(summary.hpHitsToday)} accent="text-blue-400" />
           <StatCard icon={AlertTriangle} label="Rekl. offen" value={String(summary.openComplaints)} accent="text-amber-400" />
-          <StatCard icon={Sparkles} label="EV/Karte heute" value={summary.avgEvPerCardToday.toFixed(2)} accent="text-[#ff2ea6]" />
+          <StatCard icon={Coins} label="EV/Karte heute" value={summary.avgEvPerCardToday.toFixed(2)} accent="text-[#ff2ea6]" />
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">

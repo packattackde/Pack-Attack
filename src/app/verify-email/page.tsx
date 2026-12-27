@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { CheckCircle2, XCircle, Loader2, Mail, Sparkles } from 'lucide-react';
+import { CheckCircle2, XCircle, Loader2, Mail } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 type VerificationStatus = 'loading' | 'success' | 'error' | 'expired' | 'already-verified';
@@ -179,7 +179,6 @@ export default function VerifyEmailPage() {
         {/* Back to home */}
         <div className="mt-6 text-center">
           <Link href="/" className="inline-flex items-center gap-2 text-gray-500 hover:text-[#f0f0f5] transition-colors text-sm">
-            <Sparkles className="w-4 h-4" />
             {t('layout.backToHome')}
           </Link>
         </div>

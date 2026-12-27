@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import Link from 'next/link';
-import { ShoppingCart, Sparkles } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
 import { CheckoutClient } from './CheckoutClient';
 import { getTranslations } from 'next-intl/server';
 
@@ -103,7 +103,6 @@ export default async function CheckoutPage() {
               href="/collection" 
               className="inline-flex items-center gap-2 px-6 py-3 bg-[#ff2ea6] text-white font-semibold rounded-xl transition-all hover:scale-105"
             >
-              <Sparkles className="w-5 h-5" />
               {t('viewCollection')}
             </Link>
           </div>

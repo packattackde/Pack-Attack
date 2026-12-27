@@ -1,8 +1,8 @@
 import {
   Crown,
   Flame,
+  Package,
   Ship,
-  Sparkles,
   Swords,
   Trophy,
   Wand2,
@@ -91,7 +91,7 @@ export function getBoosterPackTheme(game: string | undefined): BoosterPackTheme 
       wordmark: 'YU-GI-OH!',
       tagline: 'Trading Card Game',
       Icon: Crown,
-      pattern: 'star',
+      pattern: 'diamond',
     },
     ONE_PIECE: {
       accent: '#FF5A5F',
@@ -117,7 +117,7 @@ export function getBoosterPackTheme(game: string | undefined): BoosterPackTheme 
       glow: 'rgba(167,139,250,0.45)',
       wordmark: 'LORCANA',
       tagline: 'Disney TCG',
-      Icon: Sparkles,
+      Icon: Crown,
       pattern: 'diamond',
     },
     DIGIMON: {
@@ -145,7 +145,7 @@ export function getBoosterPackTheme(game: string | undefined): BoosterPackTheme 
       wordmark: 'FLESH & BLOOD',
       tagline: 'TCG',
       Icon: Swords,
-      pattern: 'star',
+      pattern: 'diamond',
     },
   };
 
@@ -156,7 +156,7 @@ export function getBoosterPackTheme(game: string | undefined): BoosterPackTheme 
       glow: 'rgba(255,46,166,0.5)',
       wordmark: 'PULLFORGE',
       tagline: 'Neon District',
-      Icon: Sparkles,
+      Icon: Package,
       pattern: 'grid',
     }
   );

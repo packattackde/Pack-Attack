@@ -8,7 +8,7 @@ import { rateLimit } from '@/lib/rate-limit';
 
 const createOrderSchema = z.object({
   /** Package price in EUR — must match a server-side COIN_PACKAGES tier */
-  price: z.number().min(5).max(500),
+  price: z.number().min(25).max(1250),
 });
 
 export async function POST(request: NextRequest) {

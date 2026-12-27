@@ -12,7 +12,6 @@ import {
   ShoppingCart, 
   ArrowLeft, 
   Package, 
-  Star,
   Minus,
   Plus,
   ChevronLeft,
@@ -196,8 +195,8 @@ export default function ProductPage() {
               {/* Badges */}
               <div className="absolute top-4 left-4 flex flex-col gap-2">
                 {product.featured && (
-                  <span className="px-3 py-1 rounded-lg bg-amber-500 text-gray-900 text-sm font-bold flex items-center gap-1">
-                    <Star className="w-4 h-4" /> {t('featuredProducts')}
+                  <span className="px-3 py-1 rounded-lg bg-amber-500 text-gray-900 text-sm font-bold">
+                    {t('featuredProducts')}
                   </span>
                 )}
                 {discount && discount > 0 && (

@@ -68,6 +68,7 @@ export default async function BoxesPage() {
     price: Number(box.price),
     cardsPerPack: box.cardsPerPack,
     featured: box.featured,
+    createdAt: box.createdAt.toISOString(),
     games: box.games,
     totalCards: box._count.cards,
     topCard: box.cards[0]

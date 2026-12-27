@@ -6,7 +6,6 @@ import Image from 'next/image';
 import {
   Coins,
   Package,
-  Sparkles,
   Flame,
   Zap,
   Swords,
@@ -35,6 +34,7 @@ interface Box {
   price: number;
   cardsPerPack: number;
   featured: boolean;
+  createdAt: string;
   games: string[];
   topCard: TopCard | null;
   totalCards: number;
@@ -49,11 +49,26 @@ interface BoxesClientProps {
 export default function BoxesClient({ boxes, availableGames }: BoxesClientProps) {
   const t = useTranslations('boxes');
   const [selectedGame, setSelectedGame] = useState<string>('all');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'newest' | 'price-asc' | 'price-desc'>('newest');
+  const [maxPrice, setMaxPrice] = useState('');
 
   const filteredBoxes = useMemo(() => {
-    if (selectedGame === 'all') return boxes;
-    return boxes.filter((box) => box.games.includes(selectedGame));
-  }, [boxes, selectedGame]);
+    const query = search.trim().toLowerCase();
+    const priceCap = maxPrice === '' ? null : Number(maxPrice);
+    const next = boxes.filter((box) => {
+      if (selectedGame !== 'all' && !box.games.includes(selectedGame)) return false;
+      if (query && !box.name.toLowerCase().includes(query)) return false;
+      if (priceCap !== null && Number.isFinite(priceCap) && box.price > priceCap) return false;
+      return true;
+    });
+    next.sort((a, b) => {
+      if (sort === 'price-asc') return a.price - b.price;
+      if (sort === 'price-desc') return b.price - a.price;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+    return next;
+  }, [boxes, selectedGame, search, sort, maxPrice]);
 
   const getGameDisplayName = (game: string) => {
     const normalized = game.toUpperCase().replace(/-/g, '_');
@@ -112,6 +127,34 @@ export default function BoxesClient({ boxes, availableGames }: BoxesClientProps)
         </div>
       </div>
 
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('searchPlaceholder')}
+          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] focus:border-[#ff2ea6] focus:outline-none"
+        />
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as 'newest' | 'price-asc' | 'price-desc')}
+          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white focus:border-[#ff2ea6] focus:outline-none"
+        >
+          <option value="newest">{t('sortNewest')}</option>
+          <option value="price-asc">{t('sortPriceLow')}</option>
+          <option value="price-desc">{t('sortPriceHigh')}</option>
+        </select>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(e.target.value)}
+          placeholder={t('maxPricePlaceholder')}
+          className="w-full rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#100d22] px-4 py-2.5 text-sm text-white placeholder:text-[#8888aa] focus:border-[#ff2ea6] focus:outline-none"
+        />
+      </div>
+
       {/* Results count */}
       <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <span className="text-[#8888aa] text-sm">
@@ -145,7 +188,6 @@ export default function BoxesClient({ boxes, availableGames }: BoxesClientProps)
             onClick={() => setSelectedGame('all')}
             className="inline-flex items-center gap-2 px-6 py-4 bg-gradient-to-r from-[#ff2ea6] to-[#E879F9] text-white font-semibold rounded-xl transition-all active:scale-95 touch-target min-h-[52px]"
           >
-            <Sparkles className="w-5 h-5" />
             {t('showAllBoxes')}
           </button>
         </div>
@@ -241,7 +283,7 @@ function PackCard({
         <div className="flex flex-col gap-1">
           {box.featured && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-orange-500 text-[9px] font-black text-black uppercase tracking-wider shadow-md">
-              <Sparkles className="w-3 h-3" /> {t('featured').replace(/^[⭐\s]+/, '')}
+              {t('featured')}
             </span>
           )}
           {box.createdByShop && (

@@ -7,10 +7,8 @@ import { useTranslations } from 'next-intl';
 import { 
   Coins, 
   Euro, 
-  Sparkles, 
   Zap, 
   Crown, 
-  Star, 
   Shield,
   Clock,
   CheckCircle2,
@@ -43,7 +41,7 @@ type CoinPackage = {
 const coinPackages: CoinPackage[] = [
   { 
     amount: 25, 
-    price: 5, 
+    price: 25, 
     icon: Coins,
     gradient: 'from-slate-500 to-slate-600',
     shadowColor: 'shadow-slate-500/20',
@@ -51,15 +49,15 @@ const coinPackages: CoinPackage[] = [
   },
   { 
     amount: 50, 
-    price: 10, 
-    icon: Star,
+    price: 50, 
+    icon: Coins,
     gradient: 'from-blue-500 to-blue-600',
     shadowColor: 'shadow-blue-500/20',
     label: 'Basic',
   },
   { 
     amount: 125, 
-    price: 25, 
+    price: 125, 
     popular: true,
     icon: Zap,
     gradient: 'from-purple-500 to-pink-500',
@@ -68,7 +66,7 @@ const coinPackages: CoinPackage[] = [
   },
   { 
     amount: 250, 
-    price: 50, 
+    price: 250, 
     icon: Flame,
     gradient: 'from-orange-500 to-red-500',
     shadowColor: 'shadow-orange-500/20',
@@ -76,7 +74,7 @@ const coinPackages: CoinPackage[] = [
   },
   { 
     amount: 500, 
-    price: 100, 
+    price: 500, 
     bestValue: true,
     icon: Crown,
     gradient: 'from-amber-400 to-yellow-500',
@@ -85,7 +83,7 @@ const coinPackages: CoinPackage[] = [
   },
   { 
     amount: 1250, 
-    price: 250, 
+    price: 1250, 
     icon: Rocket,
     gradient: 'from-[#8b5cf6] to-[#8b5cf6]',
     shadowColor: 'shadow-[#ff2ea6]/20',
@@ -221,7 +219,6 @@ function PurchaseCoinsContent() {
         }}
       >
         <div className="inline-flex items-center gap-2 px-5 py-2.5 mb-8 rounded-full bg-[#100d22] shadow-md border border-amber-500/20">
-          <Sparkles className="w-5 h-5 text-amber-400" />
           <span className="text-amber-400 font-semibold">{t('badge')}</span>
         </div>
         <h1 className="text-3xl sm:text-5xl md:text-7xl font-bold mb-6 tracking-tight">

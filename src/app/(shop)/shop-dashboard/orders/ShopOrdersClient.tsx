@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useTranslations } from 'next-intl';
+import { coinsToEur } from '@/lib/kpi/coin-eur';
 
 type Order = {
   id: string;
@@ -260,7 +261,7 @@ export function ShopOrdersClient({ orders: initialOrders, isAdmin }: { orders: O
                     
                     <div className="flex items-center gap-4 flex-shrink-0">
                       <div className="text-right hidden sm:block">
-                        <p className="text-sm font-medium text-amber-400">{(order.cardValue / 5).toFixed(2)} €</p>
+                        <p className="text-sm font-medium text-amber-400">{coinsToEur(order.cardValue).toFixed(2)} €</p>
                         <p className="text-xs text-gray-500">
                           {new Date(order.createdAt).toLocaleDateString('de-DE')}
                         </p>
@@ -315,7 +316,7 @@ export function ShopOrdersClient({ orders: initialOrders, isAdmin }: { orders: O
                           )}
                           <div className="flex items-center gap-2 mt-3 pt-3 border-t border-gray-700 text-amber-400">
                             <Euro className="w-4 h-4" />
-                            <span className="font-medium">Versand: {order.shippingMethod === 'COINS' ? `${(order.shippingCost / 5).toFixed(2)} €` : `${order.shippingCost.toFixed(2)} €`}</span>
+                            <span className="font-medium">Versand: {order.shippingMethod === 'COINS' ? `${coinsToEur(order.shippingCost).toFixed(2)} €` : `${order.shippingCost.toFixed(2)} €`}</span>
                           </div>
                         </div>
                       </div>
@@ -347,7 +348,7 @@ export function ShopOrdersClient({ orders: initialOrders, isAdmin }: { orders: O
                           {order.cardRarity && (
                             <p className="text-sm text-[#8888aa]">Rarity: {order.cardRarity}</p>
                           )}
-                          <p className="text-sm text-amber-400 mt-1">{(order.cardValue / 5).toFixed(2)} €</p>
+                          <p className="text-sm text-amber-400 mt-1">{coinsToEur(order.cardValue).toFixed(2)} €</p>
                           <p className="text-xs text-gray-500 mt-1">From: {order.box?.name || 'Admin Assigned Order'}</p>
                         </div>
                       </div>

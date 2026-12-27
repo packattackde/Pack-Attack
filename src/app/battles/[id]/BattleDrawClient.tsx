@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Swords, Coins, Users, Clock, Play, Check, Shield, Trophy, Sparkles, Crown, Star, Zap, Plus } from 'lucide-react';
+import { ArrowLeft, Swords, Coins, Users, Clock, Play, Check, Shield, Trophy, Crown, Zap, Plus } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { AddBotsControl } from '../components/AddBotsControl';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -649,7 +649,7 @@ export function BattleDrawClient({
         {(isDrawing || battleComplete) && !showWinnerReveal && Object.keys(pullsByRound).length > 0 && (
           <div className="space-y-4 mb-6">
             <h2 className="text-sm font-semibold text-[#8888aa] uppercase tracking-wider flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#ff2ea6]" /> {t('lobby.roundResults')}
+              {t('lobby.roundResults')}
             </h2>
 
             {/* Current round: slot machine reels */}
@@ -888,7 +888,7 @@ export function BattleDrawClient({
                             <div className="text-xs text-white font-medium truncate max-w-[100px]">{pull.itemName || '?'}</div>
                             <div className={`text-xs font-bold ${isRoundBest ? 'text-[#ff2ea6]' : 'text-amber-400'}`}>{pull.coinValue.toFixed(2)}</div>
                           </div>
-                          {isRoundBest && <Star className="w-3 h-3 text-[#ff2ea6] shrink-0" />}
+                          {isRoundBest && <Trophy className="w-3 h-3 text-[#ff2ea6] shrink-0" />}
                           {isTransferred && <span className="text-[8px] text-red-400 shrink-0">↗</span>}
                         </div>
                       );
