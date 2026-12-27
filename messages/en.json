@@ -109,7 +109,6 @@
   },
   "nav": {
     "boxes": "Boxes",
-    "singles": "Singles",
     "battles": "Battles",
     "leaderboard": "Leaderboard",
     "collection": "Collection",
@@ -2031,14 +2030,6 @@
     "checking": "Checking...",
     "match": "The seed matches this open.",
     "mismatch": "The seed does not match this open."
-  },
-  "singles": {
-    "metaTitle": "Singles – PullForge",
-    "metaDesc": "Open one-card packs. Each single shows its pull chance and coin value.",
-    "badge": "One-card packs",
-    "title": "Singles",
-    "subtitle": "One card per pack. Search, filter, and open with the same fair draw as a full pack.",
-    "empty": "No singles are listed right now."
   },
   "footer": {
     "tagline": "Open trading card packs online. Real cards, real thrills — shipped by our partner retailers across the EU.",

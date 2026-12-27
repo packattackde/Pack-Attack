@@ -88,6 +88,8 @@ function LiveTicker({ pulls }: { pulls: LandingPull[] }) {
               <b className="text-[#eeecf7]">{p.userName}</b>
               {' pulled '}
               <b className={rarityTone(p.rarity)}>{p.cardName}{p.rarity ? ` — ${p.rarity}` : ''}</b>
+              {p.coinValue > 0 ? <span className="text-[#e8b34b]">{` · ${p.coinValue.toFixed(2)}`}</span> : null}
+              {p.pullRate != null && p.pullRate > 0 ? <span>{` · ${p.pullRate.toFixed(3)}%`}</span> : null}
             </span>
           ))}
         </div>

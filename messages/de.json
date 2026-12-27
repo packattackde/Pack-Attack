@@ -109,7 +109,6 @@
   },
   "nav": {
     "boxes": "Boxen",
-    "singles": "Singles",
     "battles": "Battles",
     "leaderboard": "Bestenliste",
     "collection": "Sammlung",
@@ -2031,14 +2030,6 @@
     "checking": "Wird geprüft...",
     "match": "Der Seed passt zu dieser Öffnung.",
     "mismatch": "Der Seed passt nicht zu dieser Öffnung."
-  },
-  "singles": {
-    "metaTitle": "Singles – PullForge",
-    "metaDesc": "Öffne Ein-Karten-Packs. Jedes Single zeigt seine Pull-Chance und den Coin-Wert.",
-    "badge": "Ein-Karten-Packs",
-    "title": "Singles",
-    "subtitle": "Eine Karte pro Pack. Suchen, filtern und mit demselben fairen Zug wie bei einem vollen Pack öffnen.",
-    "empty": "Gerade sind keine Singles gelistet."
   },
   "footer": {
     "tagline": "Trading-Card-Packs online öffnen. Echte Karten, echte Spannung — versendet durch unsere Partnerhändler in der gesamten EU.",

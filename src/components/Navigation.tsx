@@ -220,7 +220,6 @@ export function Navigation() {
     badge?: number;
   }> = [
     { href: '/boxes', icon: Package, label: t('boxes'), requiresAuth: false },
-    { href: '/singles', icon: Package, label: t('singles'), requiresAuth: false },
     { href: '/battles', icon: Swords, label: t('battles'), requiresAuth: false },
     { href: '/leaderboard', icon: Trophy, label: t('leaderboard'), requiresAuth: false },
     { href: '/collection', icon: Package, label: t('collection'), requiresAuth: true },
