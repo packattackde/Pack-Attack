@@ -716,7 +716,17 @@
     "paymentSuccess": "Zahlung erfolgreich! 🎉",
     "paymentSuccessDesc": "Du hast {amount} Coins erhalten!",
     "failedToCheckout": "Checkout-Sitzung konnte nicht erstellt werden",
-    "failedToStart": "Checkout konnte nicht gestartet werden. Bitte versuche es erneut."
+    "failedToStart": "Checkout konnte nicht gestartet werden. Bitte versuche es erneut.",
+    "codeTitle": "Influencer-Code",
+    "codePlaceholder": "Code eingeben",
+    "codeRedeem": "Einlösen",
+    "codeSaving": "Wird gespeichert...",
+    "codeHint": "Einen Code einmal einlösen. Spätere Coin-Käufe bleiben diesem Code zugeordnet.",
+    "codeActive": "Code {code} von {name} ist auf diesem Konto aktiv.",
+    "codeRedeemed": "Code eingelöst",
+    "codeRedeemedDesc": "Code {code} ist jetzt mit diesem Konto verknüpft.",
+    "codeRedeemedBonus": "Code {code} hat {coins} Coins gutgeschrieben.",
+    "codeFailed": "Dieser Code konnte nicht eingelöst werden"
   },
   "leaderboard": {
     "badge": "Battle-Rangliste",

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { emitCoinBalanceUpdate } from '@/lib/coin-events';
+import { RedeemCodeCard } from './RedeemCodeCard';
 
 type CoinPackage = {
   amount: number;
@@ -261,6 +262,8 @@ function PurchaseCoinsContent() {
           </div>
         </div>
       )}
+
+      {userCoins !== null && <RedeemCodeCard onBalance={setUserCoins} />}
 
       {/* Section Title */}
       <h2 className="text-center text-[#8888aa] text-sm font-semibold uppercase tracking-wider mb-8">

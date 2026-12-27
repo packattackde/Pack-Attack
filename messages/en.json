@@ -716,7 +716,17 @@
     "paymentSuccess": "Payment Successful! 🎉",
     "paymentSuccessDesc": "You received {amount} coins!",
     "failedToCheckout": "Failed to create checkout session",
-    "failedToStart": "Failed to start checkout. Please try again."
+    "failedToStart": "Failed to start checkout. Please try again.",
+    "codeTitle": "Influencer code",
+    "codePlaceholder": "Enter code",
+    "codeRedeem": "Redeem",
+    "codeSaving": "Saving...",
+    "codeHint": "Redeem a code once. Later coin purchases stay linked to that code.",
+    "codeActive": "Code {code} from {name} is active on this account.",
+    "codeRedeemed": "Code redeemed",
+    "codeRedeemedDesc": "Code {code} is now linked to this account.",
+    "codeRedeemedBonus": "Code {code} added {coins} coins.",
+    "codeFailed": "Could not redeem this code"
   },
   "leaderboard": {
     "badge": "Battle Rankings",

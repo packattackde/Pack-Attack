@@ -71,6 +71,7 @@ model User {
   assignedFeedbacks   Feedback[]          @relation("FeedbackAssignee")
   feedbackActivities  FeedbackActivityLog[] @relation("FeedbackActivityActor")
   twitchLinkTokens    TwitchLinkToken[]
+  influencerRedemption InfluencerRedemption?
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
@@ -1222,6 +1223,37 @@ model PageView {
   viewedAt DateTime @default(now())
 
   @@index([path, viewedAt])
+}
+
+/// Influencer code. Users redeem it once; later coin purchases count as that influencer's Umsatz.
+model Influencer {
+  id          String   @id @default(cuid())
+  name        String
+  code        String   @unique
+  /// Percent of attributed coin-purchase Umsatz paid to the influencer. 10 means 10%.
+  payoutRate  Decimal  @db.Decimal(5, 2)
+  /// Coins credited once when a user redeems the code. 0 means attribution only.
+  bonusCoins  Decimal  @default(0) @db.Decimal(12, 2)
+  active      Boolean  @default(true)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  redemptions InfluencerRedemption[]
+
+  @@index([active])
+}
+
+model InfluencerRedemption {
+  id           String     @id @default(cuid())
+  influencerId String
+  influencer   Influencer @relation(fields: [influencerId], references: [id], onDelete: Restrict)
+  userId       String     @unique
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bonusCoins   Decimal    @db.Decimal(12, 2)
+  redeemedAt   DateTime   @default(now())
+
+  @@index([influencerId])
+  @@index([redeemedAt])
 }
 
 model ChatLog {
